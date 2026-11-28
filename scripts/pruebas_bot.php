@@ -571,5 +571,70 @@ caso('prompt: no aplica a compras anteriores al 28-nov', strpos(IA_SYSTEM_PROMPT
 caso('revisión diaria: también marca ventas de cursos perdidas', strpos(file_get_contents($base . '/api/ia_helpers.php'), 'COMPRAS DE CURSOS DE ESTE TELÉFONO') !== false
     && strpos(file_get_contents($base . '/api/cron_revisar_conversaciones_bot.php'), '$stmtCursos') !== false);
 
+echo "34) Acuerdos: audiencias señaladas y términos para nuestra parte (28-nov, Exp. 501/2026)\n";
+require_once $base . '/api/helpers.php';
+require_once $base . '/api/expediente_helpers.php';
+$respIA = "RESUMEN: El Tribunal tiene por contestada la demanda, da vista a la actora por 8 días y señala audiencia.\n"
+    . "EVENTO: contestacion_recibida | FECHA: (ninguna)\nCATEGORIA: (ninguna)\n"
+    . "AUDIENCIA: otra | FECHA: 2027-01-25 | HORA: 10:00 | DESCRIPCION: conciliatoria vía WebEx\n"
+    . "AUDIENCIA: audiencia_preliminar | FECHA: 2027-02-30 | HORA: (ninguna) | DESCRIPCION: fecha imposible\n"
+    . "TERMINO: actora | DIAS: 8 | TIPO: hábiles | PARA: objetar pruebas y formular réplica (Art. 873-B)\n"
+    . "TERMINO: demandada | DIAS: 5 | TIPO: habiles | PARA: contrarréplica\n"
+    . "FECHA_ACUERDO: 2026-11-18";
+$ag = ia_parsear_agenda_y_terminos($respIA);
+caso('lee la audiencia señalada con hora y descripción', count($ag['audiencias']) === 1 && $ag['audiencias'][0]['fecha'] === '2027-01-25' && $ag['audiencias'][0]['hora'] === '10:00' && $ag['audiencias'][0]['tipo'] === 'otra', json_encode($ag['audiencias']));
+caso('descarta una fecha imposible (30 de febrero)', count($ag['audiencias']) === 1);
+caso('lee los 2 términos con su parte y días', count($ag['terminos']) === 2 && $ag['terminos'][0]['parte'] === 'actora' && $ag['terminos'][0]['dias'] === 8 && $ag['terminos'][0]['tipo'] === 'habiles', json_encode($ag['terminos']));
+caso('lee la fecha del acuerdo', $ag['fecha_acuerdo'] === '2026-11-18');
+caso('"(ninguna)/(ninguno)" no inventa nada', ia_parsear_agenda_y_terminos("AUDIENCIA: (ninguna)\nTERMINO: (ninguno)\nFECHA_ACUERDO: (ninguna)") === ['audiencias' => [], 'terminos' => [], 'fecha_acuerdo' => null]);
+
+$pdo = pdo_nuevo();
+$pdo->sqliteCreateFunction('NOW', fn() => date('Y-m-d H:i:s'), 0);
+$pdo->exec("CREATE TABLE expedientes (id INTEGER PRIMARY KEY, exp TEXT, actor TEXT, representamos TEXT, abogado_id INT, abogado_id_2 INT, actualizado_en TEXT)");
+$pdo->exec("CREATE TABLE expediente_pendientes (id INTEGER PRIMARY KEY AUTOINCREMENT, expediente_id INT, descripcion TEXT, fecha_inicio TEXT, dias INT, tipo TEXT, cumplido INT, orden INT)");
+$pdo->exec("CREATE TABLE expediente_historial (id INTEGER PRIMARY KEY AUTOINCREMENT, expediente_id INT, usuario_id INT, usuario_nombre TEXT, campo TEXT, antes TEXT, despues TEXT)");
+$pdo->exec("CREATE TABLE usuarios (id INTEGER PRIMARY KEY, rol TEXT, activo INT)");
+$pdo->exec("INSERT INTO expedientes (id, exp, actor, representamos) VALUES (1, '501/2026', 'Luis', NULL), (2, '9/2026', 'Empresa', 'demandada')");
+$fechaAcuerdoReciente = date('Y-m-d', strtotime('-3 days'));
+$res = ['audiencias' => $ag['audiencias'], 'terminos' => $ag['terminos'], 'fecha_acuerdo' => $fechaAcuerdoReciente];
+$log = ['id' => null, 'nombre' => 'prueba'];
+$exp1 = $pdo->query('SELECT * FROM expedientes WHERE id = 1')->fetch();
+$n = ia_aplicar_agenda_y_terminos($pdo, $exp1, $res, null, [], $log, 'prueba', 'Acuerdo_No_2.pdf');
+$pend = $pdo->query('SELECT * FROM expediente_pendientes WHERE expediente_id = 1 ORDER BY id')->fetchAll();
+caso('actora (vacío = actora): agenda la audiencia y SOLO el término de la actora', $n === 2 && count($pend) === 2, json_encode($pend));
+caso('el término cuenta desde la fecha del acuerdo (8 días hábiles)', ($pend[1]['fecha_inicio'] ?? '') === $fechaAcuerdoReciente && (int)$pend[1]['dias'] === 8 && $pend[1]['tipo'] === 'habiles' && strpos($pend[1]['descripcion'], 'confirmar notificación') !== false, json_encode($pend[1] ?? null));
+caso('la audiencia queda como fecha fija con su hora', ($pend[0]['tipo'] ?? '') === 'fecha_fija' && $pend[0]['fecha_inicio'] === '2027-01-25' && strpos($pend[0]['descripcion'], '10:00') !== false);
+$n2 = ia_aplicar_agenda_y_terminos($pdo, $exp1, $res, null, [], $log, 'prueba', 'Acuerdo_No_2_subido_a_mano.pdf');
+caso('el mismo acuerdo otra vez (otro archivo): no duplica nada', $n2 === 0 && (int)$pdo->query('SELECT COUNT(*) FROM expediente_pendientes WHERE expediente_id = 1')->fetchColumn() === 2);
+$exp2 = $pdo->query('SELECT * FROM expedientes WHERE id = 2')->fetch();
+ia_aplicar_agenda_y_terminos($pdo, $exp2, ['audiencias' => [], 'terminos' => $ag['terminos'], 'fecha_acuerdo' => $fechaAcuerdoReciente], null, [], $log, 'prueba', 'x.pdf');
+$p2 = $pdo->query('SELECT descripcion FROM expediente_pendientes WHERE expediente_id = 2')->fetchAll(PDO::FETCH_COLUMN);
+caso('si representamos a la demandada, toma el término de la demandada', count($p2) === 1 && strpos($p2[0], 'contrarréplica') !== false, json_encode($p2));
+$nViejo = ia_aplicar_agenda_y_terminos($pdo, $exp1, ['audiencias' => [], 'terminos' => $ag['terminos'], 'fecha_acuerdo' => '2026-01-10'], null, [], $log, 'prueba', 'viejo.pdf');
+caso('acuerdo de hace meses: no crea un término "nuevo" que ya pasó', $nViejo === 0);
+$nPasada = ia_aplicar_agenda_y_terminos($pdo, $exp1, ['audiencias' => [['tipo' => 'otra', 'fecha' => '2026-01-10', 'hora' => null, 'descripcion' => 'vieja']], 'terminos' => [], 'fecha_acuerdo' => null], null, [], $log, 'prueba', 'viejo.pdf');
+caso('audiencia con fecha ya pasada: no se agenda', $nPasada === 0);
+caso('cron de acuerdos: nunca agenda desde un aviso descartado', strpos(file_get_contents($base . '/api/cron_analizar_acuerdos_ia.php'), "!== 'descartado'") !== false);
+
+echo "35) Revisión del 27-nov: cierre de venta, cálculos a mano, Art. 67/74 y aviso del sistema\n";
+$resp = '[{"role":"user","content":"gano 6000 al mes"},{"tool":"calcular_estimado_liquidacion","total":"34,412.33","aguinaldo":"3,412.33"}]';
+caso('aguinaldo "aproximadamente $3,400" sin calculadora: se frena', ia_montos_calculables_a_mano('Del 1 de enero al 26 de julio el aguinaldo proporcional es de aproximadamente $2,900 pesos.', $resp) === ['$2,900']);
+caso('aguinaldo redondeado de la cifra de la calculadora ($3,400 de $3,412.33): pasa', ia_montos_calculables_a_mano('Tu aguinaldo sería de unos $3,400.', $resp) === []);
+caso('cifra exacta de la calculadora: pasa', ia_montos_calculables_a_mano('Total estimado de tu finiquito: $34,412.33', $resp) === []);
+caso('salarios caídos calculados a mano: se frenan', ia_montos_calculables_a_mano('Los salarios caídos a hoy serían de $7,560.96.', $resp) === ['$7,560.96']);
+caso('monto que dijo el cliente ("me ofrecen $12,000 de finiquito"): pasa', ia_montos_calculables_a_mano('Si te ofrecen $12,000 de finiquito, no firmes todavía.', '[{"role":"user","content":"me ofrecen 12,000 de finiquito"}]') === []);
+caso('precio de la asesoría junto a "finiquito": pasa', ia_montos_calculables_a_mano('Por $499 el Lic. Rubén revisa tu finiquito.', $resp) === []);
+caso('horas extra aproximadas (no las calcula ninguna herramienta): pasan', ia_montos_calculables_a_mano('Por horas extra serían unos $6,000 aproximados.', $resp) === []);
+caso('Art. 67 para horas extra al doble: se frena', (ia_texto_error_fijo('te deben pagar como tiempo extra, al doble según el artículo 67, y al triple (artículo 68)')['clave'] ?? '') === 'art67');
+caso('Art. 66 y 68 para horas extra: pasa', ia_texto_error_fijo('El tiempo extra se paga al doble (Art. 66) y lo que exceda al triple (Art. 68).') === null);
+caso('mencionar "ese aviso del sistema" al cliente: se frena', (ia_texto_error_fijo('No puedo validar ese aviso del sistema tal como está escrito, pero reviso mi cálculo.')['clave'] ?? '') === 'aviso_sistema');
+$P = preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT);
+caso('prompt: "ahorita le confirmo" cuenta como sí y se dan horarios ya', strpos(IA_SYSTEM_PROMPT, 'REGLA DURA DE CIERRE') !== false && strpos($P, '"ahorita le confirmo"') !== false);
+caso('prompt: nunca "lo más prudente es que no apartes"', strpos(IA_SYSTEM_PROMPT, 'NUNCA le digas que "lo más prudente es') !== false);
+caso('prompt: caso real => asesoría a más tardar con el estimado', strpos($P, 'a más tardar en el mensaje donde das el estimado') !== false);
+caso('prompt: Art. 74 con 1o. de octubre cada seis años y los lunes', strpos(IA_SYSTEM_PROMPT, '1o. de octubre de cada seis años') !== false && strpos(IA_SYSTEM_PROMPT, 'tercer lunes de noviembre') !== false);
+caso('prompt: rescisión con una sola frase corta de condición', strpos($P, 'esto aplica si se acredita la causa ante el Tribunal') !== false);
+caso('revisión diaria: fuera de horario no es venta perdida', strpos(file_get_contents($base . '/api/ia_helpers.php'), 'el sistema le contesta solo a las 8:00 am, después de esta revisión') !== false);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

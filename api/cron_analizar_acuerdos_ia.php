@@ -31,7 +31,7 @@ const LOTE_MAXIMO = 15;
 $pdo = db();
 
 $stmt = $pdo->prepare(
-    "SELECT a.id, a.expediente_id, a.documento_id, a.fecha_publicacion
+    "SELECT a.id, a.expediente_id, a.documento_id, a.fecha_publicacion, a.estado
      FROM avisos_boletin a
      WHERE a.documento_id IS NOT NULL AND a.ia_analizado_en IS NULL
      ORDER BY a.creado_en ASC
@@ -50,7 +50,7 @@ $aplicados = 0;
 $fallidos = 0;
 
 foreach ($avisos as $aviso) {
-    $docStmt = $pdo->prepare('SELECT nombre_disco, tipo_mime FROM expediente_documentos WHERE id = :id');
+    $docStmt = $pdo->prepare('SELECT nombre_disco, tipo_mime, nombre_archivo FROM expediente_documentos WHERE id = :id');
     $docStmt->execute([':id' => (int)$aviso['documento_id']]);
     $doc = $docStmt->fetch();
     if (!$doc) {
@@ -109,6 +109,17 @@ foreach ($avisos as $aviso) {
             $aplicado = true;
             $aplicados++;
         }
+    }
+
+    // (28 nov 2026) Audiencias señaladas y términos para nuestra parte -> Agenda,
+    // Pendientes y push. Nunca con un aviso descartado (ej. otro expediente con el
+    // mismo número): ese no es nuestro asunto.
+    if (($aviso['estado'] ?? '') !== 'descartado') {
+        $agendados = ia_aplicar_agenda_y_terminos(
+            $pdo, $expediente, $resultado, $aviso['fecha_publicacion'], $etapas, $usuarioLog,
+            'a partir del acuerdo del boletín', (string)($doc['nombre_archivo'] ?? 'acuerdo')
+        );
+        if ($agendados) $aplicados += $agendados;
     }
 
     $pdo->prepare(
