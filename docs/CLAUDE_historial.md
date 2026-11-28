@@ -4901,3 +4901,16 @@ try {
   14-nov 55% con problema; 23-24 nov 9-13%; 27-nov 40% (25 legales, 33 venta, 7 falsos de fuera de horario).
   Ventas perdidas: 26-nov 10%, 27-nov 22% reales. Línea base para medir los arreglos del 28-nov: el 27-nov.
   Revisar el 1-dic. El Lic. marcó como resueltas todas las pendientes hasta el 27-nov (312 atendida, 8 descartada).
+
+## 28-nov-2026 — Revisión de la conversación de 5215522438832 (José Antonio Tinoco)
+- Ago: precios viejos ($299 asesoría, $499 cursos) y mandó a la página de cursos (ya corregido después).
+- 5-nov: cálculo de despido (SD $1,584, ingreso 2-oct-2002, baja 31-oct-2026, confianza, contrato con aguinaldo 30 y
+  PV 50%, vales $3,567/mes). Errores: dijo "prima de antigüedad tope 2 UMA" (correcto: doble del salario mínimo,
+  Arts. 162 y 486; el monto $182,208.78 sí corresponde a 2×SM); ajustó aguinaldo y PV a mano (×2) — hoy lo frena
+  `[concepto_a_mano]`; "Vamos con el cálculo:" sin darlo; párrafo confuso de confianza sin el riesgo del Art. 185;
+  el seguimiento dijo $489,920 vs total dado $517,882. Aun así pagó la asesoría (6-nov).
+- 25-nov: compró Procesal por el bot. A las 15:00 `cron_seguimiento_cursos.php` (versión anterior al arreglo de
+  1dd5f1d, 25-nov 21:09) le mandó la página de Netlify de Actas. 28-nov dijo "ya lo pagué"; el bot pidió
+  comprobante sin escalar; entró el Lic. a mano y le regaló Actas y Amparo con los accesos fijos (escritos en esa
+  conversación de WhatsApp; no se guardan en el repo porque es público).
+- Pendientes de OK: (b) escalar cuando dice que pagó un curso sin pago registrado; (c) candado contra "tope UMA".
