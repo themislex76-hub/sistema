@@ -17,6 +17,10 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/ia_helpers.php';
 require_once __DIR__ . '/terminos_helpers.php';
+// La llave de la IA vive en anthropic_credentials.php (solo en el servidor). Sin
+// ella el paso 1 (etapas, gratis) sigue funcionando y el paso 2 se salta.
+if (file_exists(__DIR__ . '/anthropic_credentials.php')) require_once __DIR__ . '/anthropic_credentials.php';
+$hayIa = defined('ANTHROPIC_API_KEY');
 
 const CIERRE_IA_MAX_LLAMADAS = 25;          // tope diario de llamadas a la IA
 const CIERRE_IA_MODELO = 'claude-haiku-4-5-20251001';
@@ -32,7 +36,9 @@ $marcar = function (array $t, string $motivo) use ($pdo, $usuarioLog) {
     $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $t['expediente_id']]);
 };
 
+$errores = 0;
 foreach (terminos_por_desahogar($pdo, null, $hoy) as $t) {
+  try {
     if ($t['origen'] !== 'pendiente' || !$t['pendiente_id'] || $t['restantes'] > TERMINOS_AVISO_HABILES) continue;
     $eid = $t['expediente_id'];
     $inicio = substr((string)$t['pendiente_inicio'], 0, 10);
@@ -69,6 +75,7 @@ foreach (terminos_por_desahogar($pdo, null, $hoy) as $t) {
         $ultima = max($ultima, (string)$r['creado_en']);
     }
     if (!$evid) { $sinEvidencia++; continue; }
+    if (!$hayIa) continue;
     if ($t['pendiente_ia_revisado_en'] && $ultima <= $t['pendiente_ia_revisado_en']) continue; // nada nuevo desde la última vez
     if ($llamadas >= CIERRE_IA_MAX_LLAMADAS) break;
     $evid = array_slice($evid, -12); // los 12 más recientes, para no inflar el costo
@@ -103,6 +110,12 @@ foreach (terminos_por_desahogar($pdo, null, $hoy) as $t) {
     } else {
         $pdo->prepare('UPDATE expediente_pendientes SET ia_revisado_en = NOW() WHERE id = :id')->execute([':id' => $t['pendiente_id']]);
     }
+  } catch (\Throwable $e) {
+    // Un expediente con un problema no detiene la revisión de los demás.
+    $errores++;
+    file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [terminos_cierre] ERROR exp={$t['expediente_id']}: " . $e->getMessage() . "\n", FILE_APPEND);
+  }
 }
 
-echo "Cerrados por etapa: $cerradosEtapa. Cerrados por IA: $cerradosIa. Consultas a la IA: $llamadas. Sin documentos posteriores: $sinEvidencia.\n";
+if (!$hayIa) echo "AVISO: falta api/anthropic_credentials.php, solo se revisaron etapas.\n";
+echo "Cerrados por etapa: $cerradosEtapa. Cerrados por IA: $cerradosIa. Consultas a la IA: $llamadas. Sin documentos posteriores: $sinEvidencia. Errores: $errores.\n";
