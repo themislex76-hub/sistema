@@ -30,7 +30,8 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
-  expediente_documentos) corrida 28-nov. Siguiente libre: 079.**
+  expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) ENVIADA 28-nov, confirmar que se corrió.
+  Siguiente libre: 080.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -184,7 +185,12 @@ y todo Pendiente abierto. Pendientes tiene lista "Tipo de término" (`TERMINO_PR
 `php scripts/pruebas_terminos.php`. **Revisor de términos con IA** `cron_terminos_cierre_ia.php` (6:50; el Lic.
 pidió "muy pero muy confiable" y "lo más autosuficiente posible"; modelo `claude-sonnet-5`, `TERMINOS_IA_MODELO`):
 A) acuerdos analizados en los últimos 10 días (una vez cada uno, `ia_terminos_revisado_en`): agrega términos
-concedidos a NUESTRA parte que falten, solo con cita literal que incluya el número de días. B) pendientes vencidos
+concedidos a NUESTRA parte que falten, solo con cita literal que incluya el número de días. **Candados (28-nov, caso
+Exp. 300/2026: "réplica" de un Acuerdo No. 4 viejo con el asunto ya remitido al TFCA):** cuenta desde la fecha del
+ACUERDO (`ia_fecha_acuerdo`, migración 079; boletín: fecha de publicación), nunca desde que se subió el PDF; sin fecha
+no registra y pregunta al abogado (clave `terminofecha_`); no registra si hay acuerdo posterior (fecha o número de
+acuerdo mayor, `terminos_acuerdo_posterior()`) ni si ya pasó de sobra; la IA recibe Informe ejecutivo + acuerdos del
+expediente y no propone nada si hubo incompetencia/remisión/suspensión o duda. B) pendientes vencidos
 o a ≤2 días hábiles: la regla de etapa solo sugiere y la IA CONFIRMA; si no, prueba en documentos/acuerdos
 posteriores y respuestas del abogado, nunca el acuerdo que dio el término, con cita literal que diga que se
 presentó (`TERMINOS_RX_PRUEBA_PRESENTADO`); cada cierre avisa al abogado. C) vencido sin prueba → pregunta en

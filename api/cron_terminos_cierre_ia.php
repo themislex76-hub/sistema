@@ -9,7 +9,8 @@ declare(strict_types=1);
 // A) Términos que faltan: lee los acuerdos analizados en los últimos 10 días
 //    (una sola vez cada uno) y agrega los términos concedidos a NUESTRA parte
 //    que no estén registrados -- solo con cita literal del acuerdo que incluya
-//    el número de días (el código la verifica).
+//    el número de días (el código la verifica), contados desde la fecha del
+//    acuerdo, y solo si no hay un acuerdo posterior (ver candados abajo).
 // B) Cierres: pendientes vencidos o a 2 días hábiles o menos. La regla de
 //    etapa solo SUGIERE; la IA confirma. Si no, busca prueba en documentos,
 //    acuerdos posteriores y respuestas del abogado (nunca el acuerdo que dio el
@@ -52,15 +53,28 @@ if (!$hayIa) {
 }
 
 // ---------------------------------------------------------------- A) Faltantes
+// (28 nov 2026, caso real Exp. 300/2026: "réplica" de un acuerdo viejo cuando el
+// tribunal ya se había declarado incompetente) Candados antes de registrar un
+// término nuevo:
+//  1. Se cuenta desde la FECHA DEL ACUERDO leída del documento (o la de
+//     publicación del boletín), NUNCA desde el día en que se subió el PDF.
+//     Sin fecha: no se registra y se pregunta al abogado.
+//  2. Si hay un acuerdo POSTERIOR en el expediente, no se registra.
+//  3. Si el término ya pasó de sobra, no se registra.
+//  4. La IA ve el estado actual del asunto (Informe ejecutivo + acuerdos) y no
+//     propone nada si el trámite cambió o hay duda.
 if ($hayIa) {
   try {
     $cands = [];
-    foreach ($pdo->query("SELECT a.id, a.expediente_id, a.ia_resumen AS txt, COALESCE(a.fecha_publicacion, DATE(a.creado_en)) AS f, 'aviso' AS fuente
+    foreach ($pdo->query("SELECT a.id, a.expediente_id, a.ia_resumen AS txt, COALESCE(a.ia_fecha_acuerdo, a.fecha_publicacion) AS f,
+                                 'aviso' AS fuente, a.documento_id, d.nombre_archivo, d.categoria
                           FROM avisos_boletin a JOIN expedientes e ON e.id = a.expediente_id
+                          LEFT JOIN expediente_documentos d ON d.id = a.documento_id
                           WHERE a.ia_resumen IS NOT NULL AND a.estado <> 'descartado' AND a.ia_terminos_revisado_en IS NULL
                             AND a.ia_analizado_en >= NOW() - INTERVAL 10 DAY AND e.concluido_manual = 0
                           ORDER BY a.ia_analizado_en LIMIT " . REVISOR_MAX_FALTANTES)->fetchAll() as $r) $cands[] = $r;
-    foreach ($pdo->query("SELECT d.id, d.expediente_id, d.ia_resumen AS txt, DATE(d.creado_en) AS f, 'documento' AS fuente, d.nombre_archivo
+    foreach ($pdo->query("SELECT d.id, d.expediente_id, d.ia_resumen AS txt, d.ia_fecha_acuerdo AS f, 'documento' AS fuente,
+                                 NULL AS documento_id, d.nombre_archivo, COALESCE(NULLIF(d.categoria, 'otro'), d.ia_categoria_sugerida) AS categoria
                           FROM expediente_documentos d JOIN expedientes e ON e.id = d.expediente_id
                           WHERE d.ia_resumen IS NOT NULL AND d.ia_terminos_revisado_en IS NULL
                             AND (d.categoria IN ('acuerdo','acuerdo_amparo') OR d.ia_categoria_sugerida IN ('acuerdo','acuerdo_amparo'))
@@ -71,7 +85,25 @@ if ($hayIa) {
     foreach (array_slice($cands, 0, REVISOR_MAX_FALTANTES) as $a) {
         try {
             $eid = (int)$a['expediente_id'];
-            $exp = $pdo->prepare('SELECT representamos, exp, actor FROM expedientes WHERE id = :id');
+            $tabla = $a['fuente'] === 'aviso' ? 'avisos_boletin' : 'expediente_documentos';
+            $marcarRevisado = fn() => $pdo->prepare("UPDATE $tabla SET ia_terminos_revisado_en = NOW() WHERE id = :id")->execute([':id' => $a['id']]);
+            $fechaBase = $a['f'] ? substr((string)$a['f'], 0, 10) : null;
+            if ($fechaBase && $fechaBase > $hoy) $fechaBase = null; // fecha futura = mal leída
+            $nombreDoc = (string)($a['nombre_archivo'] ?? '');
+            $etiquetaAcuerdo = $a['fuente'] === 'aviso'
+                ? 'acuerdo/boletín' . ($fechaBase ? ' del ' . $fechaBase : '') . ($nombreDoc !== '' ? ' (' . $nombreDoc . ')' : '')
+                : 'documento ' . $nombreDoc;
+
+            // Candado 2: acuerdo posterior (sin gastar IA).
+            $posterior = terminos_acuerdo_posterior($pdo, $eid, $a['fuente'], (int)$a['id'], $fechaBase,
+                terminos_numero_acuerdo($nombreDoc), $a['documento_id'] ? (int)$a['documento_id'] : null, $a['categoria'] ?? null);
+            if ($posterior !== null) {
+                $log("faltantes: $etiquetaAcuerdo exp=$eid omitido, hay acuerdo posterior ($posterior)");
+                $marcarRevisado();
+                continue;
+            }
+
+            $exp = $pdo->prepare('SELECT representamos, exp, actor, resumen_ejecutivo FROM expedientes WHERE id = :id');
             $exp->execute([':id' => $eid]);
             $ex = $exp->fetch();
             $parte = ($ex['representamos'] ?? null) === 'demandada' ? 'demandada' : 'actora';
@@ -80,18 +112,73 @@ if ($hayIa) {
             $lista = $existentes->fetchAll(PDO::FETCH_COLUMN);
             foreach (terminos_por_desahogar($pdo, null, $hoy) as $t) if ($t['expediente_id'] === $eid && $t['origen'] === 'etapa') $lista[] = $t['que'];
 
-            $prompt = terminos_prompt_faltantes((string)$a['txt'], $parte, $lista);
+            // Candado 4: estado actual del asunto para la IA.
+            $ctx = [];
+            $informe = trim((string)($ex['resumen_ejecutivo'] ?? ''));
+            if ($informe !== '') {
+                $j = json_decode($informe, true); // puede venir guardado como JSON
+                if (is_array($j)) $informe = trim(implode(' ', array_filter(array_map(fn($v) => is_string($v) ? $v : '', $j))));
+                if ($informe !== '') $ctx[] = 'Informe ejecutivo: ' . mb_substr($informe, 0, 1500);
+            }
+            $acs = [];
+            $q = $pdo->prepare("SELECT id, documento_id, COALESCE(ia_fecha_acuerdo, fecha_publicacion) AS f, COALESCE(ia_resumen, resumen) AS txt
+                                FROM avisos_boletin WHERE expediente_id = :e AND estado <> 'descartado'");
+            $q->execute([':e' => $eid]);
+            foreach ($q->fetchAll() as $r) {
+                $esEste = ($a['fuente'] === 'aviso' && (int)$r['id'] === (int)$a['id']);
+                $acs[] = ['f' => (string)($r['f'] ?? ''), 'txt' => trim((string)$r['txt']), 'este' => $esEste, 'doc' => (int)($r['documento_id'] ?? 0)];
+            }
+            $q = $pdo->prepare("SELECT id, nombre_archivo, ia_fecha_acuerdo AS f, ia_resumen AS txt FROM expediente_documentos
+                                WHERE expediente_id = :e AND ia_resumen IS NOT NULL
+                                  AND (categoria IN ('acuerdo','acuerdo_amparo') OR ia_categoria_sugerida IN ('acuerdo','acuerdo_amparo'))");
+            $q->execute([':e' => $eid]);
+            $docsEnAvisos = array_filter(array_column($acs, 'doc'));
+            foreach ($q->fetchAll() as $r) {
+                if (in_array((int)$r['id'], $docsEnAvisos, true)) continue; // ya va como acuerdo/boletín
+                $esEste = ($a['fuente'] === 'documento' && (int)$r['id'] === (int)$a['id']);
+                $acs[] = ['f' => (string)($r['f'] ?? ''), 'txt' => 'Archivo "' . $r['nombre_archivo'] . '". ' . trim((string)$r['txt']), 'este' => $esEste, 'doc' => 0];
+            }
+            usort($acs, fn($x, $y) => strcmp($x['f'] ?: '0000', $y['f'] ?: '0000'));
+            $acs = array_slice($acs, -12);
+            if ($acs) {
+                $ctx[] = "Acuerdos del expediente (del más viejo al más reciente):\n" . implode("\n", array_map(
+                    fn($x) => '- ' . ($x['f'] ?: 'fecha desconocida') . ($x['este'] ? ' [ESTE ES EL QUE REVISAS]' : '') . ': ' . mb_substr($x['txt'], 0, 400), $acs));
+            }
+
+            $prompt = terminos_prompt_faltantes((string)$a['txt'], $parte, $lista, implode("\n\n", $ctx));
             $raw = terminos_ia_llamar($prompt['system'], $prompt['user'], 'faltantes', 600);
             if ($raw === null) continue; // error de la IA: se reintenta mañana
             $c['faltantes_revisados']++;
-            $fechaBase = substr((string)$a['f'], 0, 10);
-            $fuente = $a['fuente'] === 'aviso' ? 'acuerdo/boletín del ' . $fechaBase : ('documento ' . ($a['nombre_archivo'] ?? ''));
             foreach (terminos_validar_faltantes($raw, (string)$a['txt']) as $nt) {
+                // Candado 1: sin fecha del acuerdo no se registra; se pregunta al abogado (una vez).
+                if (!$fechaBase) {
+                    $clave = 'terminofecha_' . substr(md5($a['fuente'] . $a['id'] . '|' . $nt['para'] . '|' . $nt['dias']), 0, 24);
+                    $ya = $pdo->prepare('SELECT 1 FROM supervisor_preguntas WHERE expediente_id = :e AND clave = :k');
+                    $ya->execute([':e' => $eid, ':k' => $clave]);
+                    if ($ya->fetch()) continue;
+                    $pregunta = 'El ' . $etiquetaAcuerdo . ' dice: "' . mb_substr($nt['cita'], 0, 250) . '" (' . $nt['dias'] . ' días '
+                        . ($nt['tipo'] === 'naturales' ? 'naturales' : 'hábiles') . ' para: ' . mb_substr($nt['para'], 0, 120) . '). '
+                        . 'No encontré la FECHA de ese acuerdo, así que NO lo registré como término. Si sigue corriendo, regístralo en '
+                        . 'Pendientes con la fecha del acuerdo; si ya pasó o ya no aplica, contesta "ya no aplica".';
+                    $pdo->prepare('INSERT INTO supervisor_preguntas (expediente_id, clave, etapa_key, pregunta) VALUES (:e, :k, :et, :p)')
+                        ->execute([':e' => $eid, ':k' => $clave, ':et' => 'termino', ':p' => $pregunta]);
+                    $pid = (int)$pdo->lastInsertId();
+                    $avisar($eid, '🧑‍⚖️ ¿Término sin fecha?', 'Exp. ' . ($ex['exp'] ?? $eid) . ': ' . $pregunta, '/sistema/?pregunta=' . $pid, false);
+                    $log("faltantes: $etiquetaAcuerdo exp=$eid sin fecha del acuerdo -> pregunta al abogado");
+                    $c['preguntas']++;
+                    continue;
+                }
+                // Candado 3: término que ya pasó de sobra.
+                if (terminos_acuerdo_ya_paso($fechaBase, $nt['dias'], $hoy)) {
+                    $log("faltantes: $etiquetaAcuerdo exp=$eid término de {$nt['dias']} días ya pasó, no se registra");
+                    continue;
+                }
                 // No duplicar: mismo número de días con inicio a 7 días o menos de distancia.
                 $dup = $pdo->prepare('SELECT COUNT(*) FROM expediente_pendientes WHERE expediente_id = :e AND dias = :d
                                       AND fecha_inicio BETWEEN DATE_SUB(:f1, INTERVAL 7 DAY) AND DATE_ADD(:f2, INTERVAL 7 DAY)');
                 $dup->execute([':e' => $eid, ':d' => $nt['dias'], ':f1' => $fechaBase, ':f2' => $fechaBase]);
                 if ((int)$dup->fetchColumn() > 0) continue;
+                $fuente = $a['fuente'] === 'aviso' ? 'acuerdo/boletín del ' . $fechaBase : ('documento ' . $nombreDoc);
                 $desc = terminos_descripcion_faltante($nt['para'], $nt['dias'], $nt['tipo'], $fechaBase, $fuente);
                 $orden = (int)$pdo->query('SELECT COALESCE(MAX(orden),0)+1 FROM expediente_pendientes WHERE expediente_id = ' . $eid)->fetchColumn();
                 $pdo->prepare('INSERT INTO expediente_pendientes (expediente_id, descripcion, fecha_inicio, dias, tipo, cumplido, orden)
@@ -100,19 +187,18 @@ if ($hayIa) {
                 log_historial($pdo, $eid, $usuarioLog, 'pendiente_ia', null, $desc . ' -- cita: "' . $nt['cita'] . '"');
                 $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $eid]);
                 $avisar($eid, 'Exp. ' . ($ex['exp'] ?? $eid) . ' -- término nuevo detectado',
-                    'NUEVO TÉRMINO: ' . $nt['para'] . ', ' . $nt['dias'] . ' días desde el ' . date('d/m/Y', strtotime($fechaBase)) . '. Revísalo en Términos por desahogar.');
+                    'NUEVO TÉRMINO: ' . $nt['para'] . ', ' . $nt['dias'] . ' días desde el acuerdo del ' . date('d/m/Y', strtotime($fechaBase)) . '. Revísalo en Términos por desahogar.');
                 $c['terminos_agregados']++;
             }
-            $tabla = $a['fuente'] === 'aviso' ? 'avisos_boletin' : 'expediente_documentos';
-            $pdo->prepare("UPDATE $tabla SET ia_terminos_revisado_en = NOW() WHERE id = :id")->execute([':id' => $a['id']]);
+            $marcarRevisado();
         } catch (\Throwable $e) {
             $c['errores']++; $log('ERROR faltantes ' . $a['fuente'] . '=' . $a['id'] . ': ' . $e->getMessage());
         }
     }
   } catch (\Throwable $e) {
-    // Ej. falta correr la migración 078: los demás pasos siguen funcionando.
-    $c['errores']++; $log('ERROR faltantes (¿falta la migración 078?): ' . $e->getMessage());
-    echo "AVISO: no se pudieron revisar acuerdos nuevos (¿falta correr el SQL 078?).\n";
+    // Ej. falta correr la migración 078 o 079: los demás pasos siguen funcionando.
+    $c['errores']++; $log('ERROR faltantes (¿falta la migración 078 o 079?): ' . $e->getMessage());
+    echo "AVISO: no se pudieron revisar acuerdos nuevos (¿falta correr el SQL 078 o 079?).\n";
   }
 }
 

@@ -134,6 +134,17 @@ foreach ($avisos as $aviso) {
         ':id' => $aviso['id'],
     ]);
 
+    // (28 nov 2026) Fecha del acuerdo para el revisor de términos. Aparte, para
+    // que si falta la migración 079 no se caiga el análisis.
+    if (!empty($resultado['fecha_acuerdo']) && $resultado['fecha_acuerdo'] <= date('Y-m-d')) {
+        try {
+            $pdo->prepare('UPDATE avisos_boletin SET ia_fecha_acuerdo = :f WHERE id = :id')
+                ->execute([':f' => $resultado['fecha_acuerdo'], ':id' => $aviso['id']]);
+        } catch (\Throwable $e) {
+            error_log('ia_fecha_acuerdo (¿falta migración 079?): ' . $e->getMessage());
+        }
+    }
+
     // Bumpea actualizado_en aunque NO se haya llenado ninguna etapa sola --
     // el resumen de la IA en sí ya es información nueva para el Informe
     // Ejecutivo (que lee avisos_boletin.ia_resumen), y antes solo se

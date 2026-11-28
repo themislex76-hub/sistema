@@ -143,5 +143,28 @@ $check('respuesta del abogado "todavía no" NO sirve', terminos_validar_respuest
     [['id' => 'R1', 'fecha' => '2026-11-29', 'nombre' => 'respuesta del abogado', 'texto' => 'Respuesta del abogado: todavía no lo hemos hecho']]) === null);
 $check('lista sin límite de antigüedad incluye vencidos viejos', count(terminos_por_desahogar($pdo, null, $hoy, null, 100000)) > count($todos));
 
+// (28 nov 2026) Candados del revisor contra términos de acuerdos viejos (caso real Exp. 300/2026).
+$check('número de acuerdo del nombre del portal', terminos_numero_acuerdo('Acuerdo_No_4_Exp_300-2026.pdf') === 4
+    && terminos_numero_acuerdo('Acuerdo No. 12 Exp 5-2026.pdf') === 12 && terminos_numero_acuerdo('contestacion.pdf') === null
+    && terminos_numero_acuerdo('Acuerdo_No_5_Exp_388-2026.pdf') === 5);
+$check('término de 3 días de un acuerdo de hace un mes ya pasó', terminos_acuerdo_ya_paso('2026-10-28', 3, '2026-11-28'));
+$check('término de 8 días de un acuerdo de hace 5 días sigue', !terminos_acuerdo_ya_paso('2026-11-23', 8, '2026-11-28'));
+$pdo->exec("CREATE TABLE avisos_boletin (id INTEGER PRIMARY KEY, expediente_id INT, estado TEXT, ia_fecha_acuerdo TEXT, fecha_publicacion TEXT, documento_id INT)");
+$pdo->exec("CREATE TABLE expediente_documentos (id INTEGER PRIMARY KEY, expediente_id INT, nombre_archivo TEXT, categoria TEXT, ia_categoria_sugerida TEXT, ia_fecha_acuerdo TEXT)");
+$pdo->exec("INSERT INTO expediente_documentos VALUES (1,300,'Acuerdo_No_4_Exp_300-2026.pdf','acuerdo',NULL,NULL),(2,300,'Acuerdo_No_6_Exp_300-2026.pdf','acuerdo',NULL,NULL),
+  (3,301,'Acuerdo_No_2_Exp_301-2026.pdf','acuerdo',NULL,'2026-11-20'),(4,301,'Acuerdo_No_7_Amparo.pdf','acuerdo_amparo',NULL,NULL),
+  (5,302,'Acuerdo_No_3.pdf','acuerdo',NULL,'2026-11-20'),(6,302,'otro.pdf','otro','acuerdo','2026-11-25')");
+$pdo->exec("INSERT INTO avisos_boletin VALUES (1,303,'pendiente',NULL,'2026-11-20',NULL),(2,303,'pendiente',NULL,'2026-11-23',NULL),
+  (3,303,'descartado','2026-11-27','2026-11-27',NULL),(4,304,'pendiente','2026-11-18','2026-11-21',9),(5,304,'pendiente',NULL,'2026-11-30',NULL)");
+$check('Exp 300: Acuerdo No. 4 con No. 6 posterior = no se registra', terminos_acuerdo_posterior($pdo, 300, 'documento', 1, null, 4, null, 'acuerdo') !== null);
+$check('Exp 300: el No. 6 (el último) sí se revisa', terminos_acuerdo_posterior($pdo, 300, 'documento', 2, null, 6, null, 'acuerdo') === null);
+$check('acuerdo del amparo con número mayor no tapa al del juicio', terminos_acuerdo_posterior($pdo, 301, 'documento', 3, '2026-11-20', 2, null, 'acuerdo') === null);
+$check('documento con fecha del acuerdo posterior = no se registra', terminos_acuerdo_posterior($pdo, 302, 'documento', 5, '2026-11-20', 3, null, 'acuerdo') !== null);
+$check('boletín publicado 3 días después (mismo acuerdo) no cuenta como posterior', terminos_acuerdo_posterior($pdo, 303, 'aviso', 1, '2026-11-20', null) === null);
+$check('aviso descartado no cuenta como posterior', terminos_acuerdo_posterior($pdo, 303, 'aviso', 2, '2026-11-23', null) === null);
+$check('boletín publicado 10 días después sí es posterior', terminos_acuerdo_posterior($pdo, 304, 'aviso', 4, '2026-11-18', null, 9) !== null);
+$pr = terminos_prompt_faltantes('se concede tres días para réplica', 'actora', [], 'Informe ejecutivo: el tribunal se declaró incompetente y remitió al TFCA');
+$check('la IA recibe el estado actual del asunto', str_contains($pr['user'], 'incompetente') && str_contains($pr['system'], 'incompetente'));
+
 echo $fallas ? "\n❌ $fallas falla(s).\n" : "\n✅ Todas las pruebas de términos pasan.\n";
 exit($fallas ? 1 : 0);

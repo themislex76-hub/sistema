@@ -401,20 +401,85 @@ function terminos_texto_dice_numero(string $textoNorm, int $n): bool
 }
 
 // Términos que faltan: prompt.
-function terminos_prompt_faltantes(string $resumen, string $nuestraParte, array $existentes): array
+// (28 nov 2026, caso real Exp. 300/2026) La IA ya NO lee el acuerdo suelto: recibe
+// el estado actual del asunto (Informe ejecutivo) y la lista de acuerdos del
+// expediente, para no revivir un término de un acuerdo viejo o de un trámite que
+// cambió (incompetencia, remisión a otro tribunal, suspensión...).
+function terminos_prompt_faltantes(string $resumen, string $nuestraParte, array $existentes, string $contexto = ''): array
 {
     $lista = $existentes ? implode("\n", array_map(fn($d) => '- ' . $d, $existentes)) : '(ninguno)';
+    $contexto = trim($contexto) !== '' ? $contexto : '(no hay más información del expediente)';
     return [
         'system' => 'Eres el control de términos de un despacho laboral en México. Te doy el resumen de UN acuerdo o '
-            . "notificación y la lista de términos que el despacho ya tiene registrados. Representamos a la parte $nuestraParte. "
-            . 'Busca SOLO términos que el acuerdo CONCEDE o FIJA a NUESTRA parte para hacer algo (ej. "se le concede un '
+            . "notificación, el estado actual del expediente y la lista de términos que el despacho ya tiene registrados. "
+            . "Representamos a la parte $nuestraParte. "
+            . 'Busca SOLO términos que ESTE acuerdo CONCEDE o FIJA a NUESTRA parte para hacer algo (ej. "se le concede un '
             . 'término de 8 días para que formule réplica", "15 días para alegatos") y que NO estén ya en la lista. No '
             . 'cuentes términos de la contraparte, ni del tribunal, ni audiencias. Si el resumen no dice el número de '
-            . 'días de forma expresa, no lo incluyas. Nunca supongas ni calcules. Responde SOLO JSON: {"terminos": [{"para": '
+            . 'días de forma expresa, no lo incluyas. Nunca supongas ni calcules. '
+            . 'MUY IMPORTANTE: antes de responder revisa el ESTADO ACTUAL DEL EXPEDIENTE y los acuerdos POSTERIORES. Si '
+            . 'después de este acuerdo el trámite cambió (el tribunal se declaró incompetente, remitió el expediente a otro '
+            . 'tribunal, se suspendió el procedimiento, hubo convenio, desistimiento o conclusión, o ya se desahogó, se tuvo '
+            . 'por precluido o ya pasó la etapa de ese término), ese término YA NO está vigente: responde lista vacía. '
+            . 'Ante cualquier duda de si sigue vigente, responde lista vacía. '
+            . 'Responde SOLO JSON: {"terminos": [{"para": '
             . '"<qué hay que hacer, corto>", "dias": <número>, "tipo": "habiles"|"naturales", "cita": "<frase copiada '
             . 'LITERAL del resumen, que incluya el número de días>"}]} (lista vacía si no falta ninguno).',
-        'user' => "Resumen del acuerdo:\n$resumen\n\nTérminos ya registrados en el expediente:\n$lista",
+        'user' => "Resumen del acuerdo que revisas:\n$resumen\n\nEstado actual del expediente:\n$contexto"
+            . "\n\nTérminos ya registrados en el expediente:\n$lista",
     ];
+}
+
+// Número del acuerdo según el nombre del archivo del portal (ej.
+// "Acuerdo_No_4_Exp_300-2026.pdf" -> 4). null si no lo trae.
+function terminos_numero_acuerdo(string $nombreArchivo): ?int
+{
+    if (preg_match('/acuerdo[\s_\-]*(?:no|n[uú]m(?:ero)?)?\.?[\s_\-]*(\d{1,4})(?!\d)/iu', $nombreArchivo, $m)) return (int)$m[1];
+    return null;
+}
+
+// Acuerdo viejo: el término ya pasó de sobra (mismo filtro holgado que
+// ia_aplicar_agenda_y_terminos(): 2 días naturales por día del término + 7).
+function terminos_acuerdo_ya_paso(string $fechaBase, int $dias, string $hoy): bool
+{
+    return strtotime($fechaBase) + ($dias * 2 + 7) * 86400 < strtotime($hoy);
+}
+
+// ¿Hay un acuerdo POSTERIOR en el expediente? Si sí, el término del acuerdo que
+// se revisa ya no es "nuevo" y no se registra. Devuelve qué acuerdo es, o null.
+// Solo cuenta evidencia clara:
+// - acuerdo/boletín (no descartado) con fecha del acuerdo posterior; si no se
+//   leyó la fecha del acuerdo, publicado más de 5 días después (el mismo
+//   acuerdo se publica unos días después de dictarse);
+// - documento de acuerdo con fecha del acuerdo posterior, o del mismo
+//   expediente con número de acuerdo mayor (mismo tipo: laboral o amparo).
+function terminos_acuerdo_posterior(PDO $pdo, int $eid, string $fuente, int $id, ?string $fechaBase, ?int $numero, ?int $docOrigenId = null, ?string $categoria = null): ?string
+{
+    if ($fechaBase) {
+        $mas5 = date('Y-m-d', strtotime($fechaBase . ' +5 days'));
+        $q = $pdo->prepare("SELECT id, ia_fecha_acuerdo, fecha_publicacion, documento_id FROM avisos_boletin
+                            WHERE expediente_id = :e AND estado <> 'descartado'
+                              AND ((ia_fecha_acuerdo IS NOT NULL AND ia_fecha_acuerdo > :f)
+                                OR (ia_fecha_acuerdo IS NULL AND fecha_publicacion > :f5))");
+        $q->execute([':e' => $eid, ':f' => $fechaBase, ':f5' => $mas5]);
+        foreach ($q->fetchAll() as $r) {
+            if ($fuente === 'aviso' && (int)$r['id'] === $id) continue;
+            if ($docOrigenId && (int)$r['documento_id'] === $docOrigenId) continue;
+            return 'acuerdo/boletín del ' . ($r['ia_fecha_acuerdo'] ?: $r['fecha_publicacion']);
+        }
+    }
+    $q = $pdo->prepare("SELECT id, nombre_archivo, ia_fecha_acuerdo, COALESCE(NULLIF(categoria, 'otro'), ia_categoria_sugerida) AS cat FROM expediente_documentos
+                        WHERE expediente_id = :e AND (categoria IN ('acuerdo','acuerdo_amparo') OR ia_categoria_sugerida IN ('acuerdo','acuerdo_amparo'))");
+    $q->execute([':e' => $eid]);
+    foreach ($q->fetchAll() as $r) {
+        if ($fuente === 'documento' && (int)$r['id'] === $id) continue;
+        if ($docOrigenId && (int)$r['id'] === $docOrigenId) continue;
+        if ($fechaBase && $r['ia_fecha_acuerdo'] && $r['ia_fecha_acuerdo'] > $fechaBase) return 'documento ' . $r['nombre_archivo'];
+        $n = terminos_numero_acuerdo((string)$r['nombre_archivo']);
+        // Números de acuerdo solo se comparan dentro del mismo juicio (el amparo numera aparte).
+        if ($numero !== null && $n !== null && $n > $numero && ($categoria === null || $r['cat'] === $categoria)) return 'documento ' . $r['nombre_archivo'];
+    }
+    return null;
 }
 
 // Valida términos faltantes: cita literal en el resumen y con el número de días.

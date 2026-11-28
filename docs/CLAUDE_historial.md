@@ -4915,3 +4915,11 @@ try {
   conversación de WhatsApp; no se guardan en el repo porque es público).
 - Pendientes de OK: (b) escalar cuando dice que pagó un curso sin pago registrado; (c) candado contra "tope UMA".
 - 28-nov: el Lic. DESCARTÓ las propuestas (b) y (c); no implementarlas.
+
+## 28-nov-2026 — Revisor de términos: términos falsos de acuerdos viejos
+Caso: Tablero mostraba "formular réplica (3 días hábiles desde el 19/11/2026, revisor IA -- confirmar) (documento
+Acuerdo_No_4_Exp_300-2026.pdf)" cuando el tribunal ya se había declarado incompetente y remitido al TFCA. También
+242/2026 (vista de incompetencia) y 388/2026 (Acuerdo No. 1, prevención). Causa: el revisor (A) leía cada acuerdo
+suelto, sin estado del asunto, y contaba desde DATE(creado_en) del documento (día de subida, 19-nov), porque la IA de
+documentos estuvo caída 19-28 nov y leyó todo de golpe. Arreglo: fecha del acuerdo (079), acuerdo posterior, ya pasó,
+contexto para la IA. SQL de limpieza: SELECT ... WHERE descripcion LIKE '%revisor IA -- confirmar%'.
