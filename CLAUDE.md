@@ -219,7 +219,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron
   12 copias de 3 PDF, restos de la corrida con el `federal.js` viejo).
 - Agenda/términos desde acuerdos (28-nov): migración 076 corrida y archivos subidos; el 501/2026 releído dio
-  "3 etapas llenadas". Falta que el Lic. confirme en Agenda (30-nov término, 25-ene audiencia) y el push.
+  "3 etapas llenadas"; el Lic. lo vio en la Agenda. El push salió OK según `api/push_debug.log` (28-nov 12:30, usuarios
+  1 y 2) pero el Lic. no lo encontró en su celular (sus 2 suscripciones son FCM/Chrome). Si vuelve a pasar con
+  otro término, revisar con él qué aparato es cada suscripción (`push_subscriptions`).
 - Robots (28-nov): ya subidos (incluye `federal.js` corregido contra PDF repetidos por varias cuentas). Federal quedó en 0 avisos sin PDF (antes 15: 114/2026 No. 1-14 y 501/2026 No. 2).
   Falta: Edomex 780/2026 (1 aviso, se recupera en la corrida de Edomex) y el aviso de Boletín CDMX del
   114/2026 ("Sindicato de Bomberos...", 05-ago), que es texto y no tiene PDF: el Lic. decide si lo descarta.
