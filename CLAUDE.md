@@ -248,10 +248,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").
 - Caso 5215522438832 (José Antonio Tinoco, revisado 28-nov): pagó asesoría $499 y curso Procesal; el
   recordatorio de cursos del 25-nov 3 pm (código viejo) le mandó la página de Netlify de Actas. El Lic. le regaló
-  Actas y Amparo a mano. Propuestas **esperando OK del Lic.** (no implementadas): (b) si dice "ya pagué" un curso
-  y no hay pago en `compras_curso`, pedir comprobante Y escalar al abogado; (c) regla + candado: la prima de
-  antigüedad se topa con el doble del SALARIO MÍNIMO (Arts. 162 y 486), nunca "tope UMA" (el bot lo dijo el 5-nov
-  aunque el monto salió bien). Confirmar que en el servidor está el `cron_seguimiento_cursos.php` nuevo (25-nov).
+  Actas y Amparo a mano. Propuestas (b) escalar "ya pagué" un curso y (c) candado "tope UMA": **descartadas por el Lic.
+  (28-nov), no hacerlas.** Confirmar que en el servidor está el `cron_seguimiento_cursos.php` nuevo (25-nov).
 - Ventas: medir la recuperación con el SQL diario y los hallazgos "💰 Venta perdida" (28-nov en adelante).
   Si no sube, revisar el tono cauteloso y el cierre del prompt (con OK del usuario).
 - 28-nov: decidir si la revisión diaria baja a muestra. ~14-dic: comparar ventas del documento $49.

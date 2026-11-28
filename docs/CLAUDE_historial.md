@@ -4914,3 +4914,4 @@ try {
   comprobante sin escalar; entró el Lic. a mano y le regaló Actas y Amparo con los accesos fijos (escritos en esa
   conversación de WhatsApp; no se guardan en el repo porque es público).
 - Pendientes de OK: (b) escalar cuando dice que pagó un curso sin pago registrado; (c) candado contra "tope UMA".
+- 28-nov: el Lic. DESCARTÓ las propuestas (b) y (c); no implementarlas.
