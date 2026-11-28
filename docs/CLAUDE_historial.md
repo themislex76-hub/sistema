@@ -4923,3 +4923,7 @@ Acuerdo_No_4_Exp_300-2026.pdf)" cuando el tribunal ya se había declarado incomp
 suelto, sin estado del asunto, y contaba desde DATE(creado_en) del documento (día de subida, 19-nov), porque la IA de
 documentos estuvo caída 19-28 nov y leyó todo de golpe. Arreglo: fecha del acuerdo (079), acuerdo posterior, ya pasó,
 contexto para la IA. SQL de limpieza: SELECT ... WHERE descripcion LIKE '%revisor IA -- confirmar%'.
+Seguimiento 28-nov: el Lic. confirmó con el Informe ejecutivo que 388/2026 (réplica y contrarréplica desahogadas) y
+242/2026 (vista desahogada, autos para resolver incompetencia) son viejos; se acordó borrar los 7 (ids 36-42).
+Se le explicó cuánto decide la IA (lee PDF y propone; el código verifica cita, fecha, acuerdo posterior, vencimiento;
+cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 semanas.

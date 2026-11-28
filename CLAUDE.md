@@ -249,9 +249,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
-- Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Falta: el Lic. decide borrar los
-  7 términos falsos (ids 36-42 de `expediente_pendientes`, dudas: 41 réplica 388/2026 y 37 vista 242/2026). 29-nov:
-  revisar en `api/ia_debug.log` las líneas `[terminos_revisor] faltantes:` (omitidos por acuerdo posterior / sin fecha).
+- Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. El Lic. confirmó que los 7
+  términos falsos (ids 36-42 de `expediente_pendientes`) son viejos y se le dio el DELETE (solo esos ids y con la marca
+  "revisor IA -- confirmar"); confirmar que lo corrió (7 filas). 29-nov: revisar en `api/ia_debug.log` las líneas
+  `[terminos_revisor] faltantes:`. **Acordado:** 1-2 semanas revisando con el Lic. cada término que la IA ponga o cierre
+  ("Actividad de la IA"); si no hay errores, se confía más. Riesgos que quedan (explicados al Lic.): la IA puede leer mal
+  fecha/días del PDF, puede no ver un término (el abogado sigue leyendo acuerdos) y el Informe ejecutivo puede ir atrasado.
 - Términos por desahogar (28-nov): archivos subidos; plazos de amparo confirmados por el Lic. (Art. 17 y 181 LA, 15
   días). Crons `cron_terminos_avisos.php` (15 7 * * *) y `cron_terminos_cierre_ia.php` (50 6 * * *) CONFIRMADOS en la lista de Ferozo; prueba a mano `?forzar=1` dio "1 término,
   2 usuarios avisados". El push no llegó al celular del Lic. aunque dice tener notificaciones activadas: revisar
