@@ -4868,3 +4868,13 @@ try {
     echo "\nEXCEPCIÓN: " . get_class($t) . ': ' . $t->getMessage() . "\nArchivo: " . $t->getFile() . ' línea ' . $t->getLine() . "\n";
 }
 ```
+
+## Audiencias señaladas y términos para nuestra parte, automáticos (28 nov 2026)
+- Caso: Exp. 501/2026, Acuerdo No. 2 (18-nov): contestación, vista a la actora 8 días (Art. 873-B) y audiencia
+  "conciliatoria vía WebEx" el 25-ene-2027 (no es la preliminar; la fijó el juez). Nada se agendó: el prompt de
+  `ia_analizar_acuerdo_boletin()` solo admite hechos ya ocurridos ("una ORDEN nunca confirma").
+- Decisiones del Lic.: contar el término desde la FECHA DEL ACUERDO (colchón, sin certeza de notificación);
+  push al abogado y al administrador; selector "Representamos a" (actora/demandada), todos los actuales = actora.
+- Hecho: PARTE 4 del prompt (AUDIENCIA/TERMINO/FECHA_ACUERDO), max_tokens 500→800, parser aparte con pruebas,
+  helper en `expediente_helpers.php` usado por los 2 crons de IA, migración 076, selector en app.js (v=166).
+  Filtro: un término cuyo acuerdo tenga más de (2×días+7) días naturales no se crea (documentos viejos subidos a mano).

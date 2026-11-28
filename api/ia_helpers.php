@@ -4673,10 +4673,31 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         . "clave exacta. Vocabulario: $vocabularioCategorias. Si la categoría actual ya es razonable, o el contenido "
         . 'no deja una categoría obvia, responde (ninguna) -- NUNCA sugieras solo por parecido superficial.'
         . "\n\n"
+        // (28 nov 2026, pedido del Lic.) Caso real Exp. 501/2026: un acuerdo dio a la actora 8 días para réplica
+        // (Art. 873-B) y señaló audiencia para el 25-ene-2027; nada de eso se agendó porque la PARTE 2 solo
+        // admite hechos ya ocurridos. Esta parte es aparte: lo que el documento ORDENA a futuro.
+        . 'PARTE 4 -- agenda y términos que el documento FIJA a futuro (esto es distinto de la PARTE 2): '
+        . '(a) AUDIENCIAS: si el documento SEÑALA día (y en su caso hora) para una audiencia o diligencia, '
+        . 'repórtala con la fecha LITERAL que dice el documento. Tipo: "audiencia_preliminar", "audiencia_juicio", '
+        . '"conciliacion_primer_citatorio" o "conciliacion_segundo_citatorio" SOLO si el documento la nombra así '
+        . 'con claridad; cualquier otra audiencia o diligencia (ej. una audiencia de conciliación dentro del juicio, '
+        . 'una inspección, un desahogo de prueba) va como "otra" con una descripción breve. '
+        . '(b) TÉRMINOS: si el documento CONCEDE a una parte un número de días para hacer algo (ej. "se da vista a '
+        . 'la actora por el término de ocho días para objetar y replicar"), repórtalo: a quién (actora, demandada '
+        . 'o ambas), cuántos días (el número que dice el documento, en cifra), si son hábiles o naturales (si el '
+        . 'documento no lo dice, habiles) y para qué, en pocas palabras. Solo términos que el documento conceda '
+        . 'expresamente -- NUNCA deduzcas uno de la ley si el documento no lo dice, y NUNCA calcules la fecha de '
+        . 'vencimiento. (c) FECHA_ACUERDO: la fecha en que se dictó el documento, tal como aparece en él.'
+        . "\n\n"
         . "Responde EXACTAMENTE en este formato (las líneas en mayúsculas son literales):\n\n"
         . "RESUMEN: [tu resumen aquí]\nEVENTO: [clave exacta] | FECHA: [YYYY-MM-DD o (ninguna)]\n(repite la línea "
         . "EVENTO si hay más de una etapa, o escribe una sola línea \"EVENTO: (ninguno)\")\nCATEGORIA: [clave "
-        . "exacta, o (ninguna)]";
+        . "exacta, o (ninguna)]\n"
+        . "AUDIENCIA: [tipo] | FECHA: [YYYY-MM-DD] | HORA: [HH:MM o (ninguna)] | DESCRIPCION: [breve]\n(una línea por "
+        . "audiencia; si no hay, una sola línea \"AUDIENCIA: (ninguna)\")\n"
+        . "TERMINO: [actora, demandada o ambas] | DIAS: [número] | TIPO: [habiles o naturales] | PARA: [breve]\n(una "
+        . "línea por término; si no hay, una sola línea \"TERMINO: (ninguno)\")\n"
+        . "FECHA_ACUERDO: [YYYY-MM-DD o (ninguna)]";
 
     $contentBlocks = [];
     if ($esPdf) {
@@ -4703,7 +4724,7 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
 
     $payload = [
         'model' => IA_MODELO_ANALIZAR_ACUERDO,
-        'max_tokens' => 500,
+        'max_tokens' => 800,
         'thinking' => ['type' => 'disabled'],
         'messages' => [['role' => 'user', 'content' => $contentBlocks]],
     ];
@@ -4786,13 +4807,56 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
     }
 
     if ($resumen === null) return null;
+    $agenda = ia_parsear_agenda_y_terminos($texto);
     return [
         'resumen' => $resumen,
         'etapa_sugerida' => $eventos[0]['etapa'] ?? null,
         'fecha_mencionada' => $eventos[0]['fecha'] ?? null,
         'eventos_adicionales' => array_slice($eventos, 1),
         'categoria_sugerida' => $categoriaSugerida,
+        'audiencias' => $agenda['audiencias'],
+        'terminos' => $agenda['terminos'],
+        'fecha_acuerdo' => $agenda['fecha_acuerdo'],
     ];
+}
+
+// (28 nov 2026) Lee la PARTE 4 de la respuesta de ia_analizar_acuerdo_boletin():
+// audiencias que el documento señala a futuro, términos que concede a una parte y
+// la fecha del acuerdo. Separada para poder probarla sin llamar a la API
+// (scripts/pruebas_bot.php). Descarta cualquier línea que no cumpla el formato.
+function ia_parsear_agenda_y_terminos(string $texto): array
+{
+    $audiencias = [];
+    if (preg_match_all('/^AUDIENCIA:\s*([a-z_]+)\s*\|\s*FECHA:\s*(\d{4}-\d{2}-\d{2})\s*\|\s*HORA:\s*(\d{1,2}:\d{2}|\(ninguna\))\s*(?:\|\s*DESCRIPCION:\s*(.*))?$/miu', $texto, $ms, PREG_SET_ORDER)) {
+        $tiposValidos = array_merge(ETAPA_CALENDARIO_KEYS, ['otra']);
+        foreach ($ms as $m) {
+            $tipo = strtolower($m[1]);
+            if (!in_array($tipo, $tiposValidos, true)) $tipo = 'otra';
+            [$y, $mo, $d] = array_map('intval', explode('-', $m[2]));
+            if (!checkdate($mo, $d, $y)) continue;
+            $hora = str_starts_with($m[3], '(') ? null : str_pad($m[3], 5, '0', STR_PAD_LEFT);
+            $audiencias[] = ['tipo' => $tipo, 'fecha' => $m[2], 'hora' => $hora, 'descripcion' => trim((string)($m[4] ?? ''))];
+        }
+    }
+    $terminos = [];
+    if (preg_match_all('/^TERMINO:\s*(actora|demandada|ambas)\s*\|\s*DIAS:\s*(\d{1,3})\s*\|\s*TIPO:\s*(h[aá]biles|naturales)\s*\|\s*PARA:\s*(.+)$/miu', $texto, $ms, PREG_SET_ORDER)) {
+        foreach ($ms as $m) {
+            $dias = (int)$m[2];
+            if ($dias < 1 || $dias > 90) continue;
+            $terminos[] = [
+                'parte' => strtolower($m[1]),
+                'dias' => $dias,
+                'tipo' => str_starts_with(mb_strtolower($m[3], 'UTF-8'), 'n') ? 'naturales' : 'habiles',
+                'para' => trim($m[4]),
+            ];
+        }
+    }
+    $fechaAcuerdo = null;
+    if (preg_match('/^FECHA_ACUERDO:\s*(\d{4}-\d{2}-\d{2})/mi', $texto, $m)) {
+        [$y, $mo, $d] = array_map('intval', explode('-', $m[1]));
+        if (checkdate($mo, $d, $y)) $fechaAcuerdo = $m[1];
+    }
+    return ['audiencias' => $audiencias, 'terminos' => $terminos, 'fecha_acuerdo' => $fechaAcuerdo];
 }
 
 // Supervisor por IA: dado un asunto ESTANCADO (ya detectado por

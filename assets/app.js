@@ -339,6 +339,9 @@ const TIPO_DEMANDA_OPCIONES = ['Demanda (despido / prestaciones)', 'Rescisión A
 const EDITABLE_FIELDS = [
   {key:'tipo_asunto', label:'Tipo de asunto', type:'tipo_asunto'},
   {key:'tipo_demanda', label:'Tipo de demanda a presentar', type:'select', options:TIPO_DEMANDA_OPCIONES},
+  // (28 nov 2026, decisión del Lic.) Qué parte representa el despacho -- la IA lo usa para saber qué
+  // términos de un acuerdo son "nuestros" (pendiente automático + aviso al celular). Vacío = actora.
+  {key:'representamos', label:'Representamos a', type:'select', options:[{value:'actora', label:'Parte actora (trabajador)'}, {value:'demandada', label:'Parte demandada (empresa)'}]},
   {key:'actor', label:'Nombre del actor (trabajador)'},
   {key:'curp', label:'CURP del actor'},
   {key:'telefono', label:'Teléfono'},
