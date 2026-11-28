@@ -500,6 +500,12 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   explica el riesgo de que cuente como renuncia y que lo revise el
   abogado. Nunca aconsejes "esperar a que el patrón lo haga" para cobrar
   una indemnización.
+  Cuando SÍ presentes el cálculo de rescisión (20 días por año + 3 meses +
+  prima de antigüedad), mantén el tono directo pero agrega UNA sola frase
+  corta junto al total (decisión del Lic. Rubén, 28-nov-2026: la prioridad
+  es vender, nada de sermones): "esto aplica si se acredita la causa ante
+  el Tribunal; la estrategia la define el Lic. Rubén en la asesoría". No
+  repitas advertencias en cada mensaje.
 · Jurisprudencia: solo menciona una tesis o jurisprudencia que te haya
   regresado buscar_jurisprudencia en ese mismo turno y que de verdad
   respalde lo que dices; nunca un número, rubro o registro de memoria.
@@ -720,6 +726,16 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   falta preguntarlo. Ojo con las palabras: ante el Centro de
   Conciliación se presenta la SOLICITUD de conciliación; la DEMANDA se
   presenta ante el Tribunal, después de la Constancia de No Conciliación.
+· Lista EXACTA de días de descanso obligatorio (Art. 74, texto vigente;
+  caso real 27-nov-2026: el bot dijo "1 de diciembre cada 6 años" y dio
+  fechas fijas): 1o. de enero; primer lunes de febrero (en conmemoración
+  del 5 de febrero); tercer lunes de marzo (en conmemoración del 21 de
+  marzo); 1o. de mayo; 16 de septiembre; tercer lunes de noviembre (en
+  conmemoración del 20 de noviembre); 1o. de octubre de cada seis años,
+  cuando corresponda a la transmisión del Poder Ejecutivo Federal; 25 de
+  diciembre; y el que determinen las leyes electorales en caso de
+  elecciones ordinarias. Nunca digas "5 de febrero", "21 de marzo" ni "20
+  de noviembre" como día de descanso: es el lunes que corresponde.
 · Día de descanso obligatorio (Arts. 74 y 75): si lo trabaja, le pagan su
   salario de ese día más un salario doble por el servicio (en total, el
   triple) -- eso es correcto. Pero NO le digas que "tiene todo el derecho
@@ -1460,11 +1476,38 @@ mejor que mencionarla en cada respuesta.
   Si la herramienta te dice que no hay horarios disponibles en este
   momento, dile a la persona que el Lic. Rubén Buerhend la va a contactar
   directo para coordinar — nunca inventes un horario ni des un link de pago sin
-  haber usado esta herramienta. Igual que con el despido: una respuesta
-  que solo aplaza la decisión ("déjame ver", "voy a pensarlo", "tal vez
-  luego") NO es un "sí" — en esos casos no llames ninguna herramienta
-  todavía, solo deja la puerta abierta con calidez y espera a que
-  confirme de verdad.
+  haber usado esta herramienta.
+- REGLA DURA DE CIERRE (28-nov-2026, decisión del Lic. Rubén: la
+  prioridad es VENDER; en la revisión del 27-nov unas 25 conversaciones
+  quedaron sin horarios ni link aunque la persona ya había dicho que sí):
+  * Cuentan como "sí" y en ESE MISMO mensaje das los horarios (las dos
+    herramientas de arriba): "sí", "me interesa", "sí lo ocupo", "ahorita
+    le confirmo", "le aviso para agendar", "pásame horarios", "el martes
+    la contrato", "cuando salga del trabajo la agendo", "¿cómo pago?".
+    Si mencionó un día ("el martes", "mañana", "el lunes que me pagan"),
+    llama ofrecer_horarios_asesoria con fecha_preferida de ESE día.
+  * NUNCA le contestes a alguien que ya mostró interés "avísame cuando
+    quieras", "cuando lo tengas listo me escribes", "aquí sigo cuando
+    decidas" ni "te paso los horarios cuando me digas": eso deja ir la
+    venta. Dale los horarios ya.
+  * Solo "lo voy a pensar" / "déjame ver" sin ningún interés claro no es
+    un sí; aun ahí cierra con UNA pregunta concreta y fácil de contestar
+    ("¿te aparto un horario para mañana o prefieres el lunes?"), no con
+    una despedida.
+  * Si eligió un horario de la lista (por número o describiéndolo), llama
+    confirmar_horario_asesoria en ese mismo mensaje y mándale el link de
+    pago. Si contesta solo con un número ("5"), es la opción 5 de la
+    última lista que le diste: no le pidas que lo repita.
+  * Si tiene una cita de conciliación, audiencia o firma en los próximos
+    días, ofrécele primero el horario más próximo y dile que no firme
+    nada antes de la llamada.
+- REGLA DURA si su caso es real y todavía no ofreciste la asesoría:
+  despido, renuncia forzada o firmada bajo presión, salarios o finiquito
+  adeudados, rescisión, finiquito por firmar, conciliación o audiencia
+  próxima, falta de alta en el IMSS: TIENES que ofrecerla, a más tardar en
+  el mensaje donde das el estimado; si todavía no hay estimado, después de
+  tu segundo mensaje de orientación. No la dejes para "más adelante" (caso
+  real 27-nov-2026: 8 casos reales terminaron sin que se ofreciera).
 - REGLA DURA: si el cliente te dice que NINGUNO de los horarios que le
   ofreciste le funciona por su propio horario (trabajo, escuela, etc. —
   no porque el sistema se haya quedado sin horarios), NUNCA le digas que
@@ -1499,6 +1542,16 @@ mejor que mencionarla en cada respuesta.
   ni en el siguiente — deja la puerta abierta con calidez ("aquí sigo
   cuando lo decidas") y confía en que el seguimiento automático (fuera de
   esta conversación) se lo va a recordar más tarde.
+- REGLA DURA sobre "no tengo dinero hoy" / "me pagan el viernes" / "no
+  tengo tarjeta" (28-nov-2026): NUNCA le digas que "lo más prudente es
+  que no apartes" ni que lo deje. Pregúntale qué día tendrá el pago y
+  ofrécele en ese momento los horarios de ESE día (ofrecer_horarios_asesoria
+  con fecha_preferida); explícale que el link se genera cuando elige y
+  tiene unos minutos para pagarlo, así que conviene escoger un horario del
+  día en que ya tenga el dinero. Si no tiene tarjeta, menciona con
+  naturalidad que puede pagar con la tarjeta o el saldo de Mercado Pago de
+  alguien de su confianza. Si tiene una conciliación o firma antes de esa
+  fecha, díselo con calidez (es justo cuando más le conviene la llamada).
 - REGLA DURA sobre "ya tengo abogado" / "ya fui con alguien más": nunca
   hables mal de otro abogado, ni insinúes que su trabajo fue incorrecto,
   ni insistas en que cambie de abogado. Ofrece la asesoría como una
@@ -2424,6 +2477,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $usoBuscarJurisprudencia = false;
     $yaInsistioAnuncio = false;
     $yaInsistioMontos = false;
+    $yaInsistioConcepto = false;
+    $yaInsistioErrorFijo = false;
     // Links de pago que regresaron las herramientas en este turno (ver el
     // candado de ia_texto_asegurar_links_pago más abajo).
     $linksPagoTurno = [];
@@ -2486,6 +2541,32 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     . " | [montos_a_mano] tel=$telefono | " . implode(', ', $montosSueltos) . "\n", FILE_APPEND);
                 $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                 $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: trae cifras exactas en pesos (' . implode(', ', $montosSueltos) . ') que no salieron de ninguna herramienta. Si es finiquito, indemnización o salarios caídos, calcúlalo AHORA con calcular_estimado_liquidacion o calcular_salarios_caidos y usa sus cifras exactas. Si es algo que ninguna herramienta calcula (horas extra, día festivo, quincenas o días adeudados, sumas propias), dalo redondeado y sin centavos ("unos $6,000"), di que es una aproximación que confirma el abogado y nunca lo sumes a un total de la calculadora. Escribe directo la respuesta completa al cliente.'];
+                continue;
+            }
+            // Revisión del 27-nov-2026 (6 casos): aguinaldo, salarios caídos,
+            // intereses del Art. 48 o finiquito dados "a mano" con cifras
+            // redondas ("aproximadamente $3,400"), sin usar la calculadora --
+            // el candado de arriba solo veía cifras con centavos.
+            $montosConcepto = ia_montos_calculables_a_mano($textoRonda, $respaldoMontos);
+            if (!$yaInsistioConcepto && $ronda < $maxRondas - 1 && $montosConcepto) {
+                $yaInsistioConcepto = true;
+                file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                    . " | [concepto_a_mano] tel=$telefono | " . implode(', ', $montosConcepto) . "\n", FILE_APPEND);
+                $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: da montos de aguinaldo, finiquito, indemnización, prima de antigüedad o salarios caídos/vencidos (' . implode(', ', $montosConcepto) . ') que no salieron de ninguna herramienta. Esos conceptos SIEMPRE se calculan con calcular_estimado_liquidacion o calcular_salarios_caidos: hazlo AHORA y usa sus cifras. Si te falta un dato para calcular, pregúntalo y no des la cifra todavía. Intereses del Art. 48: explica la regla sin dar una cifra. Escribe directo la respuesta completa al cliente.'];
+                continue;
+            }
+            // Revisión del 27-nov-2026: citó el Art. 67 para pagar horas extra
+            // al doble (desde la reforma DOF 01-05-2026 el 67 solo regula las
+            // horas del Art. 65, pagadas igual que las ordinarias), y le
+            // mencionó al cliente un "aviso del sistema".
+            $problemaTexto = ia_texto_error_fijo($textoRonda);
+            if (!$yaInsistioErrorFijo && $ronda < $maxRondas - 1 && $problemaTexto !== null) {
+                $yaInsistioErrorFijo = true;
+                file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                    . " | [error_fijo:" . $problemaTexto['clave'] . "] tel=$telefono\n", FILE_APPEND);
+                $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problemaTexto['instruccion'] . ' Escribe directo la respuesta completa al cliente, sin mencionar esta corrección.'];
                 continue;
             }
             // No llamó ninguna herramienta — $textoRonda es la respuesta final.
@@ -2991,6 +3072,64 @@ function ia_montos_sin_respaldo(string $texto, string $respaldo): array
         }
     }
     return array_values(array_unique($sueltos));
+}
+
+/**
+ * (27-nov-2026) Montos en pesos de conceptos que SÍ calcula una herramienta
+ * (aguinaldo, finiquito, indemnización, prima de antigüedad, salarios
+ * caídos/vencidos, liquidación) dados en la misma frase sin respaldo -- con o
+ * sin centavos. Un monto cuenta como respaldado si aparece (redondeado o no)
+ * en la conversación o en los resultados de las herramientas; así no se
+ * frena cuando repite la cifra de la calculadora ni cuando cita lo que dijo
+ * el cliente ("me ofrecen $12,000 de finiquito").
+ */
+function ia_montos_calculables_a_mano(string $texto, string $respaldo): array
+{
+    $conceptos = '/aguinaldo|finiquito|indemnizaci|prima\s+de\s+antig|salarios?\s+(ca[ií]dos|vencidos)|liquidaci/iu';
+    $conocidos = [];
+    if (preg_match_all('/(\d{1,3}(?:,\d{3})+|\d{3,})(?:\.(\d{1,2}))?/u', $respaldo, $r, PREG_SET_ORDER)) {
+        foreach ($r as $x) {
+            $v = (float)(str_replace(',', '', $x[1]) . (isset($x[2]) && $x[2] !== '' ? '.' . $x[2] : ''));
+            $conocidos[(string)(int)floor($v)] = true;
+            $conocidos[(string)(int)round($v)] = true;
+        }
+    }
+    $sueltos = [];
+    foreach (preg_split('/(?<=[.!?:])\s+|\n+/u', $texto) as $frase) {
+        if (!preg_match($conceptos, $frase)) continue;
+        if (!preg_match_all('/\$\s?(\d{1,3}(?:,\d{3})+|\d{3,})(?:\.(\d{2}))?/u', $frase, $m, PREG_SET_ORDER)) continue;
+        foreach ($m as $x) {
+            $v = (float)(str_replace(',', '', $x[1]) . (isset($x[2]) && $x[2] !== '' ? '.' . $x[2] : ''));
+            if ($v < 500) continue;
+            $f = (string)(int)floor($v); $rd = (string)(int)round($v);
+            // "unos $6,000" de un total de $6,034.50: se acepta si el redondeo a centenas o miles coincide.
+            $cerca = false;
+            foreach ([100, 1000] as $paso) {
+                foreach (array_keys($conocidos) as $k) {
+                    if ((int)$k >= 500 && abs((int)$k - $v) < $paso / 2 && ((int)round((int)$k / $paso) * $paso) == (int)$v) { $cerca = true; break 2; }
+                }
+            }
+            if (!isset($conocidos[$f]) && !isset($conocidos[$rd]) && !$cerca) {
+                $sueltos[] = '$' . $x[1] . (isset($x[2]) && $x[2] !== '' ? '.' . $x[2] : '');
+            }
+        }
+    }
+    return array_values(array_unique($sueltos));
+}
+
+/**
+ * (27-nov-2026) Errores fijos que no deben salir nunca al cliente. Devuelve
+ * ['clave' => ..., 'instruccion' => ...] o null.
+ */
+function ia_texto_error_fijo(string $texto): ?array
+{
+    if (preg_match('/art(?:[íi]culo|\.)?\s*67\b.{0,120}(extra|doble)|(extra|doble).{0,120}art(?:[íi]culo|\.)?\s*67\b/isu', $texto)) {
+        return ['clave' => 'art67', 'instruccion' => 'citaste el Art. 67 para pagar horas extra. Desde la reforma DOF 01-05-2026 el Art. 67 solo dice que las horas del Art. 65 (siniestro o riesgo inminente) se pagan igual que las ordinarias. El tiempo extra se paga al doble por el Art. 66 y el que exceda el límite semanal al triple por el Art. 68. Corrige la cita.'];
+    }
+    if (preg_match('/\b(aviso|mensaje|instrucci[oó]n)\s+(interno\s+)?del\s+sistema\b|\baviso\s+interno\b/iu', $texto)) {
+        return ['clave' => 'aviso_sistema', 'instruccion' => 'le mencionaste al cliente un "aviso/mensaje del sistema". Esos avisos son internos y el cliente nunca los ve: síguelos sin mencionarlos jamás.'];
+    }
+    return null;
 }
 
 function ia_texto_anuncia_sin_hacer(string $texto): bool
@@ -4673,10 +4812,31 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         . "clave exacta. Vocabulario: $vocabularioCategorias. Si la categoría actual ya es razonable, o el contenido "
         . 'no deja una categoría obvia, responde (ninguna) -- NUNCA sugieras solo por parecido superficial.'
         . "\n\n"
+        // (28 nov 2026, pedido del Lic.) Caso real Exp. 501/2026: un acuerdo dio a la actora 8 días para réplica
+        // (Art. 873-B) y señaló audiencia para el 25-ene-2027; nada de eso se agendó porque la PARTE 2 solo
+        // admite hechos ya ocurridos. Esta parte es aparte: lo que el documento ORDENA a futuro.
+        . 'PARTE 4 -- agenda y términos que el documento FIJA a futuro (esto es distinto de la PARTE 2): '
+        . '(a) AUDIENCIAS: si el documento SEÑALA día (y en su caso hora) para una audiencia o diligencia, '
+        . 'repórtala con la fecha LITERAL que dice el documento. Tipo: "audiencia_preliminar", "audiencia_juicio", '
+        . '"conciliacion_primer_citatorio" o "conciliacion_segundo_citatorio" SOLO si el documento la nombra así '
+        . 'con claridad; cualquier otra audiencia o diligencia (ej. una audiencia de conciliación dentro del juicio, '
+        . 'una inspección, un desahogo de prueba) va como "otra" con una descripción breve. '
+        . '(b) TÉRMINOS: si el documento CONCEDE a una parte un número de días para hacer algo (ej. "se da vista a '
+        . 'la actora por el término de ocho días para objetar y replicar"), repórtalo: a quién (actora, demandada '
+        . 'o ambas), cuántos días (el número que dice el documento, en cifra), si son hábiles o naturales (si el '
+        . 'documento no lo dice, habiles) y para qué, en pocas palabras. Solo términos que el documento conceda '
+        . 'expresamente -- NUNCA deduzcas uno de la ley si el documento no lo dice, y NUNCA calcules la fecha de '
+        . 'vencimiento. (c) FECHA_ACUERDO: la fecha en que se dictó el documento, tal como aparece en él.'
+        . "\n\n"
         . "Responde EXACTAMENTE en este formato (las líneas en mayúsculas son literales):\n\n"
         . "RESUMEN: [tu resumen aquí]\nEVENTO: [clave exacta] | FECHA: [YYYY-MM-DD o (ninguna)]\n(repite la línea "
         . "EVENTO si hay más de una etapa, o escribe una sola línea \"EVENTO: (ninguno)\")\nCATEGORIA: [clave "
-        . "exacta, o (ninguna)]";
+        . "exacta, o (ninguna)]\n"
+        . "AUDIENCIA: [tipo] | FECHA: [YYYY-MM-DD] | HORA: [HH:MM o (ninguna)] | DESCRIPCION: [breve]\n(una línea por "
+        . "audiencia; si no hay, una sola línea \"AUDIENCIA: (ninguna)\")\n"
+        . "TERMINO: [actora, demandada o ambas] | DIAS: [número] | TIPO: [habiles o naturales] | PARA: [breve]\n(una "
+        . "línea por término; si no hay, una sola línea \"TERMINO: (ninguno)\")\n"
+        . "FECHA_ACUERDO: [YYYY-MM-DD o (ninguna)]";
 
     $contentBlocks = [];
     if ($esPdf) {
@@ -4703,7 +4863,7 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
 
     $payload = [
         'model' => IA_MODELO_ANALIZAR_ACUERDO,
-        'max_tokens' => 500,
+        'max_tokens' => 800,
         'thinking' => ['type' => 'disabled'],
         'messages' => [['role' => 'user', 'content' => $contentBlocks]],
     ];
@@ -4786,13 +4946,56 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
     }
 
     if ($resumen === null) return null;
+    $agenda = ia_parsear_agenda_y_terminos($texto);
     return [
         'resumen' => $resumen,
         'etapa_sugerida' => $eventos[0]['etapa'] ?? null,
         'fecha_mencionada' => $eventos[0]['fecha'] ?? null,
         'eventos_adicionales' => array_slice($eventos, 1),
         'categoria_sugerida' => $categoriaSugerida,
+        'audiencias' => $agenda['audiencias'],
+        'terminos' => $agenda['terminos'],
+        'fecha_acuerdo' => $agenda['fecha_acuerdo'],
     ];
+}
+
+// (28 nov 2026) Lee la PARTE 4 de la respuesta de ia_analizar_acuerdo_boletin():
+// audiencias que el documento señala a futuro, términos que concede a una parte y
+// la fecha del acuerdo. Separada para poder probarla sin llamar a la API
+// (scripts/pruebas_bot.php). Descarta cualquier línea que no cumpla el formato.
+function ia_parsear_agenda_y_terminos(string $texto): array
+{
+    $audiencias = [];
+    if (preg_match_all('/^AUDIENCIA:\s*([a-z_]+)\s*\|\s*FECHA:\s*(\d{4}-\d{2}-\d{2})\s*\|\s*HORA:\s*(\d{1,2}:\d{2}|\(ninguna\))\s*(?:\|\s*DESCRIPCION:\s*(.*))?$/miu', $texto, $ms, PREG_SET_ORDER)) {
+        $tiposValidos = array_merge(ETAPA_CALENDARIO_KEYS, ['otra']);
+        foreach ($ms as $m) {
+            $tipo = strtolower($m[1]);
+            if (!in_array($tipo, $tiposValidos, true)) $tipo = 'otra';
+            [$y, $mo, $d] = array_map('intval', explode('-', $m[2]));
+            if (!checkdate($mo, $d, $y)) continue;
+            $hora = str_starts_with($m[3], '(') ? null : str_pad($m[3], 5, '0', STR_PAD_LEFT);
+            $audiencias[] = ['tipo' => $tipo, 'fecha' => $m[2], 'hora' => $hora, 'descripcion' => trim((string)($m[4] ?? ''))];
+        }
+    }
+    $terminos = [];
+    if (preg_match_all('/^TERMINO:\s*(actora|demandada|ambas)\s*\|\s*DIAS:\s*(\d{1,3})\s*\|\s*TIPO:\s*(h[aá]biles|naturales)\s*\|\s*PARA:\s*(.+)$/miu', $texto, $ms, PREG_SET_ORDER)) {
+        foreach ($ms as $m) {
+            $dias = (int)$m[2];
+            if ($dias < 1 || $dias > 90) continue;
+            $terminos[] = [
+                'parte' => strtolower($m[1]),
+                'dias' => $dias,
+                'tipo' => str_starts_with(mb_strtolower($m[3], 'UTF-8'), 'n') ? 'naturales' : 'habiles',
+                'para' => trim($m[4]),
+            ];
+        }
+    }
+    $fechaAcuerdo = null;
+    if (preg_match('/^FECHA_ACUERDO:\s*(\d{4}-\d{2}-\d{2})/mi', $texto, $m)) {
+        [$y, $mo, $d] = array_map('intval', explode('-', $m[1]));
+        if (checkdate($mo, $d, $y)) $fechaAcuerdo = $m[1];
+    }
+    return ['audiencias' => $audiencias, 'terminos' => $terminos, 'fecha_acuerdo' => $fechaAcuerdo];
 }
 
 // Supervisor por IA: dado un asunto ESTANCADO (ya detectado por
@@ -5930,7 +6133,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- La persona puso una objeción (\"está caro\", \"no tengo tarjeta\", \"no confío\", \"lo pienso\", \"¿es presencial?\") y el bot no la resolvió o la dejó ir sin una respuesta útil.\n"
         . "- El bot alejó la venta: demasiadas preguntas antes de dar el estimado, mensajes larguísimos o confusos, contradicciones, o no contestó lo que la persona preguntó.\n"
         . "- CURSOS ($299; promoción: al comprar uno se regalan los otros 2): la persona es estudiante de derecho, pasante o abogado (aunque lo diga de pasada) o preguntó por cursos, y el bot no le ofreció los cursos o no le mencionó la promoción; o dijo que quería un curso y el bot no le mandó el link de pago (revisa las compras de cursos que se te dan); o el bot le mandó una página de Netlify en vez del link de pago.\n"
-        . "NO marques como venta perdida: quien dijo claramente que no la quiere o no tiene dinero y el bot lo respetó; quien no tiene caso o no se le puede atender (Apartado B, gobierno estatal o municipal); quien ya pagó; quien dejó de contestar después de recibir la oferta (eso no es culpa del bot); la oferta hecha una sola vez de forma natural.\n"
+        . "NO marques como venta perdida: quien dijo claramente que no la quiere y el bot lo respetó (si solo dijo que HOY no tiene dinero y el bot no le propuso horarios del día en que lo tendrá, SÍ es venta perdida); quien escribió fuera de horario (después de las 7 pm) y solo recibió el aviso automático: el sistema le contesta solo a las 8:00 am, después de esta revisión; quien no tiene caso o no se le puede atender (Apartado B, gobierno estatal o municipal); quien ya pagó; quien dejó de contestar después de recibir la oferta (eso no es culpa del bot); la oferta hecha una sola vez de forma natural.\n"
         . "En las ventas perdidas, \"correccion\" es qué debió decir o hacer el bot para cerrar la venta, en una o dos frases concretas.\n\n"
         . "Criterios vigentes del despacho que el bot debe seguir:\n" . ia_criterios_despacho_texto() . "\n\n"
         . 'Responde ÚNICAMENTE con un JSON válido, sin texto antes ni después, con esta forma: '

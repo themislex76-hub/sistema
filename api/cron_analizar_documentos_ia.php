@@ -146,6 +146,15 @@ foreach ($documentos as $doc) {
         }
     }
 
+    // (28 nov 2026) Audiencias señaladas y términos para nuestra parte -> Agenda,
+    // Pendientes y push (ver ia_aplicar_agenda_y_terminos()). Sin fecha de respaldo:
+    // aquí solo cuenta la fecha del acuerdo que la IA lea en el documento.
+    $agendados = ia_aplicar_agenda_y_terminos(
+        $pdo, $expediente, $resultado, null, $etapas, $usuarioLog,
+        "a partir de '{$doc['nombre_archivo']}'", (string)$doc['nombre_archivo']
+    );
+    if ($agendados) $aplicados += $agendados;
+
     // Sugerencia de categoría (11 nov 2026, pedido explícito del usuario)
     // -- solo tiene sentido cuando se guardó bajo el cajón genérico 'otro'
     // (si el abogado ya eligió algo específico, no se le molesta con una

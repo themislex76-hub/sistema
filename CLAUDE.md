@@ -26,10 +26,11 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=165`, `sw.js ela-shell-v89`). Manda los 3 archivos.
-- Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 075
-  (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). Siguiente libre: 076.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (187 casos hoy).
+  (hoy `app.js?v=166`, `sw.js ela-shell-v90`). Manda los 3 archivos.
+- Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
+  (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
+  Siguiente libre: 077.**
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -52,6 +53,8 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   dio de alta. Para ver el error real: `display_errors` temporal solo en ese script.
 - Un robot dejó de avisar → revisar que exista su `run_diario.bat` en la carpeta local y
   `schtasks /query /tn "<nombre>" /v /fo list` ("Último resultado" 0 = bien).
+- Un cron da HTTP 500 sin `error_log` → subir un archivo temporal que lo envuelva con display_errors
+  (código en `docs/CLAUDE_historial.md`, 28-nov), abrirlo, ver el error y borrarlo del servidor.
 - MySQL del servidor NO soporta funciones de ventana (`LAG() OVER`).
 - Con `PDO::ATTR_EMULATE_PREPARES=false` no se puede repetir el mismo placeholder (`:aid` dos veces).
 - UPDATE a un ENUM con warning "Datos truncados" = falta el ALTER que agrega el valor.
@@ -86,6 +89,11 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
 - El despacho SÍ asesora empresas/patrones.
 
 **Criterios del despacho ya decididos (no reabrir sin el Lic.)**
+- **Cierre de venta (28-nov, "la prioridad es vender"):** "sí / me interesa / ahorita le confirmo / el martes la
+  contrato" = dar horarios en ese mismo mensaje (con `fecha_preferida` si dijo un día); nunca "avísame cuando
+  quieras". Caso real (despido, adeudo, rescisión, conciliación próxima) = ofrecer la asesoría a más tardar con
+  el estimado. "Hoy no tengo dinero" = horarios del día en que lo tenga, nunca "no apartes". Rescisión: tono
+  directo + UNA frase "si se acredita la causa ante el Tribunal; la estrategia la define el Lic. Rubén".
 - Solo Apartado A / LFT. Entidades públicas: A si el decreto dice A, o si dice B pero hay contrato
   colectivo vigente que dice A. Gobiernos estatales/municipales: no se atienden.
 - Despido: los 20 días por año NUNCA se suman (ni de confianza); solo en rescisión Art. 52.
@@ -107,7 +115,8 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   (ej. 45 días cuando son 90)". Nada de "el conciliador ayuda al patrón". Sin "25 años de experiencia".
 
 **Candados en código** (`ia_responder_whatsapp()`; cada uno deja log en `api/ia_debug.log`): pago
-confirmado sin evidencia, cita "de hoy" sin evidencia, niega cálculo gratis, meses→días, plazo en
+confirmado sin evidencia, aguinaldo/finiquito/salarios caídos a mano aunque sea redondo (`[concepto_a_mano]`),
+Art. 67 para horas extra y mencionar "aviso del sistema" (`[error_fijo:...]`), cita "de hoy" sin evidencia, niega cálculo gratis, meses→días, plazo en
 días sin herramienta, jurisprudencia sin herramienta, exención ISR, promete abogado sin escalar
 (escala solo), anuncia sin hacer, montos con centavos a mano, **link de pago faltante (se agrega
 solo)**. Avisos inyectados en resultados de herramientas: vacaciones anteriores, plazo vencido,
@@ -155,6 +164,13 @@ nunca rompe el orden cronológico (`etapa_fecha_es_consistente()` revisa `fecha`
 y todo queda en `expediente_historial` con `usuario_id NULL` (panel "Actividad de la IA" en Equipo).
 Ninguna fecha se marca sola desde la UI: o la mete el abogado o la mete la IA con evidencia.
 Avisos de boletín `descartado` nunca se usan como contexto.
+**Agenda y términos desde acuerdos (28-nov, decisión del Lic.):** la IA también lee lo que el acuerdo FIJA a
+futuro (PARTE 4 del prompt; `ia_parsear_agenda_y_terminos()`, `ia_aplicar_agenda_y_terminos()`). Audiencia de
+etapa con calendario → "Fecha agendada"; cualquier otra (ej. "conciliatoria" que fije el juez) → Pendiente de
+fecha fija. Término concedido a NUESTRA parte (`expedientes.representamos`, selector en Editar datos; vacío =
+actora) → Pendiente de N días contados **desde la fecha del acuerdo** (colchón; sin constancia de notificación no
+hay certeza) + push al abogado, abogado 2 y administradores. Nunca desde avisos descartados, nunca fechas pasadas,
+no duplica.
 
 Crons en Ferozo: `cron_analizar_acuerdos_ia.php` y `cron_analizar_documentos_ia.php` (cada 15-30 min),
 `cron_auditoria_expediente_ia.php` (8:00), `cron_generar_preguntas_supervisor.php` (7:00),
@@ -204,14 +220,27 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
+  Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
+- 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron
+  12 copias de 3 PDF, restos de la corrida con el `federal.js` viejo).
+- Agenda/términos desde acuerdos (28-nov): migración 076 corrida y archivos subidos; el 501/2026 releído dio
+  "3 etapas llenadas"; el Lic. lo vio en la Agenda. El push salió OK según `api/push_debug.log` (28-nov 12:30, usuarios
+  1 y 2) pero el Lic. no lo encontró en su celular (sus 2 suscripciones son FCM/Chrome). Si vuelve a pasar con
+  otro término, revisar con él qué aparato es cada suscripción (`push_subscriptions`).
 - Robots (28-nov): ya subidos (incluye `federal.js` corregido contra PDF repetidos por varias cuentas). Federal quedó en 0 avisos sin PDF (antes 15: 114/2026 No. 1-14 y 501/2026 No. 2).
   Falta: Edomex 780/2026 (1 aviso, se recupera en la corrida de Edomex) y el aviso de Boletín CDMX del
   114/2026 ("Sindicato de Bomberos...", 05-ago), que es texto y no tiene PDF: el Lic. decide si lo descarta.
+- Cursos: primera venta con promoción (28-nov 10:40, 5215544470517, Actas) recibió los 2 regalos. SQL para revisar
+  regalos en `docs/CLAUDE_historial.md` (28-nov; ojo: comparar teléfonos con `COLLATE utf8mb4_unicode_ci`).
 - Cursos (28-nov): medir la promoción cada semana con el SQL de cursos (link_generado vs pagaron; antes
   ~4 de cada 10, 66 interesados y 25 ventas en 60 días). El problema principal es que llega poca gente
   (~7 por semana), no el precio. Prioridad baja (todo se vende por WhatsApp; las páginas de Netlify no están
   publicadas en ningún lado, confirmado 28-nov): el correo que manda la página de Procedimiento dice "Documentos
   reales del juicio laboral" y el de Amparo manda a otro WhatsApp (55 7991 3025).
+- Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
+  el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
+  Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").
 - Ventas: medir la recuperación con el SQL diario y los hallazgos "💰 Venta perdida" (28-nov en adelante).
   Si no sube, revisar el tono cauteloso y el cierre del prompt (con OK del usuario).
 - 28-nov: decidir si la revisión diaria baja a muestra. ~14-dic: comparar ventas del documento $49.
