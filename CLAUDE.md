@@ -30,7 +30,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   Siguiente libre: 077.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (200 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -89,6 +89,11 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
 - El despacho SÍ asesora empresas/patrones.
 
 **Criterios del despacho ya decididos (no reabrir sin el Lic.)**
+- **Cierre de venta (28-nov, "la prioridad es vender"):** "sí / me interesa / ahorita le confirmo / el martes la
+  contrato" = dar horarios en ese mismo mensaje (con `fecha_preferida` si dijo un día); nunca "avísame cuando
+  quieras". Caso real (despido, adeudo, rescisión, conciliación próxima) = ofrecer la asesoría a más tardar con
+  el estimado. "Hoy no tengo dinero" = horarios del día en que lo tenga, nunca "no apartes". Rescisión: tono
+  directo + UNA frase "si se acredita la causa ante el Tribunal; la estrategia la define el Lic. Rubén".
 - Solo Apartado A / LFT. Entidades públicas: A si el decreto dice A, o si dice B pero hay contrato
   colectivo vigente que dice A. Gobiernos estatales/municipales: no se atienden.
 - Despido: los 20 días por año NUNCA se suman (ni de confianza); solo en rescisión Art. 52.
@@ -110,7 +115,8 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   (ej. 45 días cuando son 90)". Nada de "el conciliador ayuda al patrón". Sin "25 años de experiencia".
 
 **Candados en código** (`ia_responder_whatsapp()`; cada uno deja log en `api/ia_debug.log`): pago
-confirmado sin evidencia, cita "de hoy" sin evidencia, niega cálculo gratis, meses→días, plazo en
+confirmado sin evidencia, aguinaldo/finiquito/salarios caídos a mano aunque sea redondo (`[concepto_a_mano]`),
+Art. 67 para horas extra y mencionar "aviso del sistema" (`[error_fijo:...]`), cita "de hoy" sin evidencia, niega cálculo gratis, meses→días, plazo en
 días sin herramienta, jurisprudencia sin herramienta, exención ISR, promete abogado sin escalar
 (escala solo), anuncia sin hacer, montos con centavos a mano, **link de pago faltante (se agrega
 solo)**. Avisos inyectados en resultados de herramientas: vacaciones anteriores, plazo vencido,

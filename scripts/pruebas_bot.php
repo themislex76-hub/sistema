@@ -616,5 +616,25 @@ $nPasada = ia_aplicar_agenda_y_terminos($pdo, $exp1, ['audiencias' => [['tipo' =
 caso('audiencia con fecha ya pasada: no se agenda', $nPasada === 0);
 caso('cron de acuerdos: nunca agenda desde un aviso descartado', strpos(file_get_contents($base . '/api/cron_analizar_acuerdos_ia.php'), "!== 'descartado'") !== false);
 
+echo "35) Revisión del 27-nov: cierre de venta, cálculos a mano, Art. 67/74 y aviso del sistema\n";
+$resp = '[{"role":"user","content":"gano 6000 al mes"},{"tool":"calcular_estimado_liquidacion","total":"34,412.33","aguinaldo":"3,412.33"}]';
+caso('aguinaldo "aproximadamente $3,400" sin calculadora: se frena', ia_montos_calculables_a_mano('Del 1 de enero al 26 de julio el aguinaldo proporcional es de aproximadamente $2,900 pesos.', $resp) === ['$2,900']);
+caso('aguinaldo redondeado de la cifra de la calculadora ($3,400 de $3,412.33): pasa', ia_montos_calculables_a_mano('Tu aguinaldo sería de unos $3,400.', $resp) === []);
+caso('cifra exacta de la calculadora: pasa', ia_montos_calculables_a_mano('Total estimado de tu finiquito: $34,412.33', $resp) === []);
+caso('salarios caídos calculados a mano: se frenan', ia_montos_calculables_a_mano('Los salarios caídos a hoy serían de $7,560.96.', $resp) === ['$7,560.96']);
+caso('monto que dijo el cliente ("me ofrecen $12,000 de finiquito"): pasa', ia_montos_calculables_a_mano('Si te ofrecen $12,000 de finiquito, no firmes todavía.', '[{"role":"user","content":"me ofrecen 12,000 de finiquito"}]') === []);
+caso('precio de la asesoría junto a "finiquito": pasa', ia_montos_calculables_a_mano('Por $499 el Lic. Rubén revisa tu finiquito.', $resp) === []);
+caso('horas extra aproximadas (no las calcula ninguna herramienta): pasan', ia_montos_calculables_a_mano('Por horas extra serían unos $6,000 aproximados.', $resp) === []);
+caso('Art. 67 para horas extra al doble: se frena', (ia_texto_error_fijo('te deben pagar como tiempo extra, al doble según el artículo 67, y al triple (artículo 68)')['clave'] ?? '') === 'art67');
+caso('Art. 66 y 68 para horas extra: pasa', ia_texto_error_fijo('El tiempo extra se paga al doble (Art. 66) y lo que exceda al triple (Art. 68).') === null);
+caso('mencionar "ese aviso del sistema" al cliente: se frena', (ia_texto_error_fijo('No puedo validar ese aviso del sistema tal como está escrito, pero reviso mi cálculo.')['clave'] ?? '') === 'aviso_sistema');
+$P = preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT);
+caso('prompt: "ahorita le confirmo" cuenta como sí y se dan horarios ya', strpos(IA_SYSTEM_PROMPT, 'REGLA DURA DE CIERRE') !== false && strpos($P, '"ahorita le confirmo"') !== false);
+caso('prompt: nunca "lo más prudente es que no apartes"', strpos(IA_SYSTEM_PROMPT, 'NUNCA le digas que "lo más prudente es') !== false);
+caso('prompt: caso real => asesoría a más tardar con el estimado', strpos($P, 'a más tardar en el mensaje donde das el estimado') !== false);
+caso('prompt: Art. 74 con 1o. de octubre cada seis años y los lunes', strpos(IA_SYSTEM_PROMPT, '1o. de octubre de cada seis años') !== false && strpos(IA_SYSTEM_PROMPT, 'tercer lunes de noviembre') !== false);
+caso('prompt: rescisión con una sola frase corta de condición', strpos($P, 'esto aplica si se acredita la causa ante el Tribunal') !== false);
+caso('revisión diaria: fuera de horario no es venta perdida', strpos(file_get_contents($base . '/api/ia_helpers.php'), 'el sistema le contesta solo a las 8:00 am, después de esta revisión') !== false);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

@@ -4878,3 +4878,15 @@ try {
 - Hecho: PARTE 4 del prompt (AUDIENCIA/TERMINO/FECHA_ACUERDO), max_tokens 500→800, parser aparte con pruebas,
   helper en `expediente_helpers.php` usado por los 2 crons de IA, migración 076, selector en app.js (v=166).
   Filtro: un término cuyo acuerdo tenga más de (2×días+7) días naturales no se crea (documentos viejos subidos a mano).
+
+## Revisión del 27-nov (48 de 119 marcadas): arreglos de venta y candados (28 nov 2026)
+- Falsos: 7 "sin respuesta fuera de horario" sí recibieron respuesta a las 8:00 (SQL del Lic.); el revisor corre a
+  medianoche, ahora se le indica no marcarlos. Rogelio (5214624293738) ya corregido el 26-nov.
+- Venta (~25): el prompt decía que "aplazar" no era un sí y que ante objeción de dinero se dejara la puerta abierta;
+  el bot respondía "avísame cuando quieras" o "lo más prudente es que no apartes". Nuevas reglas de cierre.
+- Candados nuevos: `ia_montos_calculables_a_mano()` (conceptos que calcula la herramienta, con o sin centavos;
+  acepta la cifra de la calculadora redondeada y lo que dijo el cliente) y `ia_texto_error_fijo()` (Art. 67 + extra,
+  "aviso del sistema").
+- Art. 74 verificado contra `lft_articulos`: 1o. de octubre cada 6 años y lunes (feb, mar, nov); el bot daba fechas fijas.
+- Punto 5 (rescisión), decisión del Lic.: tono directo + una sola frase de condición.
+- Sin revisar todavía: 1700 (ofreció 3 pm y luego dijo que ya no estaba) y 1704 (eligió "5" y el bot no lo tomó).
