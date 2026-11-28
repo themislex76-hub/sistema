@@ -236,6 +236,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (~7 por semana), no el precio. Prioridad baja (todo se vende por WhatsApp; las páginas de Netlify no están
   publicadas en ningún lado, confirmado 28-nov): el correo que manda la página de Procedimiento dice "Documentos
   reales del juicio laboral" y el de Amparo manda a otro WhatsApp (55 7991 3025).
+- Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
+  el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
+  Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").
 - Ventas: medir la recuperación con el SQL diario y los hallazgos "💰 Venta perdida" (28-nov en adelante).
   Si no sube, revisar el tono cauteloso y el cierre del prompt (con OK del usuario).
 - 28-nov: decidir si la revisión diaria baja a muestra. ~14-dic: comparar ventas del documento $49.
