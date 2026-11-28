@@ -95,6 +95,15 @@ $check('cierre: "vista de la contrarréplica" no se cierra con la contrarréplic
 $check('cierre: "contestación de la demanda" no se confunde con demanda presentada', terminos_cierre_por_etapa('Contestación de la demanda (Art. 873-A LFT)', '2026-11-18', $etDem) === null);
 $check('cierre: amparo adhesivo no tiene etapa, va a la IA', terminos_cierre_por_etapa('presentar amparo adesivo y alegatos', '2026-10-20', $etDem) === null);
 
+$desc501 = 'Término: objetar pruebas y formular réplica respecto de la contestación de demanda (8 días hábiles, contados desde el acuerdo del 18/11/2026 -- confirmar notificación) (Acuerdo_No_2_Exp_501-2026.pdf)';
+$check('BUG 501: réplica "de la contestación de demanda" NO se cierra por demanda presentada', terminos_cierre_por_etapa($desc501, '2026-11-18', $etDem) === null);
+$check('BUG 501: tampoco si además dice "presentar"', terminos_cierre_por_etapa('presentar réplica a la contestación de demanda', '2026-11-18', $etDem) === null);
+$check('réplica 501 sí se cierra cuando se capture "Objeciones y réplica"', terminos_cierre_por_etapa($desc501, '2026-11-18', $etDem + ['objeciones_replica' => ['fecha' => '2026-11-27']]) !== null);
+$check('"presentar demanda de amparo" no se cierra con la demanda laboral', terminos_cierre_por_etapa('presentar demanda de amparo indirecto', '2026-11-18', $etDem) === null);
+$check('"Presentar demanda" laboral sí se cierra', terminos_cierre_por_etapa('Presentar demanda en Tlalnepantla', '2026-11-18', $etDem) !== null);
+$check('amparo directo se cierra con su etapa', terminos_cierre_por_etapa('Promover amparo directo (Art. 17 Ley de Amparo)', '2026-11-18', ['amparo_directo' => ['fecha' => '2026-11-25']]) !== null);
+$ev0 = [['id' => 'D2', 'fecha' => '2026-11-18', 'nombre' => 'Acuerdo_No_2.pdf', 'texto' => 'Acuerdo: se da vista a la actora para que en 8 días objete pruebas y formule réplica respecto de la contestación.']];
+$check('IA: cita que solo repite lo que ordena el acuerdo = NO se cierra', terminos_validar_respuesta_ia('{"cumplido": true, "id": "D2", "cita": "objete pruebas y formule réplica respecto de la contestación"}', $ev0) === null);
 $ev = [['id' => 'D5', 'fecha' => '2026-11-18', 'nombre' => 'alegatos.pdf', 'texto' => 'Archivo "alegatos.pdf". Escrito de alegatos y amparo adhesivo presentado ante el Tribunal Colegiado con sello de recibido.'],
        ['id' => 'A9', 'fecha' => '2026-11-20', 'nombre' => 'acuerdo', 'texto' => 'Acuerdo: se da vista a las partes por 15 días para alegatos.']];
 $check('IA: cita literal en el documento correcto = se cierra', terminos_validar_respuesta_ia('{"cumplido": true, "id": "D5", "cita": "Escrito de alegatos y amparo adhesivo presentado"}', $ev) !== null);

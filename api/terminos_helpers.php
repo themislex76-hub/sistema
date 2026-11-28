@@ -251,20 +251,29 @@ function terminos_texto_restantes(int $r): string
 // ---------------------------------------------------------------------------
 
 // [regex sobre la descripción del pendiente, etapa que lo cumple, ¿basta que la etapa exista sin importar la fecha?]
+// El orden importa: la PRIMERA regla que coincide decide. "Demanda" va al final y
+// solo si el término no habla de contestación/réplica/objeciones/amparo/alegatos
+// (bug real 28-nov: "réplica respecto de la contestación de demanda" del 501/2026
+// se cerró como si fuera "firma de demanda").
 const TERMINOS_CIERRE_POR_ETAPA = [
-    ['/demanda/iu', 'demanda_presentada', true, '/(firma|presentar|present[oó]|interponer|radicar)/iu'],
     ['/contrarr[ée]plica/iu', 'contrarreplica', false, null],
     ['/(?<!contra)(?<!contrar)r[ée]plica|objeci|objetar/iu', 'objeciones_replica', false, null],
     ['/contestaci[óo]n|contestar/iu', 'contestacion_recibida', false, null],
-    ['/amparo directo/iu', 'amparo_directo', false, null],
+    ['/amparo|alegato/iu', '', false, null], // sin etapa propia (salvo amparo directo, abajo): solo la IA
+    ['/demanda/iu', 'demanda_presentada', true, '/(firma|presentar|present[oó]|interponer|radicar)/iu'],
 ];
 
 // Paso 1 (sin IA). Devuelve la etiqueta de la etapa que prueba el cumplimiento, o null.
 function terminos_cierre_por_etapa(string $descripcion, string $fechaInicio, array $etapasExp): ?string
 {
     if (preg_match('/manifestaci|vista/iu', $descripcion)) return null; // "vista de la contrarréplica" no es la contrarréplica
+    if (preg_match('/amparo directo/iu', $descripcion)) {
+        $f = !empty($etapasExp['amparo_directo']['fecha']) ? substr((string)$etapasExp['amparo_directo']['fecha'], 0, 10) : null;
+        return ($f && $f >= $fechaInicio) ? 'amparo_directo (' . $f . ')' : null;
+    }
     foreach (TERMINOS_CIERRE_POR_ETAPA as [$rx, $etapa, $cualquierFecha, $rxExtra]) {
         if (!preg_match($rx, $descripcion)) continue;
+        if ($etapa === '') return null;
         if ($rxExtra && !preg_match($rxExtra, $descripcion)) continue;
         $f = !empty($etapasExp[$etapa]['fecha']) ? substr((string)$etapasExp[$etapa]['fecha'], 0, 10) : null;
         if ($f && ($cualquierFecha || $f >= $fechaInicio)) return $etapa . ' (' . $f . ')';
@@ -298,6 +307,8 @@ function terminos_prompt_ia(string $descripcion, string $fechaInicio, array $evi
 }
 
 // Valida la respuesta de la IA: el id debe existir y la cita debe estar literal en su texto.
+const TERMINOS_RX_PRUEBA_PRESENTADO = '/(presentad|se tiene por|se le tiene por|se tuvo por|acuse|sello|recibid|exhibid|desahogad|precluy|preclus|perdido su derecho|por perdido|se recibe|se agrega|promovid|interpuest|ingresad|folio de)/';
+
 function terminos_validar_respuesta_ia(?string $raw, array $evidencias): ?array
 {
     if ($raw === null || !preg_match('/\{.*\}/s', $raw, $m)) return null;
@@ -307,6 +318,8 @@ function terminos_validar_respuesta_ia(?string $raw, array $evidencias): ?array
     $cita = trim((string)($j['cita'] ?? ''));
     $n = count(preg_split('/\s+/', $cita));
     if ($cita === '' || $n < 4) return null;
+    // La cita debe decir que YA se presentó/desahogó, no solo repetir lo que el acuerdo ordena.
+    if (!preg_match(TERMINOS_RX_PRUEBA_PRESENTADO, terminos_normalizar($cita))) return null;
     foreach ($evidencias as $e) {
         if ($e['id'] !== $id) continue;
         if (!str_contains(terminos_normalizar($e['texto']), terminos_normalizar($cita))) return null;

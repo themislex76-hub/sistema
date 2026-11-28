@@ -60,16 +60,23 @@ foreach (terminos_por_desahogar($pdo, null, $hoy) as $t) {
                         WHERE expediente_id = :e AND DATE(creado_en) >= :d ORDER BY creado_en");
     $q->execute([':e' => $eid, ':d' => $desdeEvidencia]);
     $ultima = '';
+    $docsOrigen = [];
     foreach ($q->fetchAll() as $r) {
+        // Nunca usar como prueba el mismo documento que dio el término (su nombre va en la descripción).
+        if ($r['nombre_archivo'] !== '' && mb_stripos((string)$t['pendiente_desc'], (string)$r['nombre_archivo']) !== false) {
+            $docsOrigen[] = (int)$r['id'];
+            continue;
+        }
         $evid[] = ['id' => 'D' . $r['id'], 'fecha' => $r['f'], 'nombre' => $r['nombre_archivo'],
                    'texto' => 'Archivo "' . $r['nombre_archivo'] . '". ' . trim((string)$r['ia_resumen'])];
         $ultima = max($ultima, (string)$r['creado_en']);
     }
-    $q = $pdo->prepare("SELECT id, COALESCE(ia_resumen, resumen) AS txt, fecha_publicacion, creado_en FROM avisos_boletin
+    $q = $pdo->prepare("SELECT id, documento_id, COALESCE(ia_resumen, resumen) AS txt, fecha_publicacion, creado_en FROM avisos_boletin
                         WHERE expediente_id = :e AND estado <> 'descartado' AND COALESCE(fecha_publicacion, DATE(creado_en)) >= :d
                         ORDER BY creado_en");
     $q->execute([':e' => $eid, ':d' => $desdeEvidencia]);
     foreach ($q->fetchAll() as $r) {
+        if ($r['documento_id'] && in_array((int)$r['documento_id'], $docsOrigen, true)) continue; // el acuerdo que dio el término
         $evid[] = ['id' => 'A' . $r['id'], 'fecha' => (string)($r['fecha_publicacion'] ?: substr((string)$r['creado_en'], 0, 10)),
                    'nombre' => 'acuerdo/boletín', 'texto' => 'Acuerdo: ' . trim((string)$r['txt'])];
         $ultima = max($ultima, (string)$r['creado_en']);
