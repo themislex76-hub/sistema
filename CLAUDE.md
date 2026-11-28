@@ -27,9 +27,9 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
   (hoy `app.js?v=166`, `sw.js ela-shell-v90`). Manda los 3 archivos.
-- Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 075
-  (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) mandada 28-nov,
-  confirmar que la corrió. Siguiente libre: 077.**
+- Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
+  (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
+  Siguiente libre: 077.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (200 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -218,8 +218,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
 - 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron
   12 copias de 3 PDF, restos de la corrida con el `federal.js` viejo).
-- Agenda/términos desde acuerdos (28-nov): confirmar migración 076, que el 501/2026 releído deje el término de
-  réplica y la audiencia del 25-ene-2027 en Pendientes, y que llegue el push.
+- Agenda/términos desde acuerdos (28-nov): migración 076 corrida y archivos subidos; el 501/2026 releído dio
+  "3 etapas llenadas". Falta que el Lic. confirme en Agenda (30-nov término, 25-ene audiencia) y el push.
 - Robots (28-nov): ya subidos (incluye `federal.js` corregido contra PDF repetidos por varias cuentas). Federal quedó en 0 avisos sin PDF (antes 15: 114/2026 No. 1-14 y 501/2026 No. 2).
   Falta: Edomex 780/2026 (1 aviso, se recupera en la corrida de Edomex) y el aviso de Boletín CDMX del
   114/2026 ("Sindicato de Bomberos...", 05-ago), que es texto y no tiene PDF: el Lic. decide si lo descarta.
