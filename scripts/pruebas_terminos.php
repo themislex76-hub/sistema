@@ -1,0 +1,88 @@
+<?php
+// Pruebas de "Términos por desahogar" (api/terminos_helpers.php) con una base
+// SQLite en memoria. Correr: php scripts/pruebas_terminos.php
+declare(strict_types=1);
+require __DIR__ . '/../api/terminos_helpers.php';
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$pdo->exec("CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT, rol TEXT, activo INT)");
+$pdo->exec("CREATE TABLE expedientes (id INTEGER PRIMARY KEY, exp TEXT, actor TEXT, demandado TEXT, status TEXT, concluido_manual INT DEFAULT 0,
+  representamos TEXT, abogado_id INT, abogado_id_2 INT, amparo_activo INT DEFAULT 0, amparo_presentado INT DEFAULT 0, amparo_fecha_notif TEXT)");
+$pdo->exec("CREATE TABLE expediente_etapas (expediente_id INT, etapa_key TEXT, fecha TEXT, fecha_programada TEXT, hora TEXT)");
+$pdo->exec("CREATE TABLE expediente_pendientes (id INTEGER PRIMARY KEY, expediente_id INT, descripcion TEXT, fecha_inicio TEXT, dias INT, tipo TEXT, cumplido INT, orden INT)");
+$pdo->exec("CREATE TABLE dias_inhabiles (fecha TEXT)");
+$pdo->exec("INSERT INTO usuarios VALUES (1,'Rubén','administrador',1),(2,'Abogada','abogado',1),(3,'Otro','abogado',1)");
+// 25-dic-2026 inhábil
+$pdo->exec("INSERT INTO dias_inhabiles VALUES ('2026-12-25')");
+
+$exp = function (int $id, string $rep, int $abog, string $status = '', int $concl = 0) use ($pdo) {
+    $pdo->prepare("INSERT INTO expedientes (id, exp, actor, demandado, status, concluido_manual, representamos, abogado_id) VALUES (?,?,?,?,?,?,?,?)")
+        ->execute([$id, "$id/2026", "Actor $id", "Empresa $id", $status, $concl, $rep, $abog]);
+};
+$etapa = fn(int $id, string $k, ?string $f, ?string $prog = null) =>
+    $pdo->prepare("INSERT INTO expediente_etapas VALUES (?,?,?,?,NULL)")->execute([$id, $k, $f, $prog]);
+$pend = fn(int $id, string $d, ?string $f, ?int $dias, string $tipo, int $c = 0) =>
+    $pdo->prepare("INSERT INTO expediente_pendientes (expediente_id, descripcion, fecha_inicio, dias, tipo, cumplido, orden) VALUES (?,?,?,?,?,?,0)")->execute([$id, $d, $f, $dias, $tipo, $c]);
+
+// 1: actora, contestación recibida (acuerdo jue 26-nov) -> réplica 8 hábiles: 27,30,1,2,3,4,7,8 dic = 8-dic
+$exp(1, 'actora', 2); $etapa(1, 'contestacion_recibida', '2026-11-26');
+// 2: actora, réplica ya presentada -> nada
+$exp(2, 'actora', 2); $etapa(2, 'contestacion_recibida', '2026-11-20'); $etapa(2, 'objeciones_replica', '2026-11-25');
+// 3: demandada, réplica de la actora 27-nov -> contrarréplica 5 hábiles: 30,1,2,3,4 = 4-dic
+$exp(3, 'demandada', 3); $etapa(3, 'contestacion_recibida', '2026-11-10'); $etapa(3, 'objeciones_replica', '2026-11-27');
+// 4: actora, datos viejos: contestación capturada pero ya hubo audiencia preliminar -> nada
+$exp(4, 'actora', 2); $etapa(4, 'contestacion_recibida', '2026-10-01'); $etapa(4, 'audiencia_preliminar', '2026-11-01');
+// 5: audiencia preliminar agendada 3-dic -> preparar
+$exp(5, 'actora', 2); $etapa(5, 'audiencia_preliminar', null, '2026-12-03');
+// 6: concluido -> nada
+$exp(6, 'actora', 2, '', 1); $etapa(6, 'contestacion_recibida', '2026-11-26');
+// 7: pendiente de la IA con réplica -> se muestra el pendiente, no se duplica
+$exp(7, 'actora', 2); $etapa(7, 'contestacion_recibida', '2026-11-26');
+$pend(7, 'Término: formular réplica y objetar pruebas (8 días hábiles, contados desde el acuerdo)', '2026-11-26', 8, 'habiles');
+// 8: pendiente amparo cruzando 25-dic inhábil: inicio 18-dic, 5 hábiles: 21,22,23,24,28 = 28-dic
+$exp(8, 'actora', 3); $pend(8, 'Alegatos', '2026-12-18', 5, 'habiles');
+// 9: amparo directo pestaña Amparo, notificado 20-nov: 23,24,25,26,27,30,1,2,3,4,7,8,9,10,11 = 11-dic
+$exp(9, 'actora', 2); $pdo->exec("UPDATE expedientes SET amparo_activo=1, amparo_fecha_notif='2026-11-20' WHERE id=9");
+// 10: pendiente cumplido -> nada; pendiente vencido hace 40 días -> nada
+$exp(10, 'actora', 2); $pend(10, 'Hecho', '2026-11-20', 3, 'habiles', 1); $pend(10, 'Viejo', '2026-10-01', 3, 'habiles');
+// 11: contrarréplica en pendiente NO debe tapar la réplica automática (actora)
+$exp(11, 'actora', 2); $etapa(11, 'contestacion_recibida', '2026-11-26'); $pend(11, 'Vista de la contrarréplica', '2026-11-26', 3, 'habiles');
+
+$hoy = '2026-11-28'; // sábado
+$todos = terminos_por_desahogar($pdo, null, $hoy);
+$fallas = 0;
+$check = function (string $nombre, bool $ok) use (&$fallas) { echo ($ok ? '  OK   ' : '  FALLA ') . $nombre . "\n"; if (!$ok) $fallas++; };
+$de = fn(int $id) => array_values(array_filter($todos, fn($t) => $t['expediente_id'] === $id));
+
+$t1 = $de(1);
+$check('réplica actora vence 8-dic', count($t1) === 1 && $t1[0]['vence'] === '2026-12-08' && str_starts_with($t1[0]['que'], 'Réplica'));
+$check('réplica: quedan 7 días hábiles desde sábado 28-nov (30,1,2,3,4,7,8)', ($t1[0]['restantes'] ?? null) === 7);
+$check('réplica ya presentada no aparece', !$de(2));
+$t3 = $de(3);
+$check('contrarréplica demandada vence 4-dic', count($t3) === 1 && $t3[0]['vence'] === '2026-12-04' && str_starts_with($t3[0]['que'], 'Contrarréplica'));
+$check('datos viejos (etapa posterior capturada) no aparecen', !$de(4));
+$t5 = $de(5);
+$check('preparar audiencia preliminar 3-dic', count($t5) === 1 && $t5[0]['origen'] === 'audiencia' && $t5[0]['vence'] === '2026-12-03');
+$check('audiencia a 4 días hábiles (sábado) todavía no avisa', !terminos_toca_aviso($t5[0]));
+$t5lunes = array_values(array_filter(terminos_por_desahogar($pdo, null, '2026-11-30'), fn($t) => $t['expediente_id'] === 5));
+$check('audiencia a 3 días hábiles (lunes 30) sí avisa al celular', $t5lunes[0]['restantes'] === 3 && terminos_toca_aviso($t5lunes[0]));
+$check('concluido no aparece', !$de(6));
+$t7 = $de(7);
+$check('pendiente de la IA no se duplica con la réplica automática', count($t7) === 1 && $t7[0]['origen'] === 'pendiente' && !str_starts_with($t7[0]['que'], 'Término:'));
+$check('día inhábil 25-dic se salta', ($de(8)[0]['vence'] ?? '') === '2026-12-28');
+$check('amparo directo vence 11-dic', ($de(9)[0]['vence'] ?? '') === '2026-12-11');
+$check('cumplido y vencido hace 40 días no aparecen', !$de(10));
+$check('pendiente de contrarréplica no tapa la réplica', count($de(11)) === 2);
+$check('réplica a 7 días no avisa al celular', !terminos_toca_aviso($t1[0]));
+$check('orden por vencimiento', $todos[0]['vence'] <= end($todos)['vence']);
+
+$soloAbog3 = terminos_por_desahogar($pdo, ['id' => 3, 'rol' => 'abogado'], $hoy);
+$check('abogado solo ve los suyos', count($soloAbog3) === 2 && !array_filter($soloAbog3, fn($t) => !in_array($t['expediente_id'], [3, 8], true)));
+$check('administrador ve todos', count(terminos_por_desahogar($pdo, ['id' => 1, 'rol' => 'administrador'], $hoy)) === count($todos));
+$check('vence hoy = 0', terminos_habiles_restantes('2026-12-04', '2026-12-04', []) === 0);
+$check('vencido hace 2 días = -2', terminos_habiles_restantes('2026-12-06', '2026-12-04', []) === -2);
+
+echo $fallas ? "\n❌ $fallas falla(s).\n" : "\n✅ Todas las pruebas de términos pasan.\n";
+exit($fallas ? 1 : 0);

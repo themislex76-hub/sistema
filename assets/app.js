@@ -3039,6 +3039,7 @@ async function refreshBootstrap(){
     await loadBotRevisiones();
   }
   await loadDiasInhabiles();
+  await loadTerminos();
   syncAvisosAbogado(); // en segundo plano, no bloquea la carga
   await loadConfiguracion();
   await loadPlantillasLib();
@@ -3613,6 +3614,7 @@ function shellHTML(){
       <div class="nav">
         <button data-v="tablero" class="${VIEW==='tablero'?'active':''}"><span class="ico">${ICONS.tablero}</span> Tablero</button>
         <button data-v="expedientes" class="${VIEW==='expedientes'?'active':''}"><span class="ico">${ICONS.expedientes}</span> Expedientes</button>
+        <button data-v="terminos" class="${VIEW==='terminos'?'active':''}"><span class="ico">&#9200;</span> Términos por desahogar ${terminosUrgentesCount()>0?`<span class="nav-badge">${terminosUrgentesCount()}</span>`:""}</button>
         <button data-v="alertas" class="${VIEW==='alertas'?'active':''}"><span class="ico">${ICONS.alertas}</span> Alertas de prescripción</button>
         <button data-v="preguntas_abogado" class="${VIEW==='preguntas_abogado'?'active':''}"><span class="ico">🧑‍⚖️</span> Preguntas al abogado ${preguntasAbogadoBadgeCount()>0?`<span class="nav-badge">${preguntasAbogadoBadgeCount()}</span>`:""}</button>
         <button data-v="cobros" class="${VIEW==='cobros'?'active':''}"><span class="ico">&#128176;</span> Cobros de convenios</button>
@@ -3665,6 +3667,7 @@ const VIEW_TITLES = {
   demandados:["Empresas demandadas", "Qué demandados se repiten, cuánto han pagado y qué tanto negocian"],
   exito:["Tasa de éxito", "Qué tan seguido se resuelven los asuntos a favor del trabajador"],
   manual:["Manual de uso", "Guía paso a paso del sistema"],
+  terminos:["Términos por desahogar", "Escritos y audiencias por preparar, del más urgente al menos urgente"],
   agenda:["Agenda general", "Pagos, prescripciones, amparos y actuaciones — todo en una línea de tiempo"],
   prospectos:["Prospectos (WhatsApp)", "Casos de despido, asesorías de pago y despachos interesados en Control de Expedientes, captados por el asistente de IA en WhatsApp"],
   conversaciones:["Conversaciones (WhatsApp)", "Todas las conversaciones del bot, calificaran o no como prospecto — para revisar y perfeccionar sus respuestas"],
@@ -3807,6 +3810,7 @@ function renderViewBody(){
   else if(VIEW==='exito') el.innerHTML = tasaExitoHTML();
   else if(VIEW==='manual') el.innerHTML = manualHTML();
   else if(VIEW==='agenda') el.innerHTML = agendaHTML();
+  else if(VIEW==='terminos') el.innerHTML = terminosHTML();
   else if(VIEW==='prospectos') el.innerHTML = prospectosHTML();
   else if(VIEW==='conversaciones') el.innerHTML = conversacionesHTML();
   else if(VIEW==='resumen_ejecutivo') el.innerHTML = resumenEjecutivoHTML();
@@ -3888,7 +3892,7 @@ function tableroHTML(){
   const detenidos = visibleCases().map(k=>({k, det:juicioDetenido(k)})).filter(x=>x.det);
 
   return `
-  ${resumenHoyHTML()}
+  ${terminosPanelTableroHTML()}
   ${CURRENT_USER.role==='Administrador' ? resumenSemanalHTML() : ''}
   <div style="display:flex; justify-content:flex-end; margin-bottom:14px;">
     <button class="btn secondary" id="reporteEjecutivoBtn">📄 Generar reporte ejecutivo (PDF)</button>
@@ -5258,6 +5262,81 @@ async function syncAvisosAbogado(){
 }
 
 const DIAS_HABILES_POR_URGENCIA = {alta:2, media:5, baja:10};
+
+// ---------------------------------------------------------------
+// Términos por desahogar (28 nov 2026, decisión del Lic.) -- la lista la
+// calcula el servidor (api/terminos_helpers.php), la misma que usan los
+// avisos al celular (cron_terminos_avisos.php). Aquí solo se pinta.
+// Reemplaza al panel "Qué hacer hoy" del Tablero (nadie le hacía caso: era
+// demasiado y se perdía). Lo demás sigue en Agenda general.
+// ---------------------------------------------------------------
+let TERMINOS = [];
+async function loadTerminos(){
+  if(!CURRENT_USER || CURRENT_USER.role === 'cliente'){ TERMINOS = []; return; }
+  try{ const d = await api('GET', 'terminos_list.php'); TERMINOS = d.terminos || []; }
+  catch(e){ TERMINOS = []; }
+}
+function terminosUrgentesCount(){ return TERMINOS.filter(t=> t.restantes <= 3).length; }
+const TERMINO_COLOR = {
+  rojo:{fg:'var(--red)', bg:'var(--red-bg)', txt:'Urgente'},
+  naranja:{fg:'#c2561a', bg:'#fdeadc', txt:'2 a 3 días'},
+  amarillo:{fg:'var(--amber)', bg:'var(--amber-bg)', txt:'Esta semana'},
+  verde:{fg:'var(--green)', bg:'var(--green-bg)', txt:'Con tiempo'},
+};
+function terminoRestantesTxt(r){
+  if(r < 0) return `Venció hace ${-r} día(s)`;
+  if(r === 0) return 'Vence HOY';
+  if(r === 1) return 'Vence mañana';
+  return `Quedan ${r} días hábiles`;
+}
+function terminoFilaHTML(t){
+  const c = TERMINO_COLOR[t.nivel] || TERMINO_COLOR.verde;
+  const fecha = fmtDate(t.vence) + (t.hora ? ' ' + t.hora : '');
+  const detalle = [t.fundamento, t.desde ? 'contado desde ' + fmtDate(t.desde) : '', t.origen==='audiencia' ? 'fecha de la audiencia' : ''].filter(Boolean).join(' · ');
+  return `
+  <div data-termino-abrir="${t.expediente_id}|${t.abrir}" style="display:flex; gap:12px; align-items:center; padding:10px 12px; margin-bottom:8px; border-left:5px solid ${c.fg}; background:${c.bg}; border-radius:6px; cursor:pointer;">
+    <div style="min-width:118px; text-align:center;">
+      <div style="font-weight:700; color:${c.fg}; font-size:13px;">${terminoRestantesTxt(t.restantes)}</div>
+      <div style="font-size:11.5px; color:var(--gray);">${escapeHTML(fecha)}</div>
+    </div>
+    <div style="flex:1; min-width:0;">
+      <div style="font-weight:700; font-size:14px;">${escapeHTML(t.que)}</div>
+      <div style="font-size:12.5px;">Exp. ${escapeHTML(t.exp || String(t.expediente_id))} — ${escapeHTML(t.actor)}${t.demandado ? ' vs ' + escapeHTML(t.demandado) : ''}</div>
+      <div style="font-size:11.5px; color:var(--gray);">${escapeHTML(detalle)}${t.abogado ? ' · ' + escapeHTML(t.abogado) : ''}</div>
+    </div>
+  </div>`;
+}
+function terminosHTML(){
+  const grupos = [
+    ['rojo', '🔴 Vencidos, hoy o mañana'],
+    ['naranja', '🟠 2 a 3 días hábiles'],
+    ['amarillo', '🟡 4 a 7 días hábiles'],
+    ['verde', '🟢 Más de 7 días hábiles'],
+  ];
+  const cuerpo = grupos.map(([nivel, titulo])=>{
+    const lista = TERMINOS.filter(t=>t.nivel===nivel);
+    if(!lista.length) return '';
+    return `<div class="panel"><div class="panel-head"><h3>${titulo}</h3><span class="count">${lista.length}</span></div>
+      <div class="panel-body">${lista.map(terminoFilaHTML).join('')}</div></div>`;
+  }).join('');
+  return `
+  ${cuerpo || '<div class="panel"><div class="panel-body"><div class="empty">Sin términos por desahogar.</div></div></div>'}
+  <div class="notice" style="max-width:100%;">Clic en un término abre el expediente en la pestaña donde se marca como hecho (Etapas, Pendientes o Amparo).
+  Los plazos se cuentan desde la fecha del acuerdo capturada, en días hábiles (sin sábados, domingos ni días inhábiles), para que sobren días.
+  Réplica y objeciones (8 días, Art. 873-B LFT) si representamos a la actora; contestación (15 días, Art. 873-A) y contrarréplica (5 días, Art. 873-C) si representamos a la demandada.
+  Los demás términos salen de la pestaña Pendientes y de Amparo. Aviso al celular cuando faltan 2 días hábiles (audiencias, 3).</div>`;
+}
+function terminosPanelTableroHTML(){
+  const lista = TERMINOS.filter(t=> t.restantes <= 7).slice(0, 8);
+  return `
+  <div class="panel" id="terminosTableroPanel">
+    <div class="panel-head"><h3>⏰ Términos por desahogar</h3><span class="count">${TERMINOS.length}</span></div>
+    <div class="panel-body">
+      ${lista.length ? lista.map(terminoFilaHTML).join('') : '<div class="empty">Ningún término vence en los próximos 7 días hábiles.</div>'}
+      <div style="text-align:right; margin-top:6px;"><button class="btn secondary" id="verTerminosBtn">Ver todos los términos</button></div>
+    </div>
+  </div>`;
+}
 
 // "Qué hacer hoy" (panel arriba del Tablero) -- reutiliza buildAgendaEntries()
 // tal cual (mismos pendientes/vencimientos que ya se ven en la Agenda
@@ -7851,6 +7930,15 @@ function clientePreviewHTML(){
 // ---------------------------------------------------------------
 function bindViewBody(){
   bindNegocioEmbudo();
+  document.querySelectorAll('[data-termino-abrir]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const [id, tab] = el.dataset.terminoAbrir.split('|');
+      const k = findCase(parseInt(id));
+      if(k) openModal(k, tab);
+    });
+  });
+  const verTerminosBtn = document.getElementById('verTerminosBtn');
+  if(verTerminosBtn) verTerminosBtn.addEventListener('click', ()=>{ VIEW = 'terminos'; renderViewBody(); highlightNav(); });
   const descargarPlantillaBtn = document.getElementById('descargarPlantillaBtn');
   if(descargarPlantillaBtn){
     descargarPlantillaBtn.addEventListener('click', ()=>{
@@ -9654,6 +9742,21 @@ function readPrestacionesFromDOM(){
   return prestaciones;
 }
 
+// Tipos de término para la pestaña Pendientes (28 nov 2026). La fecha de
+// inicio es la del acuerdo (criterio del Lic.: sobran días). Las audiencias
+// van como "fecha fija" con la fecha de la audiencia.
+const TERMINO_PRESETS = [
+  {desc:'Réplica y objeciones (Art. 873-B LFT)', dias:8, tipo:'habiles'},
+  {desc:'Contestación de la demanda (Art. 873-A LFT)', dias:15, tipo:'habiles'},
+  {desc:'Contrarréplica (Art. 873-C LFT)', dias:5, tipo:'habiles'},
+  {desc:'Manifestaciones sobre pruebas de la contrarréplica (Art. 873-C LFT)', dias:3, tipo:'habiles'},
+  {desc:'Preparar audiencia preliminar', dias:null, tipo:'fecha_fija'},
+  {desc:'Preparar audiencia de juicio', dias:null, tipo:'fecha_fija'},
+  {desc:'Promover amparo directo (Art. 17 Ley de Amparo)', dias:15, tipo:'habiles'},
+  {desc:'Promover amparo indirecto (Art. 17 Ley de Amparo)', dias:15, tipo:'habiles'},
+  {desc:'Alegatos o amparo adhesivo (Art. 181 Ley de Amparo)', dias:15, tipo:'habiles'},
+];
+
 function readPendientesFromDOM(){
   const rows = document.querySelectorAll('[data-pend-row]');
   const items = [];
@@ -10044,6 +10147,12 @@ function bindModalTabEvents(){
       div.style.cssText = 'border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:10px;';
       div.setAttribute('data-pend-row', '');
       div.innerHTML = `
+        <div class="field" style="margin-bottom:8px;"><label>Tipo de término (llena solo el plazo)</label>
+          <select class="pend-preset" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:6px; background:var(--parchment); font-size:12.5px;">
+            <option value="">— Otro (escribir a mano) —</option>
+            ${TERMINO_PRESETS.map((t,i)=>`<option value="${i}">${escapeHTML(t.desc)}</option>`).join('')}
+          </select>
+        </div>
         <div class="field" style="margin-bottom:8px;"><label>Descripción</label><input type="text" class="pend-desc" placeholder="p. ej. Objeciones a pruebas, término de 8 días"></div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:8px; align-items:end;">
           <div class="field"><label>Fecha de inicio</label><input type="date" class="pend-inicio"></div>
@@ -10060,6 +10169,13 @@ function bindModalTabEvents(){
         <label style="display:flex; align-items:center; gap:6px; font-size:12px; margin-top:8px;"><input type="checkbox" class="pend-cumplido"> Cumplido</label>`;
       list.appendChild(div);
       div.querySelector('[data-remove-pend-row]').addEventListener('click', ()=> div.remove());
+      div.querySelector('.pend-preset').addEventListener('change', (ev)=>{
+        const t = TERMINO_PRESETS[ev.target.value];
+        if(!t) return;
+        div.querySelector('.pend-desc').value = t.desc;
+        div.querySelector('.pend-dias').value = t.dias != null ? t.dias : '';
+        div.querySelector('.pend-tipo').value = t.tipo;
+      });
     });
   }
   document.querySelectorAll('[data-remove-pend]').forEach(btn=>{
@@ -10550,6 +10666,12 @@ async function init(){
   if(new URLSearchParams(location.search).get('revision_bot')){
     history.replaceState(null, '', location.pathname);
     if(CURRENT_USER && CURRENT_USER.role === 'Administrador'){ VIEW = 'equipo'; render(); }
+  }
+
+  // Push de "Términos por desahogar" (cron_terminos_avisos.php, 28 nov 2026).
+  if(new URLSearchParams(location.search).get('terminos')){
+    history.replaceState(null, '', location.pathname);
+    if(CURRENT_USER && CURRENT_USER.role !== 'cliente'){ VIEW = 'terminos'; render(); }
   }
 
   const irregularidadParam = new URLSearchParams(location.search).get('irregularidad');

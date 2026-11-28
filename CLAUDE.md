@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=166`, `sw.js ela-shell-v90`). Manda los 3 archivos.
+  (hoy `app.js?v=167`, `sw.js ela-shell-v91`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   Siguiente libre: 077.**
@@ -174,7 +174,15 @@ actora) → Pendiente de N días contados **desde la fecha del acuerdo** (colch�
 hay certeza) + push al abogado, abogado 2 y administradores. Nunca desde avisos descartados, nunca fechas pasadas,
 no duplica.
 
-Crons en Ferozo: `cron_analizar_acuerdos_ia.php` y `cron_analizar_documentos_ia.php` (cada 15-30 min),
+**Términos por desahogar (28-nov, decisión del Lic.):** pantalla propia + panel del Tablero (reemplazó a
+"Qué hacer hoy"). Lista calculada en el servidor (`api/terminos_helpers.php`, `terminos_list.php`), la misma que
+avisa al celular `cron_terminos_avisos.php` (2 días hábiles o menos; audiencias 3; abogado 1, 2 y admins).
+Plazos desde la FECHA DEL ACUERDO capturada (colchón). Automáticos por etapas según `representamos`: réplica 8
+(873-B), contestación 15 (873-A), contrarréplica 5 (873-C); audiencias agendadas; amparo directo (pestaña Amparo);
+y todo Pendiente abierto. Pendientes tiene lista "Tipo de término" (`TERMINO_PRESETS`). Pruebas:
+`php scripts/pruebas_terminos.php`.
+
+Crons en Ferozo: `cron_terminos_avisos.php` (7:15, nuevo 28-nov), `cron_analizar_acuerdos_ia.php` y `cron_analizar_documentos_ia.php` (cada 15-30 min),
 `cron_auditoria_expediente_ia.php` (8:00), `cron_generar_preguntas_supervisor.php` (7:00),
 `cron_leer_google_calendar.php` (7:00 y 15:00), `cron_qa_irregularidades.php` (lunes 9:00),
 `cron_recordatorio_abogado.php`, `cron_verificar_robots.php` (11:00). Cualquier cambio que agregue
@@ -225,6 +233,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- Términos por desahogar (28-nov): el Lic. debe confirmar los plazos de la Ley de Amparo de la lista (Art. 17: 15
+  días directo/indirecto; Art. 181: 15 días alegatos/adhesivo) -- no se pudo abrir el texto oficial desde la sesión.
+  Dar de alta el cron `cron_terminos_avisos.php` 7:15 y confirmar el primer push.
 - IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
 - 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron
