@@ -249,9 +249,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
-- Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. El Lic. confirmó que los 7
-  términos falsos (ids 36-42 de `expediente_pendientes`) son viejos y se le dio el DELETE (solo esos ids y con la marca
-  "revisor IA -- confirmar"); confirmar que lo corrió (7 filas). 29-nov: revisar en `api/ia_debug.log` las líneas
+- Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
+  (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). 29-nov: revisar en `api/ia_debug.log` las líneas
   `[terminos_revisor] faltantes:`. **Acordado:** 1-2 semanas revisando con el Lic. cada término que la IA ponga o cierre
   ("Actividad de la IA"); si no hay errores, se confía más. Riesgos que quedan (explicados al Lic.): la IA puede leer mal
   fecha/días del PDF, puede no ver un término (el abogado sigue leyendo acuerdos) y el Informe ejecutivo puede ir atrasado.
