@@ -250,7 +250,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 
 ## 9. Pendientes abiertos
 - Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
-  (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). 29-nov: revisar en `api/ia_debug.log` las líneas
+  (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
+  avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas
   `[terminos_revisor] faltantes:`. **Acordado:** 1-2 semanas revisando con el Lic. cada término que la IA ponga o cierre
   ("Actividad de la IA"); si no hay errores, se confía más. Riesgos que quedan (explicados al Lic.): la IA puede leer mal
   fecha/días del PDF, puede no ver un término (el abogado sigue leyendo acuerdos) y el Informe ejecutivo puede ir atrasado.
