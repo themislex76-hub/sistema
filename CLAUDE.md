@@ -233,9 +233,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
-- Términos por desahogar (28-nov): el Lic. debe confirmar los plazos de la Ley de Amparo de la lista (Art. 17: 15
-  días directo/indirecto; Art. 181: 15 días alegatos/adhesivo) -- no se pudo abrir el texto oficial desde la sesión.
-  Dar de alta el cron `cron_terminos_avisos.php` 7:15 y confirmar el primer push.
+- Términos por desahogar (28-nov): archivos subidos; plazos de amparo confirmados por el Lic. (Art. 17 y 181 LA, 15
+  días). Cron `cron_terminos_avisos.php` guardado en Ferozo (15 7 * * *); prueba a mano `?forzar=1` dio "1 término,
+  2 usuarios avisados". Falta: confirmar que el push llegó al celular y ver la tarea en la lista de Ferozo.
 - IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
 - 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron
