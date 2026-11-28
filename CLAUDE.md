@@ -238,9 +238,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 
 ## 9. Pendientes abiertos
 - Términos por desahogar (28-nov): archivos subidos; plazos de amparo confirmados por el Lic. (Art. 17 y 181 LA, 15
-  días). Cron `cron_terminos_avisos.php` guardado en Ferozo (15 7 * * *); prueba a mano `?forzar=1` dio "1 término,
+  días). Crons `cron_terminos_avisos.php` (15 7 * * *) y `cron_terminos_cierre_ia.php` (50 6 * * *) CONFIRMADOS en la lista de Ferozo; prueba a mano `?forzar=1` dio "1 término,
   2 usuarios avisados". El push no llegó al celular del Lic. aunque dice tener notificaciones activadas: revisar
-  `api/push_debug.log` y qué aparato es cada suscripción. Revisor de cierre (6:50): 077 corrida; falta subir, dar de alta y
+  `api/push_debug.log` y qué aparato es cada suscripción. Revisor de cierre (6:50): 077 corrida y cron dado de alta; falta subir los 2 archivos,
   confirmar que limpió los 3 vencidos (2616 y 2617 firma de demanda, 114 alegatos/adhesivo).
 - IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
