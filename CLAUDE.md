@@ -83,7 +83,9 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
 - **Promoción de cursos (desde 28-nov-2026, decisión del Lic.)**: compra 1 ($299) y se le regalan los
   otros 2. NO retroactiva. Los regalos son accesos fijos en `api/cursos_regalo_accesos.php` (SOLO en el
   servidor, en .gitignore; el repo es público). Si falta ese archivo, el cliente recibe su curso y al
-  abogado le llega push URGENTE para mandarle los 2 a mano. Apagar: `CURSOS_PROMO_REGALO_ACTIVA = false`
+  abogado le llega push URGENTE para mandarle los 2 a mano. **Para mandarlos a mano:** los 3 accesos están
+  escritos en la conversación de WhatsApp de 5215522438832 (José Antonio Tinoco, 28-nov, regalo por el link
+  equivocado de Netlify); también en el archivo del servidor. Nunca ponerlos en el repo. Apagar: `CURSOS_PROMO_REGALO_ACTIVA = false`
   en `mercadopago_helpers.php`. Prueba de 3 semanas: si pagan menos de 6 de cada 10 que reciben link,
   cambiar al paquete de los 3 a $399 (idea del Lic., commit 9c76331 como borrador).
 - El despacho SÍ asesora empresas/patrones.
@@ -206,7 +208,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   `api/robot_avisos_sin_pdf.php` (avisos `automatico` sin `documento_id`, no descartados) y los reintentan,
   incluidos los anteriores al arreglo del 24-nov. Ese endpoint también pega solo el PDF que ya estaba en
   Documentos con el nombre del robot (Federal/Buzón). Log: "Avisos sin PDF según el sistema: N".
-- Pendiente del usuario: dar de alta 2a corrida de Federal (13:00) y Edomex (15:00) en schtasks.
+- Corridas en schtasks (28-nov, decisión del Lic.): mañana (arriba) + 2a Federal 13:00 y Edomex 15:00 + 3a
+  corrida de noche ("... Noche"): CDMX 19:00, Buzón 19:10, Federal 19:20, Edomex 19:40. CONFIRMADAS las 11 tareas
+  el 28-nov (`schtasks /query /fo table | findstr /i "Expertos"`). Buzón de noche saca a quien esté en el portal.
+  Pendiente: revisar el 29-nov en el panel "Robots de monitoreo" que la corrida de noche reportó.
 
 ## 8. Negocio y marketing (conversación "negocio")
 - Embudo en `api/negocio_embudo.php` + pantalla "Embudo del negocio"; lives de TikTok se capturan a
@@ -241,6 +246,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
   el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
   Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").
+- Caso 5215522438832 (José Antonio Tinoco, revisado 28-nov): pagó asesoría $499 y curso Procesal; el
+  recordatorio de cursos del 25-nov 3 pm (código viejo) le mandó la página de Netlify de Actas. El Lic. le regaló
+  Actas y Amparo a mano. Propuestas (b) escalar "ya pagué" un curso y (c) candado "tope UMA": **descartadas por el Lic.
+  (28-nov), no hacerlas.** Confirmar que en el servidor está el `cron_seguimiento_cursos.php` nuevo (25-nov).
 - Ventas: medir la recuperación con el SQL diario y los hallazgos "💰 Venta perdida" (28-nov en adelante).
   Si no sube, revisar el tono cauteloso y el cierre del prompt (con OK del usuario).
 - 28-nov: decidir si la revisión diaria baja a muestra. ~14-dic: comparar ventas del documento $49.
