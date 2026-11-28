@@ -244,7 +244,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   de "demanda" cerró la réplica del 501/2026 ("réplica respecto de la contestación de demanda"). Corregido: reglas en
   orden (réplica/contestación/amparo antes que demanda), la IA nunca usa como prueba el acuerdo que dio el término, y
   la cita debe decir "presentado/acuse/se tiene por/precluyó...". Entregado zip + SQL para reabrir la réplica del 501;
-  confirmar que se subió y que la réplica volvió a la lista. 2616, 2617 (etapa) y 114 (IA) bien cerrados.
+  Subido; la réplica del 501 volvió a la lista (vence 30-nov). 2616, 2617 (etapa) y 114 (IA) bien cerrados.
 - IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
 - 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron
