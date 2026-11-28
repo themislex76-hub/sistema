@@ -30,7 +30,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
-  expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) ENVIADA 28-nov, confirmar que se corrió.
+  expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   Siguiente libre: 080.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
@@ -249,6 +249,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Falta: el Lic. decide borrar los
+  7 términos falsos (ids 36-42 de `expediente_pendientes`, dudas: 41 réplica 388/2026 y 37 vista 242/2026). 29-nov:
+  revisar en `api/ia_debug.log` las líneas `[terminos_revisor] faltantes:` (omitidos por acuerdo posterior / sin fecha).
 - Términos por desahogar (28-nov): archivos subidos; plazos de amparo confirmados por el Lic. (Art. 17 y 181 LA, 15
   días). Crons `cron_terminos_avisos.php` (15 7 * * *) y `cron_terminos_cierre_ia.php` (50 6 * * *) CONFIRMADOS en la lista de Ferozo; prueba a mano `?forzar=1` dio "1 término,
   2 usuarios avisados". El push no llegó al celular del Lic. aunque dice tener notificaciones activadas: revisar
