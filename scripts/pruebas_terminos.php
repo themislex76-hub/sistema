@@ -11,7 +11,7 @@ $pdo->exec("CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT, rol TEXT
 $pdo->exec("CREATE TABLE expedientes (id INTEGER PRIMARY KEY, exp TEXT, actor TEXT, demandado TEXT, status TEXT, concluido_manual INT DEFAULT 0,
   representamos TEXT, abogado_id INT, abogado_id_2 INT, amparo_activo INT DEFAULT 0, amparo_presentado INT DEFAULT 0, amparo_fecha_notif TEXT)");
 $pdo->exec("CREATE TABLE expediente_etapas (expediente_id INT, etapa_key TEXT, fecha TEXT, fecha_programada TEXT, hora TEXT)");
-$pdo->exec("CREATE TABLE expediente_pendientes (id INTEGER PRIMARY KEY, expediente_id INT, descripcion TEXT, fecha_inicio TEXT, dias INT, tipo TEXT, cumplido INT, orden INT)");
+$pdo->exec("CREATE TABLE expediente_pendientes (id INTEGER PRIMARY KEY, expediente_id INT, descripcion TEXT, fecha_inicio TEXT, dias INT, tipo TEXT, cumplido INT, ia_revisado_en TEXT, orden INT)");
 $pdo->exec("CREATE TABLE dias_inhabiles (fecha TEXT)");
 $pdo->exec("INSERT INTO usuarios VALUES (1,'Rubén','administrador',1),(2,'Abogada','abogado',1),(3,'Otro','abogado',1)");
 // 25-dic-2026 inhábil
@@ -83,6 +83,30 @@ $check('abogado solo ve los suyos', count($soloAbog3) === 2 && !array_filter($so
 $check('administrador ve todos', count(terminos_por_desahogar($pdo, ['id' => 1, 'rol' => 'administrador'], $hoy)) === count($todos));
 $check('vence hoy = 0', terminos_habiles_restantes('2026-12-04', '2026-12-04', []) === 0);
 $check('vencido hace 2 días = -2', terminos_habiles_restantes('2026-12-06', '2026-12-04', []) === -2);
+
+
+// --- Cierre automático (cron_terminos_cierre_ia.php) ---
+$etDem = ['demanda_presentada' => ['fecha' => '2026-11-10']];
+$check('cierre: "FIRMA DEMANDA" se cierra si ya hay demanda presentada', terminos_cierre_por_etapa('FIRMA DEMANDA EN TRIBUNAL DE CUAUTITLAN', '2026-10-13', $etDem) !== null);
+$check('cierre: "firma demanda" sigue abierto sin demanda presentada', terminos_cierre_por_etapa('FIRMA DEMANDA', '2026-10-13', []) === null);
+$check('cierre: réplica se cierra con objeciones_replica posterior', terminos_cierre_por_etapa('objetar pruebas y formular réplica', '2026-11-18', ['objeciones_replica' => ['fecha' => '2026-11-27']]) !== null);
+$check('cierre: réplica NO se cierra con una réplica anterior al término', terminos_cierre_por_etapa('formular réplica', '2026-11-18', ['objeciones_replica' => ['fecha' => '2026-10-01']]) === null);
+$check('cierre: "vista de la contrarréplica" no se cierra con la contrarréplica', terminos_cierre_por_etapa('Vista de la contrarréplica', '2026-11-18', ['contrarreplica' => ['fecha' => '2026-11-25']]) === null);
+$check('cierre: "contestación de la demanda" no se confunde con demanda presentada', terminos_cierre_por_etapa('Contestación de la demanda (Art. 873-A LFT)', '2026-11-18', $etDem) === null);
+$check('cierre: amparo adhesivo no tiene etapa, va a la IA', terminos_cierre_por_etapa('presentar amparo adesivo y alegatos', '2026-10-20', $etDem) === null);
+
+$ev = [['id' => 'D5', 'fecha' => '2026-11-18', 'nombre' => 'alegatos.pdf', 'texto' => 'Archivo "alegatos.pdf". Escrito de alegatos y amparo adhesivo presentado ante el Tribunal Colegiado con sello de recibido.'],
+       ['id' => 'A9', 'fecha' => '2026-11-20', 'nombre' => 'acuerdo', 'texto' => 'Acuerdo: se da vista a las partes por 15 días para alegatos.']];
+$check('IA: cita literal en el documento correcto = se cierra', terminos_validar_respuesta_ia('{"cumplido": true, "id": "D5", "cita": "Escrito de alegatos y amparo adhesivo presentado"}', $ev) !== null);
+$check('IA: cita inventada = NO se cierra', terminos_validar_respuesta_ia('{"cumplido": true, "id": "D5", "cita": "se tiene por presentado el amparo adhesivo"}', $ev) === null);
+$check('IA: cita de otro documento = NO se cierra', terminos_validar_respuesta_ia('{"cumplido": true, "id": "A9", "cita": "Escrito de alegatos y amparo adhesivo presentado"}', $ev) === null);
+$check('IA: id que no existe = NO se cierra', terminos_validar_respuesta_ia('{"cumplido": true, "id": "D99", "cita": "Escrito de alegatos y amparo adhesivo"}', $ev) === null);
+$check('IA: cumplido false = NO se cierra', terminos_validar_respuesta_ia('{"cumplido": false, "id": "", "cita": ""}', $ev) === null);
+$check('IA: cita muy corta = NO se cierra', terminos_validar_respuesta_ia('{"cumplido": true, "id": "D5", "cita": "alegatos"}', $ev) === null);
+$check('IA: respuesta basura = NO se cierra', terminos_validar_respuesta_ia('no sé', $ev) === null);
+$check('IA: acentos y mayúsculas no importan', terminos_validar_respuesta_ia('{"cumplido": true, "id": "D5", "cita": "ESCRITO DE ALEGATOS Y AMPARO ADHESIVO PRESENTADO ANTE EL TRIBUNAL"}', $ev) !== null);
+$t7b = $de(7)[0];
+$check('la lista trae el id del pendiente para poder cerrarlo', !empty($t7b['pendiente_id']) && $t7b['pendiente_inicio'] === '2026-11-26');
 
 echo $fallas ? "\n❌ $fallas falla(s).\n" : "\n✅ Todas las pruebas de términos pasan.\n";
 exit($fallas ? 1 : 0);

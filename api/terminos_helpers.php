@@ -137,13 +137,13 @@ function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, 
         $etapas[(int)$r['expediente_id']][$r['etapa_key']] = $r;
     }
     $pendientes = [];
-    foreach ($pdo->query("SELECT id, expediente_id, descripcion, fecha_inicio, dias, tipo FROM expediente_pendientes WHERE expediente_id IN ($in) AND cumplido = 0 ORDER BY orden, id")->fetchAll() as $r) {
+    foreach ($pdo->query("SELECT * FROM expediente_pendientes WHERE expediente_id IN ($in) AND cumplido = 0 ORDER BY orden, id")->fetchAll() as $r) {
         $pendientes[(int)$r['expediente_id']][] = $r;
     }
 
     $lista = [];
     $limiteVencido = (new DateTimeImmutable($hoy))->modify('-' . TERMINOS_DIAS_VENCIDO_VISIBLE . ' days')->format('Y-m-d');
-    $agregar = function (array $exp, string $que, string $fundamento, string $desde, string $vence, string $origen, string $abrir, ?string $hora = null)
+    $agregar = function (array $exp, string $que, string $fundamento, string $desde, string $vence, string $origen, string $abrir, ?string $hora = null, ?array $pend = null)
         use (&$lista, $hoy, $inhabiles, $limiteVencido) {
         if ($vence < $limiteVencido) return;
         $rest = terminos_habiles_restantes($hoy, $vence, $inhabiles);
@@ -164,6 +164,11 @@ function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, 
             'nivel' => terminos_nivel($rest),
             'origen' => $origen,   // etapa | audiencia | amparo | pendiente
             'abrir' => $abrir,     // pestaña del expediente que hay que abrir
+            'pendiente_id' => $pend ? (int)$pend['id'] : null,
+            'pendiente_desc' => $pend ? (string)$pend['descripcion'] : null,
+            'pendiente_inicio' => $pend ? (string)$pend['fecha_inicio'] : null,
+            'pendiente_tipo' => $pend ? (string)$pend['tipo'] : null,
+            'pendiente_ia_revisado_en' => $pend['ia_revisado_en'] ?? null,
         ];
     };
     $fechaDe = fn(array $et, string $k) => !empty($et[$k]['fecha']) ? substr((string)$et[$k]['fecha'], 0, 10) : null;
@@ -213,7 +218,7 @@ function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, 
                     : terminos_sumar_habiles($desde, $dias, $inhabiles);
             }
             $que = trim(preg_replace('/^T[ée]rmino:\s*/u', '', (string)$p['descripcion']));
-            $agregar($exp, $que !== '' ? $que : 'Pendiente sin descripción', '', $p['tipo'] === 'fecha_fija' ? '' : $desde, $vence, 'pendiente', 'pendientes');
+            $agregar($exp, $que !== '' ? $que : 'Pendiente sin descripción', '', $p['tipo'] === 'fecha_fija' ? '' : $desde, $vence, 'pendiente', 'pendientes', null, $p);
         }
     }
 
@@ -235,4 +240,77 @@ function terminos_texto_restantes(int $r): string
     if ($r === 0) return 'VENCE HOY';
     if ($r === 1) return 'vence mañana (1 día hábil)';
     return "quedan $r días hábiles";
+}
+
+// ---------------------------------------------------------------------------
+// Cierre automático de términos ya cumplidos (28 nov 2026, decisión del Lic.;
+// cron_terminos_cierre_ia.php, 6:50). Solo pendientes vencidos o que vencen en
+// 2 días hábiles o menos. Paso 1 gratis (etapas); paso 2 con la IA barata y
+// SOLO con documentos/acuerdos posteriores a la fecha del término y una cita
+// textual que el código verifica. Sin prueba, el término se queda abierto.
+// ---------------------------------------------------------------------------
+
+// [regex sobre la descripción del pendiente, etapa que lo cumple, ¿basta que la etapa exista sin importar la fecha?]
+const TERMINOS_CIERRE_POR_ETAPA = [
+    ['/demanda/iu', 'demanda_presentada', true, '/(firma|presentar|present[oó]|interponer|radicar)/iu'],
+    ['/contrarr[ée]plica/iu', 'contrarreplica', false, null],
+    ['/(?<!contra)(?<!contrar)r[ée]plica|objeci|objetar/iu', 'objeciones_replica', false, null],
+    ['/contestaci[óo]n|contestar/iu', 'contestacion_recibida', false, null],
+    ['/amparo directo/iu', 'amparo_directo', false, null],
+];
+
+// Paso 1 (sin IA). Devuelve la etiqueta de la etapa que prueba el cumplimiento, o null.
+function terminos_cierre_por_etapa(string $descripcion, string $fechaInicio, array $etapasExp): ?string
+{
+    if (preg_match('/manifestaci|vista/iu', $descripcion)) return null; // "vista de la contrarréplica" no es la contrarréplica
+    foreach (TERMINOS_CIERRE_POR_ETAPA as [$rx, $etapa, $cualquierFecha, $rxExtra]) {
+        if (!preg_match($rx, $descripcion)) continue;
+        if ($rxExtra && !preg_match($rxExtra, $descripcion)) continue;
+        $f = !empty($etapasExp[$etapa]['fecha']) ? substr((string)$etapasExp[$etapa]['fecha'], 0, 10) : null;
+        if ($f && ($cualquierFecha || $f >= $fechaInicio)) return $etapa . ' (' . $f . ')';
+        return null; // la primera regla que coincide decide
+    }
+    return null;
+}
+
+function terminos_normalizar(string $t): string
+{
+    $t = mb_strtolower($t, 'UTF-8');
+    $t = strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+    return trim(preg_replace('/[^a-z0-9]+/', ' ', $t));
+}
+
+// Paso 2: arma la pregunta para la IA. $evidencias = [['id'=>'D12','fecha'=>..,'texto'=>..], ...]
+function terminos_prompt_ia(string $descripcion, string $fechaInicio, array $evidencias): array
+{
+    $lineas = ["Término pendiente: \"$descripcion\" (desde el $fechaInicio).", '', 'Documentos y acuerdos del expediente posteriores a esa fecha:'];
+    foreach ($evidencias as $e) $lineas[] = "[{$e['id']}] ({$e['fecha']}) {$e['texto']}";
+    return [
+        'system' => 'Eres el control de términos de un despacho laboral en México. Te doy UN término pendiente y los '
+            . 'resúmenes de documentos y acuerdos posteriores del mismo expediente. Decide si alguno PRUEBA que ese '
+            . 'escrito o actuación YA SE PRESENTÓ o ya se hizo (ej. un acuse, un escrito presentado, un acuerdo que '
+            . 'tiene por presentado/desahogado ese escrito, o que tiene por perdido el derecho). Si solo se menciona '
+            . 'el plazo, se ordena hacerlo o hay duda, NO está cumplido. Nunca supongas. Responde SOLO un JSON: '
+            . '{"cumplido": true|false, "id": "<id del documento que lo prueba o vacío>", "cita": "<frase copiada '
+            . 'LITERAL de ese resumen, 4 a 20 palabras, o vacío>"}',
+        'user' => implode("\n", $lineas),
+    ];
+}
+
+// Valida la respuesta de la IA: el id debe existir y la cita debe estar literal en su texto.
+function terminos_validar_respuesta_ia(?string $raw, array $evidencias): ?array
+{
+    if ($raw === null || !preg_match('/\{.*\}/s', $raw, $m)) return null;
+    $j = json_decode($m[0], true);
+    if (!is_array($j) || empty($j['cumplido'])) return null;
+    $id = (string)($j['id'] ?? '');
+    $cita = trim((string)($j['cita'] ?? ''));
+    $n = count(preg_split('/\s+/', $cita));
+    if ($cita === '' || $n < 4) return null;
+    foreach ($evidencias as $e) {
+        if ($e['id'] !== $id) continue;
+        if (!str_contains(terminos_normalizar($e['texto']), terminos_normalizar($cita))) return null;
+        return ['id' => $id, 'cita' => $cita, 'fecha' => $e['fecha'], 'nombre' => $e['nombre'] ?? ''];
+    }
+    return null;
 }

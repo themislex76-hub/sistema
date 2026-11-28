@@ -29,7 +29,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   (hoy `app.js?v=167`, `sw.js ela-shell-v91`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
-  Siguiente libre: 077.**
+  077 (`expediente_pendientes.ia_revisado_en`) entregada 28-nov, falta confirmar que se corrió. Siguiente libre: 078.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -180,9 +180,13 @@ avisa al celular `cron_terminos_avisos.php` (2 días hábiles o menos; audiencia
 Plazos desde la FECHA DEL ACUERDO capturada (colchón). Automáticos por etapas según `representamos`: réplica 8
 (873-B), contestación 15 (873-A), contrarréplica 5 (873-C); audiencias agendadas; amparo directo (pestaña Amparo);
 y todo Pendiente abierto. Pendientes tiene lista "Tipo de término" (`TERMINO_PRESETS`). Pruebas:
-`php scripts/pruebas_terminos.php`.
+`php scripts/pruebas_terminos.php`. **Revisor automático** `cron_terminos_cierre_ia.php` (6:50): marca CUMPLIDO
+los pendientes vencidos o a ≤2 días hábiles si (1) la etapa ya está capturada (gratis) o (2) Haiku encuentra
+prueba en documentos/acuerdos posteriores (usa resúmenes ya hechos, no relee PDF; tope 25 consultas/día; solo
+re-pregunta si llegó algo nuevo; la cita literal la verifica el código). Sin prueba, se queda abierto. Log
+`[terminos_cierre]` en ia_debug.log y "Actividad de la IA".
 
-Crons en Ferozo: `cron_terminos_avisos.php` (7:15, nuevo 28-nov), `cron_analizar_acuerdos_ia.php` y `cron_analizar_documentos_ia.php` (cada 15-30 min),
+Crons en Ferozo: `cron_terminos_cierre_ia.php` (6:50, nuevo 28-nov), `cron_terminos_avisos.php` (7:15, nuevo 28-nov), `cron_analizar_acuerdos_ia.php` y `cron_analizar_documentos_ia.php` (cada 15-30 min),
 `cron_auditoria_expediente_ia.php` (8:00), `cron_generar_preguntas_supervisor.php` (7:00),
 `cron_leer_google_calendar.php` (7:00 y 15:00), `cron_qa_irregularidades.php` (lunes 9:00),
 `cron_recordatorio_abogado.php`, `cron_verificar_robots.php` (11:00). Cualquier cambio que agregue
@@ -235,7 +239,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 ## 9. Pendientes abiertos
 - Términos por desahogar (28-nov): archivos subidos; plazos de amparo confirmados por el Lic. (Art. 17 y 181 LA, 15
   días). Cron `cron_terminos_avisos.php` guardado en Ferozo (15 7 * * *); prueba a mano `?forzar=1` dio "1 término,
-  2 usuarios avisados". Falta: confirmar que el push llegó al celular y ver la tarea en la lista de Ferozo.
+  2 usuarios avisados". El push no llegó al celular del Lic. aunque dice tener notificaciones activadas: revisar
+  `api/push_debug.log` y qué aparato es cada suscripción. Revisor de cierre (6:50): correr 077, subir, dar de alta y
+  confirmar que limpió los 3 vencidos (2616 y 2617 firma de demanda, 114 alegatos/adhesivo).
 - IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
 - 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron
