@@ -4836,3 +4836,68 @@ saberlo era entrar a la computadora del despacho y revisar `schtasks` a mano.
   114/2026 amparo 1146/2026 No. 3) porque cada cuenta del portal que veía el expediente volvía a sumar el
   pendiente del servidor. Ahora se quita de `PENDIENTES_SERVIDOR` en cuanto se recupera. El Lic. borró las
   copias 177-182 con SQL. 1146/2026 sí es el amparo del 114/2026 (confirmado).
+
+## La IA no leía acuerdos ni documentos desde el 19-nov (28 nov 2026)
+- 21 avisos con PDF sin leer; `MAX(ia_analizado_en)` = 2026-11-19 00:15. Abrir el cron daba HTTP 500 sin
+  `error_log`. Con un archivo temporal (`api/diag_cron_acuerdos.php`, envuelve el cron con display_errors,
+  nunca se commiteó) salió: "Call to undefined function ia_aplicar_etapa_sugerida()" en
+  `cron_analizar_acuerdos_ia.php` línea 105. Esa función llegó con dde7fea (20-nov) en
+  `expediente_helpers.php`, pero en el servidor solo se subieron los crons, no ese archivo. Mismo caso
+  de la sección 4 ("archivo PHP viejo en el servidor"). Arreglo: subir el `expediente_helpers.php` actual.
+- Ojo: cada corrida fallida pagaba la lectura IA de un acuerdo y luego tronaba sin guardar.
+- El Lic. borró `diag_cron_acuerdos.php` del servidor (28-nov). Código para recrearlo si hace falta
+  (cambiar el `require` al cron que falle):
+```php
+<?php
+// TEMPORAL (28 nov 2026): muestra en pantalla el error real de
+// cron_analizar_acuerdos_ia.php (da HTTP 500 sin mensaje). Borrar del
+// servidor en cuanto se vea el error. No cambia nada del cron original.
+ini_set('display_errors', '1');
+error_reporting(E_ALL);
+header('Content-Type: text/plain; charset=utf-8');
+$inicio = microtime(true);
+register_shutdown_function(function () use ($inicio) {
+    $e = error_get_last();
+    echo "\n\n--- Diagnóstico ---\nSegundos: " . round(microtime(true) - $inicio, 1) . "\n";
+    if ($e) echo "Último error: {$e['message']}\nArchivo: {$e['file']} línea {$e['line']}\n";
+    else echo "Sin error fatal.\n";
+});
+try {
+    require __DIR__ . '/cron_analizar_acuerdos_ia.php';
+} catch (Throwable $t) {
+    echo "\nEXCEPCIÓN: " . get_class($t) . ': ' . $t->getMessage() . "\nArchivo: " . $t->getFile() . ' línea ' . $t->getLine() . "\n";
+}
+```
+
+## Audiencias señaladas y términos para nuestra parte, automáticos (28 nov 2026)
+- Caso: Exp. 501/2026, Acuerdo No. 2 (18-nov): contestación, vista a la actora 8 días (Art. 873-B) y audiencia
+  "conciliatoria vía WebEx" el 25-ene-2027 (no es la preliminar; la fijó el juez). Nada se agendó: el prompt de
+  `ia_analizar_acuerdo_boletin()` solo admite hechos ya ocurridos ("una ORDEN nunca confirma").
+- Decisiones del Lic.: contar el término desde la FECHA DEL ACUERDO (colchón, sin certeza de notificación);
+  push al abogado y al administrador; selector "Representamos a" (actora/demandada), todos los actuales = actora.
+- Hecho: PARTE 4 del prompt (AUDIENCIA/TERMINO/FECHA_ACUERDO), max_tokens 500→800, parser aparte con pruebas,
+  helper en `expediente_helpers.php` usado por los 2 crons de IA, migración 076, selector en app.js (v=166).
+  Filtro: un término cuyo acuerdo tenga más de (2×días+7) días naturales no se crea (documentos viejos subidos a mano).
+
+## Revisión del 27-nov (48 de 119 marcadas): arreglos de venta y candados (28 nov 2026)
+- Falsos: 7 "sin respuesta fuera de horario" sí recibieron respuesta a las 8:00 (SQL del Lic.); el revisor corre a
+  medianoche, ahora se le indica no marcarlos. Rogelio (5214624293738) ya corregido el 26-nov.
+- Venta (~25): el prompt decía que "aplazar" no era un sí y que ante objeción de dinero se dejara la puerta abierta;
+  el bot respondía "avísame cuando quieras" o "lo más prudente es que no apartes". Nuevas reglas de cierre.
+- Candados nuevos: `ia_montos_calculables_a_mano()` (conceptos que calcula la herramienta, con o sin centavos;
+  acepta la cifra de la calculadora redondeada y lo que dijo el cliente) y `ia_texto_error_fijo()` (Art. 67 + extra,
+  "aviso del sistema").
+- Art. 74 verificado contra `lft_articulos`: 1o. de octubre cada 6 años y lunes (feb, mar, nov); el bot daba fechas fijas.
+- Punto 5 (rescisión), decisión del Lic.: tono directo + una sola frase de condición.
+- Sin revisar todavía: 1700 (ofreció 3 pm y luego dijo que ya no estaba) y 1704 (eligió "5" y el bot no lo tomó).
+
+## Revisión de regalos de cursos y estadística de errores (28 nov 2026)
+- `compras_curso` es utf8mb4_general_ci y `whatsapp_conversaciones` utf8mb4_unicode_ci: al cruzarlas usar
+  `w.telefono = c.telefono COLLATE utf8mb4_unicode_ci` (error #1267 si no).
+- SQL de regalos: compras `confirmada` desde 2026-11-28 + primer mensaje saliente "quedó confirmado"; si trae
+  "Y de regalo, tus otros 2 cursos" llegaron los accesos; si trae "en unos minutos te mando sus accesos" faltaba
+  `api/cursos_regalo_accesos.php`.
+- Estadística (SQL por fecha sobre `bot_revisiones`: veredicto, gravedad, hallazgos LIKE '%"tipo":"venta"%'):
+  14-nov 55% con problema; 23-24 nov 9-13%; 27-nov 40% (25 legales, 33 venta, 7 falsos de fuera de horario).
+  Ventas perdidas: 26-nov 10%, 27-nov 22% reales. Línea base para medir los arreglos del 28-nov: el 27-nov.
+  Revisar el 1-dic. El Lic. marcó como resueltas todas las pendientes hasta el 27-nov (312 atendida, 8 descartada).
