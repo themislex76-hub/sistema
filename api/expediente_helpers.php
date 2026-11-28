@@ -27,7 +27,7 @@ function guard_expediente_access(PDO $pdo, array $user, int $id): array
 // pueden derivar solo de esos datos (aguinaldo pactado por contrato,
 // salarios devengados pendientes, vacaciones de años anteriores).
 const EDITABLE_CAMPOS = [
-    'tipo_asunto','tipo_demanda','actor','curp','telefono','correo','demandado','giro_empresa','dom_demandado','puesto',
+    'tipo_asunto','tipo_demanda','representamos','actor','curp','telefono','correo','demandado','giro_empresa','dom_demandado','puesto',
     'fecha_ingreso','fecha_baja','salario_mensual','salario_diario','sdi','instancia','junta',
     'tribunal','exp','status','quien_despidio','puesto_despidio','hora_despido','testigos',
     'dom_testigos','ultima_nota','aguinaldo_dias_pactados','dias_salarios_devengados',
@@ -229,6 +229,105 @@ function ia_aplicar_etapa_sugerida(
     );
     $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $expedienteId]);
     return true;
+}
+
+// (28 nov 2026, pedido del Lic.) Lo que un acuerdo FIJA a futuro (ver PARTE 4 de
+// ia_analizar_acuerdo_boletin()): caso real Exp. 501/2026 -- el acuerdo dio a la
+// actora 8 días para réplica (Art. 873-B) y señaló audiencia para el 25-ene-2027,
+// y nada se agendó. Usada por cron_analizar_acuerdos_ia.php y
+// cron_analizar_documentos_ia.php.
+// - Audiencia de una etapa con "Fecha agendada" (ETAPA_CALENDARIO_KEYS): se agenda
+//   ahí con ia_aplicar_etapa_sugerida() (mismos candados de siempre).
+// - Cualquier otra audiencia/diligencia: pendiente de fecha fija en "Pendientes".
+// - Término concedido a NUESTRA parte (expedientes.representamos; NULL = actora):
+//   pendiente de N días contados desde la FECHA DEL ACUERDO, no desde la
+//   notificación -- decisión del Lic.: sin la constancia de notificación no hay
+//   certeza, así queda un colchón. El vencimiento lo calcula la Agenda como
+//   cualquier pendiente (días hábiles e inhábiles capturados).
+// - Push al abogado (y abogado 2) del expediente y a los administradores.
+// Solo fechas futuras; nunca duplica un pendiente igual. Devuelve cuántas cosas agendó.
+function ia_aplicar_agenda_y_terminos(
+    PDO $pdo, array $expediente, array $resultado, ?string $fechaRespaldo,
+    array $etapas, array $usuarioLog, string $origenLog, string $nombreDocumento
+): int {
+    $expId = (int)$expediente['id'];
+    $nuestraParte = ($expediente['representamos'] ?? null) === 'demandada' ? 'demandada' : 'actora';
+    $hoy = date('Y-m-d');
+    $fmt = fn(string $f) => date('d/m/Y', strtotime($f));
+    $avisos = [];
+
+    // Mismo término/audiencia ya registrado (aunque venga de otro archivo del mismo
+    // acuerdo, ej. el abogado lo subió a mano además del robot): misma fecha, mismos
+    // días, mismo tipo y mismo prefijo ("Término:"/"Audiencia:") -- no se duplica.
+    $existe = $pdo->prepare(
+        'SELECT id FROM expediente_pendientes
+         WHERE expediente_id = :eid AND fecha_inicio = :f AND tipo = :tipo
+           AND COALESCE(dias, 0) = :dias AND descripcion LIKE :prefijo LIMIT 1'
+    );
+    $insertar = function (string $desc, string $fecha, ?int $dias, string $tipo) use ($pdo, $expId, $existe): bool {
+        $desc = mb_substr($desc, 0, 255, 'UTF-8');
+        $prefijo = strtok($desc, ':') . ':%';
+        $existe->bindValue(':eid', $expId, PDO::PARAM_INT);
+        $existe->bindValue(':f', $fecha);
+        $existe->bindValue(':tipo', $tipo);
+        $existe->bindValue(':dias', (int)$dias, PDO::PARAM_INT);
+        $existe->bindValue(':prefijo', $prefijo);
+        $existe->execute();
+        if ($existe->fetchColumn()) return false;
+        $orden = (int)$pdo->query('SELECT COALESCE(MAX(orden),0)+1 FROM expediente_pendientes WHERE expediente_id = ' . $expId)->fetchColumn();
+        $pdo->prepare(
+            'INSERT INTO expediente_pendientes (expediente_id, descripcion, fecha_inicio, dias, tipo, cumplido, orden)
+             VALUES (:eid, :d, :f, :dias, :tipo, 0, :orden)'
+        )->execute([':eid' => $expId, ':d' => $desc, ':f' => $fecha, ':dias' => $dias, ':tipo' => $tipo, ':orden' => $orden]);
+        return true;
+    };
+
+    foreach (($resultado['audiencias'] ?? []) as $a) {
+        if ($a['fecha'] <= $hoy) continue; // solo lo que viene; nunca marca algo como celebrado
+        $hora = $a['hora'] ? ' a las ' . $a['hora'] : '';
+        if ($a['tipo'] !== 'otra' && in_array($a['tipo'], ETAPA_CALENDARIO_KEYS, true)) {
+            if (ia_aplicar_etapa_sugerida($pdo, $expId, $a['tipo'], $a['fecha'], null, $etapas, $usuarioLog, $origenLog)) {
+                $avisos[] = (ETAPA_LABELS[$a['tipo']] ?? $a['tipo']) . ' agendada: ' . $fmt($a['fecha']) . $hora;
+            }
+            continue;
+        }
+        $desc = 'Audiencia: ' . ($a['descripcion'] !== '' ? $a['descripcion'] : 'señalada en acuerdo') . $hora . ' (' . $nombreDocumento . ')';
+        if ($insertar($desc, $a['fecha'], null, 'fecha_fija')) {
+            log_historial($pdo, $expId, $usuarioLog, 'pendiente_ia', null, "$desc -- fecha " . $a['fecha'] . " (llenado automático $origenLog)");
+            $avisos[] = $desc . ': ' . $fmt($a['fecha']);
+        }
+    }
+
+    $fechaBase = $resultado['fecha_acuerdo'] ?? null;
+    if (!$fechaBase || $fechaBase > $hoy) $fechaBase = $fechaRespaldo;
+    foreach (($resultado['terminos'] ?? []) as $t) {
+        if ($t['parte'] !== $nuestraParte && $t['parte'] !== 'ambas') continue;
+        if (!$fechaBase) continue;
+        // Acuerdo viejo (ej. el abogado sube hoy un documento de hace meses): ese
+        // término ya pasó de sobra -- no se agenda ni se avisa como "nuevo". Filtro
+        // holgado (2 días naturales por cada día del término + 7), no un cómputo.
+        if (strtotime($fechaBase) + ($t['dias'] * 2 + 7) * 86400 < strtotime($hoy)) continue;
+        $desc = 'Término: ' . $t['para'] . ' (' . $t['dias'] . ' días ' . ($t['tipo'] === 'naturales' ? 'naturales' : 'hábiles')
+            . ', contados desde el acuerdo del ' . $fmt($fechaBase) . ' -- confirmar notificación) (' . $nombreDocumento . ')';
+        if ($insertar($desc, $fechaBase, $t['dias'], $t['tipo'] === 'naturales' ? 'naturales' : 'habiles')) {
+            log_historial($pdo, $expId, $usuarioLog, 'pendiente_ia', null, "$desc (llenado automático $origenLog)");
+            $avisos[] = 'NUEVO TÉRMINO: ' . $t['para'] . ', ' . $t['dias'] . ' días desde el ' . $fmt($fechaBase) . '. Ver vencimiento en la Agenda.';
+        }
+    }
+
+    if (!$avisos) return 0;
+    $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $expId]);
+
+    require_once __DIR__ . '/push_helpers.php';
+    $destinatarios = array_filter([(int)($expediente['abogado_id'] ?? 0), (int)($expediente['abogado_id_2'] ?? 0)]);
+    foreach ($pdo->query("SELECT id FROM usuarios WHERE rol = 'administrador' AND activo = 1")->fetchAll(PDO::FETCH_COLUMN) as $adminId) {
+        $destinatarios[] = (int)$adminId;
+    }
+    $titulo = 'Exp. ' . ($expediente['exp'] ?: $expId) . ' -- ' . ($expediente['actor'] ?? '');
+    foreach (array_unique($destinatarios) as $uid) {
+        foreach ($avisos as $texto) push_enviar_a_usuario($pdo, $uid, $titulo, $texto, '/sistema/');
+    }
+    return count($avisos);
 }
 
 // Panel "Posibles irregularidades" (12 nov 2026) -- a diferencia de
