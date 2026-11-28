@@ -83,7 +83,9 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
 - **Promoción de cursos (desde 28-nov-2026, decisión del Lic.)**: compra 1 ($299) y se le regalan los
   otros 2. NO retroactiva. Los regalos son accesos fijos en `api/cursos_regalo_accesos.php` (SOLO en el
   servidor, en .gitignore; el repo es público). Si falta ese archivo, el cliente recibe su curso y al
-  abogado le llega push URGENTE para mandarle los 2 a mano. Apagar: `CURSOS_PROMO_REGALO_ACTIVA = false`
+  abogado le llega push URGENTE para mandarle los 2 a mano. **Para mandarlos a mano:** los 3 accesos están
+  escritos en la conversación de WhatsApp de 5215522438832 (José Antonio Tinoco, 28-nov, regalo por el link
+  equivocado de Netlify); también en el archivo del servidor. Nunca ponerlos en el repo. Apagar: `CURSOS_PROMO_REGALO_ACTIVA = false`
   en `mercadopago_helpers.php`. Prueba de 3 semanas: si pagan menos de 6 de cada 10 que reciben link,
   cambiar al paquete de los 3 a $399 (idea del Lic., commit 9c76331 como borrador).
 - El despacho SÍ asesora empresas/patrones.
