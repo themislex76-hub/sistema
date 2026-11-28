@@ -106,7 +106,7 @@ function terminos_nivel(int $restantes): string
  * Lista de términos abiertos. $usuario = null => todos (cron / Administrador);
  * si no, solo los expedientes donde es abogado 1 o 2 (o todos si es admin).
  */
-function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, ?array $inhabiles = null): array
+function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, ?array $inhabiles = null, int $diasVencidoVisible = TERMINOS_DIAS_VENCIDO_VISIBLE): array
 {
     $hoy = $hoy ?? date('Y-m-d');
     $inhabiles = $inhabiles ?? terminos_dias_inhabiles($pdo);
@@ -142,8 +142,8 @@ function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, 
     }
 
     $lista = [];
-    $limiteVencido = (new DateTimeImmutable($hoy))->modify('-' . TERMINOS_DIAS_VENCIDO_VISIBLE . ' days')->format('Y-m-d');
-    $agregar = function (array $exp, string $que, string $fundamento, string $desde, string $vence, string $origen, string $abrir, ?string $hora = null, ?array $pend = null)
+    $limiteVencido = (new DateTimeImmutable($hoy))->modify('-' . $diasVencidoVisible . ' days')->format('Y-m-d');
+    $agregar = function (array $exp, string $que, string $fundamento, string $desde, string $vence, string $origen, string $abrir, ?string $hora = null, ?array $pend = null, ?string $etapaCumple = null)
         use (&$lista, $hoy, $inhabiles, $limiteVencido) {
         if ($vence < $limiteVencido) return;
         $rest = terminos_habiles_restantes($hoy, $vence, $inhabiles);
@@ -164,6 +164,7 @@ function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, 
             'nivel' => terminos_nivel($rest),
             'origen' => $origen,   // etapa | audiencia | amparo | pendiente
             'abrir' => $abrir,     // pestaña del expediente que hay que abrir
+            'etapa_cumple' => $etapaCumple, // etapa que lo cumple (términos que salen de etapas)
             'pendiente_id' => $pend ? (int)$pend['id'] : null,
             'pendiente_desc' => $pend ? (string)$pend['descripcion'] : null,
             'pendiente_inicio' => $pend ? (string)$pend['fecha_inicio'] : null,
@@ -186,7 +187,7 @@ function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, 
             $posteriores = array_slice(TERMINOS_ORDEN_ETAPAS, array_search($cumple, TERMINOS_ORDEN_ETAPAS, true) + 1);
             foreach ($posteriores as $k) if ($fechaDe($et, $k)) continue 2;
             foreach ($pend as $p) if (preg_match($rx, (string)$p['descripcion'])) continue 2; // ya hay un pendiente (de la IA o a mano)
-            $agregar($exp, "$que ($dias días hábiles)", $fund, $desde, terminos_sumar_habiles($desde, $dias, $inhabiles), 'etapa', 'etapas');
+            $agregar($exp, "$que ($dias días hábiles)", $fund, $desde, terminos_sumar_habiles($desde, $dias, $inhabiles), 'etapa', 'etapas', null, null, $cumple);
         }
 
         // 2. Audiencias agendadas
@@ -307,7 +308,7 @@ function terminos_prompt_ia(string $descripcion, string $fechaInicio, array $evi
 }
 
 // Valida la respuesta de la IA: el id debe existir y la cita debe estar literal en su texto.
-const TERMINOS_RX_PRUEBA_PRESENTADO = '/(presentad|se tiene por|se le tiene por|se tuvo por|acuse|sello|recibid|exhibid|desahogad|precluy|preclus|perdido su derecho|por perdido|se recibe|se agrega|promovid|interpuest|ingresad|folio de)/';
+const TERMINOS_RX_PRUEBA_PRESENTADO = '/(presentad|se present|lo present|ya present|se tiene por|se le tiene por|se tuvo por|acuse|sello|recibid|exhibid|desahogad|precluy|preclus|perdido su derecho|por perdido|se recibe|se agrega|promovid|interpuest|ingresad|radicad|entregad|folio de)/';
 
 function terminos_validar_respuesta_ia(?string $raw, array $evidencias): ?array
 {
@@ -326,4 +327,132 @@ function terminos_validar_respuesta_ia(?string $raw, array $evidencias): ?array
         return ['id' => $id, 'cita' => $cita, 'fecha' => $e['fecha'], 'nombre' => $e['nombre'] ?? ''];
     }
     return null;
+}
+
+// ---------------------------------------------------------------------------
+// Revisor de términos con IA -- versión "muy confiable" (28 nov 2026, Lic.):
+// - Ningún cierre sin que la IA lo confirme (las reglas de etapa solo sugieren).
+// - Modelo preciso (el mismo que lee acuerdos), pocas consultas al día.
+// - Cada cierre se avisa al abogado con la prueba.
+// - Términos faltantes: solo con cita literal del acuerdo que incluya el número de días.
+// - Vencido sin prueba: pregunta en "Preguntas al abogado".
+// ---------------------------------------------------------------------------
+const TERMINOS_IA_MODELO = 'claude-sonnet-5';
+
+function terminos_ia_llamar(string $system, string $user, string $etiqueta, int $maxTokens = 400): ?string
+{
+    if (function_exists('terminos_ia_simulada')) return terminos_ia_simulada($system, $user, $etiqueta); // solo pruebas
+    if (!defined('ANTHROPIC_API_KEY')) return null;
+    $ch = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 60,
+        CURLOPT_HTTPHEADER => ['x-api-key: ' . ANTHROPIC_API_KEY, 'anthropic-version: 2023-06-01', 'content-type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode([
+            'model' => TERMINOS_IA_MODELO, 'max_tokens' => $maxTokens,
+            'system' => $system,
+            'messages' => [['role' => 'user', 'content' => $user]],
+        ], JSON_UNESCAPED_UNICODE),
+    ]);
+    $raw = curl_exec($ch);
+    $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $data = ($raw !== false && $status === 200) ? json_decode((string)$raw, true) : null;
+    $u = $data['usage'] ?? [];
+    @file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [terminos_$etiqueta] status=$status input=" . ($u['input_tokens'] ?? 0)
+        . ' output=' . ($u['output_tokens'] ?? 0) . "\n", FILE_APPEND);
+    if (!$data) return null;
+    $texto = '';
+    foreach (($data['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $texto .= $b['text'];
+    return $texto;
+}
+
+// Confirmar un cierre sugerido por etapa: la IA solo responde si ESA etapa prueba ESE término.
+function terminos_prompt_confirmar_etapa(string $descripcion, string $etapaTexto): array
+{
+    return [
+        'system' => 'Eres el control de términos de un despacho laboral en México. Te doy UN término pendiente y UN dato '
+            . 'capturado en el expediente (una etapa con su fecha). Responde si ese dato PRUEBA, sin lugar a duda, que ESE '
+            . 'término específico ya se cumplió (el escrito que pide el término ya se presentó). Ejemplos: "firma de '
+            . 'demanda" + "Demanda presentada" = sí; "réplica a la contestación de demanda" + "Demanda presentada" = NO '
+            . '(son escritos distintos). Ante cualquier duda, NO. Responde SOLO JSON: {"cumplido": true|false}',
+        'user' => "Término pendiente: \"$descripcion\"\nDato capturado: $etapaTexto",
+    ];
+}
+
+function terminos_confirmacion_ok(?string $raw): bool
+{
+    if ($raw === null || !preg_match('/\{.*\}/s', $raw, $m)) return false;
+    $j = json_decode($m[0], true);
+    return is_array($j) && ($j['cumplido'] ?? null) === true;
+}
+
+const TERMINOS_NUMEROS = ['uno'=>1,'un'=>1,'dos'=>2,'tres'=>3,'cuatro'=>4,'cinco'=>5,'seis'=>6,'siete'=>7,'ocho'=>8,'nueve'=>9,
+    'diez'=>10,'once'=>11,'doce'=>12,'trece'=>13,'catorce'=>14,'quince'=>15,'dieciseis'=>16,'diecisiete'=>17,
+    'dieciocho'=>18,'diecinueve'=>19,'veinte'=>20,'treinta'=>30,'cuarenta y cinco'=>45,'sesenta'=>60];
+
+// ¿El texto (normalizado) dice el número $n (en dígitos o con letra)?
+function terminos_texto_dice_numero(string $textoNorm, int $n): bool
+{
+    if (preg_match('/(^|\D)' . $n . '(\D|$)/', $textoNorm)) return true;
+    foreach (TERMINOS_NUMEROS as $palabra => $v) {
+        if ($v === $n && preg_match('/\b' . $palabra . '\b/', $textoNorm)) return true;
+    }
+    return false;
+}
+
+// Términos que faltan: prompt.
+function terminos_prompt_faltantes(string $resumen, string $nuestraParte, array $existentes): array
+{
+    $lista = $existentes ? implode("\n", array_map(fn($d) => '- ' . $d, $existentes)) : '(ninguno)';
+    return [
+        'system' => 'Eres el control de términos de un despacho laboral en México. Te doy el resumen de UN acuerdo o '
+            . "notificación y la lista de términos que el despacho ya tiene registrados. Representamos a la parte $nuestraParte. "
+            . 'Busca SOLO términos que el acuerdo CONCEDE o FIJA a NUESTRA parte para hacer algo (ej. "se le concede un '
+            . 'término de 8 días para que formule réplica", "15 días para alegatos") y que NO estén ya en la lista. No '
+            . 'cuentes términos de la contraparte, ni del tribunal, ni audiencias. Si el resumen no dice el número de '
+            . 'días de forma expresa, no lo incluyas. Nunca supongas ni calcules. Responde SOLO JSON: {"terminos": [{"para": '
+            . '"<qué hay que hacer, corto>", "dias": <número>, "tipo": "habiles"|"naturales", "cita": "<frase copiada '
+            . 'LITERAL del resumen, que incluya el número de días>"}]} (lista vacía si no falta ninguno).',
+        'user' => "Resumen del acuerdo:\n$resumen\n\nTérminos ya registrados en el expediente:\n$lista",
+    ];
+}
+
+// Valida términos faltantes: cita literal en el resumen y con el número de días.
+function terminos_validar_faltantes(?string $raw, string $resumen): array
+{
+    if ($raw === null || !preg_match('/\{.*\}/s', $raw, $m)) return [];
+    $j = json_decode($m[0], true);
+    if (!is_array($j) || !is_array($j['terminos'] ?? null)) return [];
+    $resNorm = terminos_normalizar($resumen);
+    $ok = [];
+    foreach ($j['terminos'] as $t) {
+        if (!is_array($t)) continue;
+        $dias = (int)($t['dias'] ?? 0);
+        $para = trim((string)($t['para'] ?? ''));
+        $cita = terminos_normalizar((string)($t['cita'] ?? ''));
+        if ($dias < 1 || $dias > 90 || $para === '' || $cita === '' || count(explode(' ', $cita)) < 4) continue;
+        if (!str_contains($resNorm, $cita)) continue;            // la frase debe estar en el resumen
+        if (!terminos_texto_dice_numero($cita, $dias)) continue; // y decir el número de días
+        $ok[] = ['para' => mb_substr($para, 0, 150), 'dias' => $dias, 'tipo' => ($t['tipo'] ?? '') === 'naturales' ? 'naturales' : 'habiles',
+                 'cita' => trim((string)$t['cita'])];
+    }
+    return $ok;
+}
+
+// Clave estable de un término (no cambia aunque el abogado vuelva a guardar Pendientes).
+function terminos_clave(array $t): string
+{
+    return 'termino_' . substr(md5($t['expediente_id'] . '|' . $t['que'] . '|' . $t['desde'] . '|' . $t['vence']), 0, 24);
+}
+
+// Descripción de un término detectado por el revisor, que SIEMPRE quepa en
+// expediente_pendientes.descripcion (VARCHAR 255) sin cortar la fuente (se usa
+// para no tomar ese mismo acuerdo como prueba de cumplimiento).
+function terminos_descripcion_faltante(string $para, int $dias, string $tipo, string $fechaBase, string $fuente): string
+{
+    $fuente = mb_substr($fuente, 0, 110);
+    $medio = ' (' . $dias . ' días ' . ($tipo === 'naturales' ? 'naturales' : 'hábiles') . ' desde el '
+        . date('d/m/Y', strtotime($fechaBase)) . ', revisor IA -- confirmar) (' . $fuente . ')';
+    $cabe = 255 - mb_strlen('Término: ') - mb_strlen($medio);
+    return 'Término: ' . mb_substr(trim($para), 0, max(20, $cabe)) . $medio;
 }

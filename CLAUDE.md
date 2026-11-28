@@ -29,7 +29,8 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   (hoy `app.js?v=168`, `sw.js ela-shell-v92`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
-  077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. Siguiente libre: 078.**
+  077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
+  expediente_documentos) entregada 28-nov, falta confirmar. Siguiente libre: 079.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -180,11 +181,16 @@ avisa al celular `cron_terminos_avisos.php` (2 días hábiles o menos; audiencia
 Plazos desde la FECHA DEL ACUERDO capturada (colchón). Automáticos por etapas según `representamos`: réplica 8
 (873-B), contestación 15 (873-A), contrarréplica 5 (873-C); audiencias agendadas; amparo directo (pestaña Amparo);
 y todo Pendiente abierto. Pendientes tiene lista "Tipo de término" (`TERMINO_PRESETS`). Pruebas:
-`php scripts/pruebas_terminos.php`. **Revisor automático** `cron_terminos_cierre_ia.php` (6:50): marca CUMPLIDO
-los pendientes vencidos o a ≤2 días hábiles si (1) la etapa ya está capturada (gratis) o (2) Haiku encuentra
-prueba en documentos/acuerdos posteriores (usa resúmenes ya hechos, no relee PDF; tope 25 consultas/día; solo
-re-pregunta si llegó algo nuevo; la cita literal la verifica el código). Sin prueba, se queda abierto. Log
-`[terminos_cierre]` en ia_debug.log y "Actividad de la IA".
+`php scripts/pruebas_terminos.php`. **Revisor de términos con IA** `cron_terminos_cierre_ia.php` (6:50; el Lic.
+pidió "muy pero muy confiable" y "lo más autosuficiente posible"; modelo `claude-sonnet-5`, `TERMINOS_IA_MODELO`):
+A) acuerdos analizados en los últimos 10 días (una vez cada uno, `ia_terminos_revisado_en`): agrega términos
+concedidos a NUESTRA parte que falten, solo con cita literal que incluya el número de días. B) pendientes vencidos
+o a ≤2 días hábiles: la regla de etapa solo sugiere y la IA CONFIRMA; si no, prueba en documentos/acuerdos
+posteriores y respuestas del abogado, nunca el acuerdo que dio el término, con cita literal que diga que se
+presentó (`TERMINOS_RX_PRUEBA_PRESENTADO`); cada cierre avisa al abogado. C) vencido sin prueba → pregunta en
+"Preguntas al abogado" (clave `termino_<md5>`; su respuesta sirve de prueba al día siguiente). D) preguntas de
+términos ya resueltos se cierran solas. Sin IA no cierra nada. Probado en MySQL con IA simulada (casos 501, 2616,
+114, faltante, respuesta del abogado, IA "tramposa"). Log `[terminos_*]` en ia_debug.log.
 
 Crons en Ferozo: `cron_terminos_cierre_ia.php` (6:50, nuevo 28-nov), `cron_terminos_avisos.php` (7:15, nuevo 28-nov), `cron_analizar_acuerdos_ia.php` y `cron_analizar_documentos_ia.php` (cada 15-30 min),
 `cron_auditoria_expediente_ia.php` (8:00), `cron_generar_preguntas_supervisor.php` (7:00),
@@ -245,6 +251,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   orden (réplica/contestación/amparo antes que demanda), la IA nunca usa como prueba el acuerdo que dio el término, y
   la cita debe decir "presentado/acuse/se tiene por/precluyó...". Entregado zip + SQL para reabrir la réplica del 501;
   Subido; la réplica del 501 volvió a la lista (vence 30-nov). 2616, 2617 (etapa) y 114 (IA) bien cerrados.
+  Revisor confiable (A-D, 28-nov): entregado zip + SQL 078; falta confirmar que corrió y la 1a salida en vivo.
 - IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
 - 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron

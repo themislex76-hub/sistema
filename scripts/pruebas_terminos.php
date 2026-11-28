@@ -117,5 +117,31 @@ $check('IA: acentos y mayúsculas no importan', terminos_validar_respuesta_ia('{
 $t7b = $de(7)[0];
 $check('la lista trae el id del pendiente para poder cerrarlo', !empty($t7b['pendiente_id']) && $t7b['pendiente_inicio'] === '2026-11-26');
 
+
+// --- Revisor confiable (28-nov) ---
+$check('confirmación: true = cerrar', terminos_confirmacion_ok('{"cumplido": true}'));
+$check('confirmación: false = no cerrar', !terminos_confirmacion_ok('{"cumplido": false}'));
+$check('confirmación: "true" en texto = no cerrar', !terminos_confirmacion_ok('{"cumplido": "true"}'));
+$check('confirmación: basura = no cerrar', !terminos_confirmacion_ok('creo que sí'));
+$check('confirmación: error de IA (null) = no cerrar', !terminos_confirmacion_ok(null));
+
+$res = 'Se tiene por contestada la demanda y se corre traslado a la parte actora para que dentro del término de ocho días formule réplica y objete pruebas. Se concede a la demandada un término de cinco días.';
+$f1 = terminos_validar_faltantes('{"terminos":[{"para":"Réplica y objeciones","dias":8,"tipo":"habiles","cita":"dentro del término de ocho días formule réplica"}]}', $res);
+$check('faltante: cita literal con "ocho días" = se agrega', count($f1) === 1 && $f1[0]['dias'] === 8);
+$check('faltante: número que no coincide con la cita = no', !terminos_validar_faltantes('{"terminos":[{"para":"Réplica","dias":10,"tipo":"habiles","cita":"dentro del término de ocho días formule réplica"}]}', $res));
+$check('faltante: cita inventada = no', !terminos_validar_faltantes('{"terminos":[{"para":"Alegatos","dias":15,"tipo":"habiles","cita":"quince días para formular alegatos"}]}', $res));
+$check('faltante: cita sin número = no', !terminos_validar_faltantes('{"terminos":[{"para":"Réplica","dias":8,"tipo":"habiles","cita":"formule réplica y objete pruebas"}]}', $res));
+$check('faltante: lista vacía = nada', !terminos_validar_faltantes('{"terminos":[]}', $res));
+$check('faltante: días fuera de rango = no', !terminos_validar_faltantes('{"terminos":[{"para":"x","dias":0,"tipo":"habiles","cita":"dentro del término de ocho días formule réplica"}]}', $res));
+$check('faltante: número en dígitos', terminos_texto_dice_numero(terminos_normalizar('un plazo de 15 días'), 15) && !terminos_texto_dice_numero(terminos_normalizar('un plazo de 150 días'), 15));
+$t1b = $de(1)[0];
+$check('clave estable del término', terminos_clave($t1b) === terminos_clave($t1b) && str_starts_with(terminos_clave($t1b), 'termino_') && strlen(terminos_clave($t1b)) <= 40);
+$check('los términos de etapa traen la etapa que los cumple', $t1b['etapa_cumple'] === 'objeciones_replica');
+$check('respuesta del abogado "sí, ya se presentó" sirve de prueba', terminos_validar_respuesta_ia('{"cumplido": true, "id": "R1", "cita": "sí, ya se presentó el 27"}',
+    [['id' => 'R1', 'fecha' => '2026-11-29', 'nombre' => 'respuesta del abogado', 'texto' => 'Respuesta del abogado: sí, ya se presentó el 27 de noviembre']]) !== null);
+$check('respuesta del abogado "todavía no" NO sirve', terminos_validar_respuesta_ia('{"cumplido": true, "id": "R1", "cita": "todavía no lo hemos hecho"}',
+    [['id' => 'R1', 'fecha' => '2026-11-29', 'nombre' => 'respuesta del abogado', 'texto' => 'Respuesta del abogado: todavía no lo hemos hecho']]) === null);
+$check('lista sin límite de antigüedad incluye vencidos viejos', count(terminos_por_desahogar($pdo, null, $hoy, null, 100000)) > count($todos));
+
 echo $fallas ? "\n❌ $fallas falla(s).\n" : "\n✅ Todas las pruebas de términos pasan.\n";
 exit($fallas ? 1 : 0);
