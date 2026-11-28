@@ -208,7 +208,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   `api/robot_avisos_sin_pdf.php` (avisos `automatico` sin `documento_id`, no descartados) y los reintentan,
   incluidos los anteriores al arreglo del 24-nov. Ese endpoint también pega solo el PDF que ya estaba en
   Documentos con el nombre del robot (Federal/Buzón). Log: "Avisos sin PDF según el sistema: N".
-- Pendiente del usuario: dar de alta 2a corrida de Federal (13:00) y Edomex (15:00) en schtasks.
+- Corridas en schtasks (28-nov, decisión del Lic.): mañana (arriba) + 2a Federal 13:00 y Edomex 15:00 + 3a
+  corrida de noche ("... Noche"): CDMX 19:00, Buzón 19:10, Federal 19:20, Edomex 19:40. Comandos dados el 28-nov;
+  falta que el Lic. confirme con `schtasks /query /fo table | findstr /i "Expertos"`. Buzón de noche saca a
+  quien esté conectado al portal.
 
 ## 8. Negocio y marketing (conversación "negocio")
 - Embudo en `api/negocio_embudo.php` + pantalla "Embudo del negocio"; lives de TikTok se capturan a
