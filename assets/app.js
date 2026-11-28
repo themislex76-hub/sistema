@@ -5327,13 +5327,13 @@ function terminosHTML(){
   Los demás términos salen de la pestaña Pendientes y de Amparo. Aviso al celular cuando faltan 2 días hábiles (audiencias, 3).</div>`;
 }
 function terminosPanelTableroHTML(){
-  const lista = TERMINOS.filter(t=> t.restantes <= 7).slice(0, 8);
+  // 28-nov (pedido del Lic.): todos visibles en el Tablero, sin botón "Ver todos".
+  const lista = TERMINOS;
   return `
   <div class="panel" id="terminosTableroPanel">
     <div class="panel-head"><h3>⏰ Términos por desahogar</h3><span class="count">${TERMINOS.length}</span></div>
     <div class="panel-body">
-      ${lista.length ? lista.map(terminoFilaHTML).join('') : '<div class="empty">Ningún término vence en los próximos 7 días hábiles.</div>'}
-      <div style="text-align:right; margin-top:6px;"><button class="btn secondary" id="verTerminosBtn">Ver todos los términos</button></div>
+      ${lista.length ? lista.map(terminoFilaHTML).join('') : '<div class="empty">Sin términos por desahogar.</div>'}
     </div>
   </div>`;
 }
@@ -7937,8 +7937,6 @@ function bindViewBody(){
       if(k) openModal(k, tab);
     });
   });
-  const verTerminosBtn = document.getElementById('verTerminosBtn');
-  if(verTerminosBtn) verTerminosBtn.addEventListener('click', ()=>{ VIEW = 'terminos'; renderViewBody(); highlightNav(); });
   const descargarPlantillaBtn = document.getElementById('descargarPlantillaBtn');
   if(descargarPlantillaBtn){
     descargarPlantillaBtn.addEventListener('click', ()=>{

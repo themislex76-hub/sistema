@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=167`, `sw.js ela-shell-v91`). Manda los 3 archivos.
+  (hoy `app.js?v=168`, `sw.js ela-shell-v92`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. Siguiente libre: 078.**
@@ -174,7 +174,7 @@ actora) → Pendiente de N días contados **desde la fecha del acuerdo** (colch�
 hay certeza) + push al abogado, abogado 2 y administradores. Nunca desde avisos descartados, nunca fechas pasadas,
 no duplica.
 
-**Términos por desahogar (28-nov, decisión del Lic.):** pantalla propia + panel del Tablero (reemplazó a
+**Términos por desahogar (28-nov, decisión del Lic.):** pantalla propia + panel del Tablero con TODOS los términos, sin botón "Ver todos" (reemplazó a
 "Qué hacer hoy"). Lista calculada en el servidor (`api/terminos_helpers.php`, `terminos_list.php`), la misma que
 avisa al celular `cron_terminos_avisos.php` (2 días hábiles o menos; audiencias 3; abogado 1, 2 y admins).
 Plazos desde la FECHA DEL ACUERDO capturada (colchón). Automáticos por etapas según `representamos`: réplica 8
