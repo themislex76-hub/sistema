@@ -29,7 +29,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   (hoy `app.js?v=167`, `sw.js ela-shell-v91`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
-  077 (`expediente_pendientes.ia_revisado_en`) entregada 28-nov, falta confirmar que se corrió. Siguiente libre: 078.**
+  077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. Siguiente libre: 078.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -240,7 +240,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Términos por desahogar (28-nov): archivos subidos; plazos de amparo confirmados por el Lic. (Art. 17 y 181 LA, 15
   días). Cron `cron_terminos_avisos.php` guardado en Ferozo (15 7 * * *); prueba a mano `?forzar=1` dio "1 término,
   2 usuarios avisados". El push no llegó al celular del Lic. aunque dice tener notificaciones activadas: revisar
-  `api/push_debug.log` y qué aparato es cada suscripción. Revisor de cierre (6:50): correr 077, subir, dar de alta y
+  `api/push_debug.log` y qué aparato es cada suscripción. Revisor de cierre (6:50): 077 corrida; falta subir, dar de alta y
   confirmar que limpió los 3 vencidos (2616 y 2617 firma de demanda, 114 alegatos/adhesivo).
 - IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
