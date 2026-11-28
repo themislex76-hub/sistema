@@ -4890,3 +4890,14 @@ try {
 - Art. 74 verificado contra `lft_articulos`: 1o. de octubre cada 6 años y lunes (feb, mar, nov); el bot daba fechas fijas.
 - Punto 5 (rescisión), decisión del Lic.: tono directo + una sola frase de condición.
 - Sin revisar todavía: 1700 (ofreció 3 pm y luego dijo que ya no estaba) y 1704 (eligió "5" y el bot no lo tomó).
+
+## Revisión de regalos de cursos y estadística de errores (28 nov 2026)
+- `compras_curso` es utf8mb4_general_ci y `whatsapp_conversaciones` utf8mb4_unicode_ci: al cruzarlas usar
+  `w.telefono = c.telefono COLLATE utf8mb4_unicode_ci` (error #1267 si no).
+- SQL de regalos: compras `confirmada` desde 2026-11-28 + primer mensaje saliente "quedó confirmado"; si trae
+  "Y de regalo, tus otros 2 cursos" llegaron los accesos; si trae "en unos minutos te mando sus accesos" faltaba
+  `api/cursos_regalo_accesos.php`.
+- Estadística (SQL por fecha sobre `bot_revisiones`: veredicto, gravedad, hallazgos LIKE '%"tipo":"venta"%'):
+  14-nov 55% con problema; 23-24 nov 9-13%; 27-nov 40% (25 legales, 33 venta, 7 falsos de fuera de horario).
+  Ventas perdidas: 26-nov 10%, 27-nov 22% reales. Línea base para medir los arreglos del 28-nov: el 27-nov.
+  Revisar el 1-dic. El Lic. marcó como resueltas todas las pendientes hasta el 27-nov (312 atendida, 8 descartada).
