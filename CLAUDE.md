@@ -109,7 +109,7 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   FECHA DEL DESPIDO (Arts. 162 y 486); zona libre frontera norte solo en el bot.
 - Bonos anuales ÷ 365 al salario diario. Ingreso variable: Art. 89.
 - Salarios caídos (Art. 48): tope 12 meses; después, interés SIMPLE 2% mensual sobre 15 meses de salario
-  (decisión del Lic. 29-nov; el bot SÍ da la cifra con `calcular_salarios_caidos`). El `app.js` del sistema aún usa compuesto.
+  (decisión del Lic. 29-nov, SUBIDO; el bot SÍ da la cifra con `calcular_salarios_caidos`). El `app.js` del sistema aún usa compuesto.
 - Conciliación PAUSA el plazo; tras la constancia corre lo que quedaba. Plazo de despido: 2 meses
   (Art. 518), siempre con `calcular_plazo_demanda`, nunca "60 días" a mano.
 - Jornada (reforma DOF 01-05-2026) gradual: 2026=48 h y 9 extra; 2027=46/9; 2028=44/10; 2029=42/11;
