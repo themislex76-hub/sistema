@@ -5002,3 +5002,22 @@ cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 sema
 - Decisiones del Lic.: promoción no retroactiva; revisión diaria marca ventas de cursos perdidas; todo se vende por
   WhatsApp (páginas de Netlify no publicadas). Paquete $399 queda como plan B (commit 9c76331).
 - 29-nov: esta rama (hopeful-carson) fusionó todas las demás ramas (293 pruebas OK) antes de borrar la conversación.
+
+## 29-nov-2026 — Búsqueda con IA en Expedientes y "sin movimiento" (rama claude/pensive-darwin-4v1l2a)
+- Al empezar se fusionaron hopeful-carson, elegant-meitner, blissful-knuth y las contenidas (289 pruebas OK).
+- El Lic. preguntó si la búsqueda con IA podía encontrar asuntos con términos/vencimientos: NO podía (solo veía datos
+  capturados; sus 3 resultados eran adivinanza por el nombre de la etapa). Pidió "que la IA tenga acceso a todo".
+- Costo discutido (Sonnet 5, $2/$10 por millón de tokens, ~$18 MXN/USD): versión corta ~400 tokens por expediente →
+  ~$1 MXN por cada 50 activos la primera búsqueda, ~$0.25-0.40 las seguidas dentro de 5 min (caché). Versión con Informe
+  ejecutivo completo ~2-3 veces más: descartada. Modelo más barato: el Lic. NO lo quiso.
+- Implementado: `api/busqueda_helpers.php` (nuevo; términos/audiencias de terminos_por_desahogar, otras fechas agendadas,
+  acción sugerida + urgencia del informe, resumen IA del último acuerdo no descartado, preguntas pendientes, acceso por
+  abogado), `busqueda_semantica.php`, `ia_buscar_expedientes()` + `ia_parsear_busqueda()` (línea "RESPUESTA:", descarta ids
+  inventados, cache_control), app.js: solo activos salvo "Incluir concluidos", botones rápidos sin IA. Probado con MariaDB
+  local y datos de ejemplo. SUBIDO por el Lic.; "Vence en 5 días hábiles" mostró bien el 501/2026 (réplica, vence 30-nov).
+- "Sin movimiento hace 60 días" salió en 0 → bug: `fechaUltimaActividad()` contaba el historial, donde la IA/sistema anotan
+  diario (y solo el admin recibía historial, así que admin y abogados veían distinto). Corregido (decisión del Lic.): solo
+  etapas con fecha, último acuerdo (`meta.ultimo_acuerdo_fecha` en expedientes_bootstrap.php), pendiente cumplido, pago
+  cobrado, nota de bitácora; con audiencia/etapa agendada a futuro NO es atraso (el Lic.: "si hay audiencia en marzo 2027 no
+  cuenta como atraso"). Botón extra de 30 días. Afecta también el panel del Tablero "sin movimiento 30+ días".
+  Zip de 4 archivos (bootstrap, app.js v=171, index.html, sw.js v95) ENTREGADO; falta confirmar que lo subió.

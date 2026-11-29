@@ -41,7 +41,8 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 ## 3. Varias conversaciones, varias ramas (IMPORTANTE)
 - Ramas: `claude/hola-i5mb6q` ("sistema y bot completo", rama por defecto), `claude/labor-advisory-bot-tiktok-wqsmim`
   ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov),
-  `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov; al 29-nov tiene fusionadas TODAS las ramas).
+  `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov), `claude/pensive-darwin-4v1l2a` ("búsqueda IA y sin movimiento",
+  29-nov; tiene fusionadas TODAS las ramas al 29-nov).
   Una conversación nueva tendrá su propia rama.
 - Antes de empezar y **siempre antes de mandar `api/ia_helpers.php` o `assets/app.js`**:
   `git fetch origin` y fusiona las otras ramas (`git merge --no-commit --no-ff origin/<rama>`,
@@ -268,7 +269,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
-- Búsqueda con IA (29-nov): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log y decírselo al Lic.
+- Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
+  y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: zip ENTREGADO 29-nov, confirmar que lo subió (app.js v=171) y
+  que el botón y el Tablero ya muestran asuntos; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
 - **501/2026 (29-nov):** la IA marcó "Objeciones y réplica presentadas 19-nov" con el acuerdo que solo DABA VISTA, y el revisor
   cerró la réplica (vence 30-nov; NO se ha presentado). Código corregido (6 archivos en zip). SQL dado para borrar la etapa y
   reabrir el término: CORRIDO, la réplica volvió a la lista (vence 30-nov). Contestación → 18-nov y Emplazamiento borrado
