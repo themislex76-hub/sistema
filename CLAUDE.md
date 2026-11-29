@@ -302,7 +302,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (~7 por semana), no el precio. Prioridad baja (todo se vende por WhatsApp; las páginas de Netlify no están
   publicadas en ningún lado, confirmado 28-nov): el correo que manda la página de Procedimiento dice "Documentos
   reales del juicio laboral" y el de Amparo manda a otro WhatsApp (55 7991 3025).
-- Bot (29-nov, revisión del 27-nov, 20 casos marcados atendidos): candados `[horarios_sin_agenda]` (ofrece 3+ horas sin
+- Bot (29-nov, SUBIDO, revisión del 27-nov, 20 casos marcados atendidos): candados `[horarios_sin_agenda]` (ofrece 3+ horas sin
   consultar agenda), `[error_fijo:otra_ley]` + `[otra_ley_recortada]` (número de artículo de LSS/ISR/Constitución; el 123 sí),
   `[anuncio_sin_hacer_recortado]`, `[plazo_sin_fecha_conciliacion]` (si mencionó conciliación, el plazo no da días hasta tener la
   fecha de solicitud o `no_ha_presentado_conciliacion`); regla "contestar primero la duda urgente" (faltas Art. 47-X); Art. 89
