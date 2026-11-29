@@ -2136,19 +2136,20 @@ function tasaExitoHTML(){
   </div>
   <div class="notice" style="max-width:100%;">El desistimiento del cliente no se cuenta ni a favor ni en contra de la tasa de éxito, porque no refleja el mérito del caso. Para que esta cifra sea confiable, registra el resultado de la sentencia en la pestaña "Etapas del juicio" de cada expediente en cuanto se resuelva.</div>
   `;
-}// Última fecha de actividad registrada en el asunto: la etapa más reciente,
-// un pendiente cumplido, un pago cobrado, o el último cambio en el historial.
-// Sirve para detectar juicios activos sin movimiento reciente.
+}// Última fecha de MOVIMIENTO REAL del asunto (29 nov 2026, decisión del Lic.):
+// etapa con fecha, último acuerdo (boletín no descartado o documento de
+// acuerdo), pendiente cumplido, pago cobrado o nota de bitácora del abogado.
+// YA NO cuenta el historial: ahí también anotan la IA y el sistema todos los
+// días (auditoría, revisor de términos, Google Calendar) y cualquier edición
+// de datos, y eso hacía que ningún asunto saliera "sin movimiento".
 function fechaUltimaActividad(kase){
   const meta = getMeta(kase.id);
   let fechas = [];
-  Object.values(meta.etapas).forEach(e=>{ if(e && e.fecha) fechas.push(e.fecha); });
-  (meta.pendientes||[]).forEach(p=>{ if(p.cumplido && p.fecha_inicio) fechas.push(p.fecha_inicio); });
-  (meta.pagos||[]).forEach(p=>{ if(p.cobrado && p.fecha) fechas.push(p.fecha); });
+  Object.values(meta.etapas).forEach(e=>{ if(e && e.fecha) fechas.push(String(e.fecha).slice(0,10)); });
+  if(meta.ultimo_acuerdo_fecha) fechas.push(String(meta.ultimo_acuerdo_fecha).slice(0,10));
+  (meta.pendientes||[]).forEach(p=>{ if(p.cumplido && p.fecha_inicio) fechas.push(String(p.fecha_inicio).slice(0,10)); });
+  (meta.pagos||[]).forEach(p=>{ if(p.cobrado && p.fecha) fechas.push(String(p.fecha).slice(0,10)); });
   (meta.notas_bitacora||[]).forEach(n=>{ if(n.fecha) fechas.push(dateToISO(new Date(n.fecha))); });
-  if(meta.historial && meta.historial.length){
-    fechas.push(dateToISO(new Date(meta.historial[meta.historial.length-1].ts)));
-  }
   if(kase.fecha_baja) fechas.push(kase.fecha_baja);
   if(!fechas.length) return null;
   return fechas.filter(Boolean).sort().reverse()[0];
@@ -2162,12 +2163,24 @@ function fechaUltimaActividad(kase){
 // caso "olvidado" en conciliación es igual de grave para el cliente.
 function juicioDetenido(kase){
   if(estaConcluido(kase)) return null;
+  // Con una audiencia/etapa agendada a futuro (ej. marzo 2027) NO es atraso:
+  // el asunto está esperando al Tribunal (decisión del Lic., 29 nov 2026).
+  if(proximaFechaAgendada(kase)) return null;
   const ultima = fechaUltimaActividad(kase);
   if(!ultima) return null;
   const today = new Date(); today.setHours(0,0,0,0);
   const dias = daysBetween(parseDate(ultima), today);
   if(dias >= 30) return {ultima, dias};
   return null;
+}
+
+function proximaFechaAgendada(kase){
+  const d = new Date();
+  const hoy = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; // fecha local, no UTC
+  const fechas = Object.values(getMeta(kase.id).etapas || {})
+    .filter(e=> e && !e.fecha && e.fecha_programada && String(e.fecha_programada).slice(0,10) >= hoy)
+    .map(e=> String(e.fecha_programada).slice(0,10)).sort();
+  return fechas[0] || null;
 }
 
 function alertLevel(kase){
@@ -4169,6 +4182,7 @@ async function cargarBusquedaIA(){
 const BUSQUEDA_RAPIDA = {
   vence_semana: 'Vence en 5 días hábiles o menos',
   audiencias: 'Audiencias próximas',
+  sin_movimiento_30: 'Sin movimiento hace 30 días o más',
   sin_movimiento: 'Sin movimiento hace 60 días o más',
   preguntas: 'Con preguntas al abogado sin contestar',
 };
@@ -4188,10 +4202,11 @@ function busquedaRapidaResultados(tipo){
       if(tipo === 'audiencias' ? !esAud : (esAud || t.restantes > 5)) return;
       agregar(t.expediente_id, t.vence, `${t.que} — ${fmtDate(t.vence)}${t.hora ? ' ' + t.hora : ''} (${terminoRestantesTxt(t.restantes)})`);
     });
-  } else if(tipo === 'sin_movimiento'){
+  } else if(tipo === 'sin_movimiento' || tipo === 'sin_movimiento_30'){
+    const minimo = tipo === 'sin_movimiento' ? 60 : 30;
     visibleCases().forEach(k=>{
       const d = juicioDetenido(k);
-      if(d && d.dias >= 60) agregar(k.id, String(99999 - d.dias).padStart(6,'0'), `Sin movimiento hace ${d.dias} días (último: ${fmtDate(d.ultima)})`);
+      if(d && d.dias >= minimo) agregar(k.id, String(99999 - d.dias).padStart(6,'0'), `Sin movimiento hace ${d.dias} días (último: ${fmtDate(d.ultima)})`);
     });
   } else if(tipo === 'preguntas'){
     (SUPERVISOR_PREGUNTAS || []).filter(p=> p.estado === 'pendiente').forEach(p=>{

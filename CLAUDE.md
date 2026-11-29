@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=170`, `sw.js ela-shell-v94`). Manda los 3 archivos.
+  (hoy `app.js?v=171`, `sw.js ela-shell-v95`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -218,7 +218,11 @@ audiencias (misma lista de Términos por desahogar; nunca calcula plazos) + otra
 Informe ejecutivo + resumen IA del último acuerdo (no descartado) + preguntas pendientes (`api/busqueda_helpers.php`). Nunca lee PDF.
 Solo activos salvo "Incluir concluidos". Contesta con una línea "RESPUESTA:" arriba. Caché de 5 min (búsquedas seguidas ~10%).
 Costo estimado: ~$1 por cada 50 activos la primera búsqueda. 4 botones rápidos SIN IA ($0): vence ≤5 días hábiles, audiencias,
-sin movimiento 60+ días, preguntas pendientes. Log `[busqueda_semantica]` con tokens y caché en ia_debug.log.
+sin movimiento 30+ y 60+ días, preguntas pendientes. Log `[busqueda_semantica]` con tokens y caché en ia_debug.log.
+**"Sin movimiento" (29-nov, decisión del Lic.; botones y aviso de 30 días del Tablero):** solo cuenta movimiento real (etapa con
+fecha, último acuerdo = boletín no descartado o documento de acuerdo [`meta.ultimo_acuerdo_fecha` en bootstrap], pendiente
+cumplido, pago cobrado, nota de bitácora). NO cuenta el historial (la IA/sistema anotan diario). Con audiencia/etapa agendada a
+futuro NO es atraso.
 Pantallas clave: "Preguntas al abogado" (preguntas del supervisor, irregularidades, Google Calendar
 en conflicto o sin identificar), Agenda general con Calendario (mes/semana/día), Equipo (actividad IA,
 revisión del bot, credenciales de portales por abogado, robots de monitoreo, validación de tribunal,
