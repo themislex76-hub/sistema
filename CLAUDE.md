@@ -255,8 +255,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 ## 9. Pendientes abiertos
 - **501/2026 (29-nov):** la IA marcó "Objeciones y réplica presentadas 19-nov" con el acuerdo que solo DABA VISTA, y el revisor
   cerró la réplica (vence 30-nov; NO se ha presentado). Código corregido (6 archivos en zip). SQL dado para borrar la etapa y
-  reabrir el término: confirmar que lo corrió. Falta que el Lic. decida: Contestación 19-nov (fecha de publicación; acuerdo del
-  18-nov) y Emplazamiento 19-nov (falsa, propuesta borrarla). Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
+  reabrir el término: confirmar que lo corrió. Decidido por el Lic.: Contestación → 18-nov y Emplazamiento borrado (SQL dado,
+  confirmar que lo corrió). Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
 - Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
   (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
   avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas
