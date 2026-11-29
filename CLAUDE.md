@@ -32,7 +32,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   Siguiente libre: 080.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (229 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -168,6 +168,10 @@ nunca rompe el orden cronológico (`etapa_fecha_es_consistente()` revisa `fecha`
 y todo queda en `expediente_historial` con `usuario_id NULL` (panel "Actividad de la IA" en Equipo).
 Ninguna fecha se marca sola desde la UI: o la mete el abogado o la mete la IA con evidencia.
 Avisos de boletín `descartado` nunca se usan como contexto.
+**Etapas con cita (29-nov, caso 501/2026):** la IA sigue llenando etapas sola, pero cada `EVENTO` trae `CITA` literal que diga
+que el acto YA ocurrió; `ia_evento_cita_invalida()` rechaza sin cita, cita de otra etapa u orden/plazo ("da vista", "se concede",
+"para que"...); el rechazo queda en Actividad de la IA (`auditoria_ia_rechazo_*`). El revisor de términos no cierra un término
+por una etapa que llenó la IA (`terminos_etapa_la_lleno_ia()`); busca prueba en documentos.
 **Agenda y términos desde acuerdos (28-nov, decisión del Lic.):** la IA también lee lo que el acuerdo FIJA a
 futuro (PARTE 4 del prompt; `ia_parsear_agenda_y_terminos()`, `ia_aplicar_agenda_y_terminos()`). Audiencia de
 etapa con calendario → "Fecha agendada"; cualquier otra (ej. "conciliatoria" que fije el juez) → Pendiente de
@@ -249,6 +253,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **501/2026 (29-nov):** la IA marcó "Objeciones y réplica presentadas 19-nov" con el acuerdo que solo DABA VISTA, y el revisor
+  cerró la réplica (vence 30-nov; NO se ha presentado). Código corregido (6 archivos en zip). SQL dado para borrar la etapa y
+  reabrir el término: confirmar que lo corrió. Falta que el Lic. decida: Contestación 19-nov (fecha de publicación; acuerdo del
+  18-nov) y Emplazamiento 19-nov (falsa, propuesta borrarla). Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
 - Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
   (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
   avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas

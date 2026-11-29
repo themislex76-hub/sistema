@@ -4927,3 +4927,12 @@ Seguimiento 28-nov: el Lic. confirmó con el Informe ejecutivo que 388/2026 (ré
 242/2026 (vista desahogada, autos para resolver incompetencia) son viejos; se acordó borrar los 7 (ids 36-42).
 Se le explicó cuánto decide la IA (lee PDF y propone; el código verifica cita, fecha, acuerdo posterior, vencimiento;
 cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 semanas.
+
+## Etapa falsa "réplica presentada" en el 501/2026 (29 nov 2026)
+- Historial: 28-nov 12:30 la IA (boletín) marcó objeciones_replica = 2026-11-19 desde el Acuerdo No. 2 ("da vista a la actora
+  por 8 días para objetar pruebas y replicar"); emplazamiento y contestación también con 19-nov (fecha de publicación). 16:41 el
+  revisor de términos cerró la réplica por esa etapa. El Lic. confirma que la réplica NO se ha presentado.
+- Causa: el prompt permitía reportar una etapa "si es razonable que sea la siguiente" con fecha (ninguna), y el cron de boletín
+  rellena con la fecha de publicación. El Lic. pidió mantener la autonomía de la IA pero que lo que meta sea real.
+- Arreglo: CITA obligatoria por EVENTO + `ia_evento_cita_invalida()` (tema de la etapa, verbo de hecho, sin orden/plazo; literal
+  si es .txt); rechazos al historial; `terminos_etapa_la_lleno_ia()` en el revisor de cierre. Pruebas: bot sección 36, términos.

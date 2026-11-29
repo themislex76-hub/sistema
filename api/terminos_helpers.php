@@ -366,6 +366,19 @@ function terminos_ia_llamar(string $system, string $user, string $etiqueta, int 
     return $texto;
 }
 
+// (29 nov 2026, caso real Exp. 501/2026) ¿La fecha de esta etapa la puso la IA (no un abogado)? Entonces NO sirve
+// para cerrar un término por la vía rápida: la IA había marcado "réplica presentada" leyendo el mismo acuerdo
+// que daba el plazo para replicar, y el revisor cerró la réplica con eso. Si la etapa la llenó la IA, el cierre
+// tiene que salir de un documento posterior que diga que se presentó (paso 2, con cita).
+function terminos_etapa_la_lleno_ia(PDO $pdo, int $eid, string $etapaKey): bool
+{
+    $q = $pdo->prepare("SELECT usuario_id FROM expediente_historial WHERE expediente_id = :e AND campo = :c
+                        AND despues LIKE 'fecha:%' ORDER BY id DESC LIMIT 1");
+    $q->execute([':e' => $eid, ':c' => 'etapa_' . $etapaKey]);
+    $r = $q->fetch();
+    return $r !== false && $r['usuario_id'] === null;
+}
+
 // Confirmar un cierre sugerido por etapa: la IA solo responde si ESA etapa prueba ESE término.
 function terminos_prompt_confirmar_etapa(string $descripcion, string $etapaTexto): array
 {

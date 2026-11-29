@@ -636,5 +636,21 @@ caso('prompt: Art. 74 con 1o. de octubre cada seis años y los lunes', strpos(IA
 caso('prompt: rescisión con una sola frase corta de condición', strpos($P, 'esto aplica si se acredita la causa ante el Tribunal') !== false);
 caso('revisión diaria: fuera de horario no es venta perdida', strpos(file_get_contents($base . '/api/ia_helpers.php'), 'el sistema le contesta solo a las 8:00 am, después de esta revisión') !== false);
 
+echo "36) Etapas que llena la IA solo con cita de que el acto YA ocurrió (caso real Exp. 501/2026, 29-nov)\n";
+caso('501: "da vista a la actora por 8 días para objetar y replicar" NO es réplica presentada', ia_evento_cita_invalida('objeciones_replica', 'da vista a la actora por el término de ocho días para objetar pruebas y replicar') !== null);
+caso('réplica sin cita: no se marca', ia_evento_cita_invalida('objeciones_replica', '') !== null);
+caso('cita de la contestación no sirve para marcar la réplica', ia_evento_cita_invalida('objeciones_replica', 'se tiene por contestada la demanda en tiempo y forma') !== null);
+caso('"se tiene por contestada la demanda" sí marca la contestación', ia_evento_cita_invalida('contestacion_recibida', 'El Tribunal tiene por contestada la demanda de AT&T') === null);
+caso('"se tiene por presentado el escrito de réplica" sí marca la réplica', ia_evento_cita_invalida('objeciones_replica', 'se tiene por presentado en tiempo el escrito de réplica y objeciones de la actora') === null);
+caso('"se ordena emplazar a la demandada" NO es emplazamiento', ia_evento_cita_invalida('emplazamiento', 'se ordena emplazar a la demandada en el domicilio señalado') !== null);
+caso('certificación de emplazamiento sí lo marca', ia_evento_cita_invalida('emplazamiento', 'certifico que la demandada fue emplazada el 3 de noviembre de 2026') === null);
+caso('"admite a trámite la demanda" sí marca la admisión', ia_evento_cita_invalida('demanda_admitida', 'El Tribunal admite a trámite la demanda laboral') === null);
+caso('contrarréplica no se confunde con réplica', ia_evento_cita_invalida('objeciones_replica', 'se tiene por presentado el escrito de contrarréplica de la demandada') !== null);
+caso('boletín en texto: cita que no está en el texto se rechaza', ia_evento_cita_invalida('contestacion_recibida', 'se tiene por contestada la demanda', 'Se admite la demanda y se ordena emplazar.') !== null);
+caso('boletín en texto: cita literal pasa', ia_evento_cita_invalida('contestacion_recibida', 'se tiene por contestada la demanda', 'Visto el escrito, se tiene por contestada la demanda; se da vista a la actora.') === null);
+$P = preg_replace('/\s+/u', ' ', file_get_contents($base . '/api/ia_helpers.php'));
+caso('prompt de acuerdos: ya no permite reportar una etapa "porque es razonable que sea la siguiente"', strpos($P, 'si de todos modos quieres reportar la etapa') === false && strpos($P, 'CITA: <frase copiada LITERAL') !== false);
+caso('crons de IA registran las etapas rechazadas', strpos(file_get_contents($base . '/api/cron_analizar_acuerdos_ia.php'), 'ia_registrar_eventos_rechazados(') !== false && strpos(file_get_contents($base . '/api/cron_analizar_documentos_ia.php'), 'ia_registrar_eventos_rechazados(') !== false);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

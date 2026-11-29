@@ -166,5 +166,18 @@ $check('boletín publicado 10 días después sí es posterior', terminos_acuerdo
 $pr = terminos_prompt_faltantes('se concede tres días para réplica', 'actora', [], 'Informe ejecutivo: el tribunal se declaró incompetente y remitió al TFCA');
 $check('la IA recibe el estado actual del asunto', str_contains($pr['user'], 'incompetente') && str_contains($pr['system'], 'incompetente'));
 
+// (29 nov 2026, caso real Exp. 501/2026) Una etapa que llenó la IA no sirve sola para cerrar un término.
+$pdo->exec("CREATE TABLE expediente_historial (id INTEGER PRIMARY KEY, expediente_id INT, usuario_id INT, usuario_nombre TEXT, campo TEXT, antes TEXT, despues TEXT)");
+$pdo->exec("INSERT INTO expediente_historial (expediente_id, usuario_id, usuario_nombre, campo, despues) VALUES
+  (501, NULL, 'IA (lectura automática del boletín)', 'etapa_objeciones_replica', 'fecha: 2026-11-19 (llenado automático a partir del acuerdo del boletín)'),
+  (502, 2, 'Lic. Lindsay', 'etapa_objeciones_replica', 'fecha: 2026-11-25'),
+  (503, NULL, 'IA', 'etapa_objeciones_replica', 'fecha: 2026-11-19 (IA)'),
+  (503, 2, 'Lic. Lindsay', 'etapa_objeciones_replica', 'fecha: 2026-11-26')");
+$check('501: réplica marcada por la IA = no cierra el término por la vía rápida', terminos_etapa_la_lleno_ia($pdo, 501, 'objeciones_replica') === true);
+$check('réplica capturada por la abogada = sí sirve', terminos_etapa_la_lleno_ia($pdo, 502, 'objeciones_replica') === false);
+$check('la abogada corrigió después lo que puso la IA = sí sirve', terminos_etapa_la_lleno_ia($pdo, 503, 'objeciones_replica') === false);
+$check('etapa sin historial (datos viejos) = sí sirve', terminos_etapa_la_lleno_ia($pdo, 504, 'objeciones_replica') === false);
+$check('el cron de cierre usa el candado', str_contains(file_get_contents(__DIR__ . '/../api/cron_terminos_cierre_ia.php'), 'terminos_etapa_la_lleno_ia('));
+
 echo $fallas ? "\n❌ $fallas falla(s).\n" : "\n✅ Todas las pruebas de términos pasan.\n";
 exit($fallas ? 1 : 0);

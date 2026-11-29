@@ -161,8 +161,10 @@ function etapa_fecha_es_futura(string $fecha): bool
 // nunca sobrescribe una fecha que la etapa ya tenía.
 function ia_aplicar_etapa_sugerida(
     PDO $pdo, int $expedienteId, string $etapaKey, ?string $fechaMencionada,
-    ?string $fechaRespaldo, array $etapas, array $usuarioLog, string $origenLog
+    ?string $fechaRespaldo, array $etapas, array $usuarioLog, string $origenLog, ?string $cita = null
 ): bool {
+    // (29 nov 2026) La cita del documento queda en el historial: así se ve de dónde sacó la IA cada etapa.
+    if ($cita !== null && $cita !== '') $origenLog .= ' -- cita: "' . mb_substr($cita, 0, 200) . '"';
     foreach ($etapas as $e) {
         if ($e['etapa_key'] === $etapaKey && !empty($e['fecha']) && $e['fecha'] !== '0000-00-00') {
             return false; // ya tiene fecha -- nunca se sobrescribe
@@ -229,6 +231,20 @@ function ia_aplicar_etapa_sugerida(
     );
     $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $expedienteId]);
     return true;
+}
+
+// (29 nov 2026) Deja en el historial ("Actividad de la IA") cada etapa que la IA quiso marcar pero el
+// candado ia_evento_cita_invalida() rechazó. No cambia ninguna etapa.
+function ia_registrar_eventos_rechazados(PDO $pdo, int $expedienteId, array $rechazados, array $usuarioLog, string $origenLog): void
+{
+    foreach ($rechazados as $r) {
+        $cita = trim((string)($r['cita'] ?? ''));
+        log_historial(
+            $pdo, $expedienteId, $usuarioLog,
+            'auditoria_ia_rechazo_' . $r['etapa'], null,
+            'no se marcó (' . $r['motivo'] . ') ' . $origenLog . ($cita !== '' ? ' -- cita: "' . mb_substr($cita, 0, 200) . '"' : '')
+        );
+    }
 }
 
 // (28 nov 2026, pedido del Lic.) Lo que un acuerdo FIJA a futuro (ver PARTE 4 de

@@ -88,7 +88,7 @@ foreach ($avisos as $aviso) {
     // rompe el orden cronológico).
     $eventosDetectados = [];
     if ($resultado['etapa_sugerida']) {
-        $eventosDetectados[] = ['etapa' => $resultado['etapa_sugerida'], 'fecha' => $resultado['fecha_mencionada']];
+        $eventosDetectados[] = ['etapa' => $resultado['etapa_sugerida'], 'fecha' => $resultado['fecha_mencionada'], 'cita' => $resultado['cita'] ?? null];
     }
     foreach (($resultado['eventos_adicionales'] ?? []) as $ev) {
         $eventosDetectados[] = $ev;
@@ -104,12 +104,17 @@ foreach ($avisos as $aviso) {
         // documentos_ia.php, que nunca lo usa.
         if (ia_aplicar_etapa_sugerida(
             $pdo, (int)$aviso['expediente_id'], $ev['etapa'], $ev['fecha'],
-            $aviso['fecha_publicacion'], $etapas, $usuarioLog, 'a partir del acuerdo del boletín'
+            $aviso['fecha_publicacion'], $etapas, $usuarioLog, 'a partir del acuerdo del boletín',
+            $ev['cita'] ?? null
         )) {
             $aplicado = true;
             $aplicados++;
         }
     }
+
+    // (29 nov 2026) Etapas que la IA quiso marcar sin cita que pruebe que ya ocurrió: no se marcan y
+    // quedan en "Actividad de la IA" para que el abogado las vea.
+    ia_registrar_eventos_rechazados($pdo, (int)$aviso['expediente_id'], $resultado['eventos_rechazados'] ?? [], $usuarioLog, 'a partir del acuerdo del boletín');
 
     // (28 nov 2026) Audiencias señaladas y términos para nuestra parte -> Agenda,
     // Pendientes y push. Nunca con un aviso descartado (ej. otro expediente con el

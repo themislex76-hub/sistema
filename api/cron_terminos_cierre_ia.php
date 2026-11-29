@@ -227,6 +227,11 @@ if ($hayIa) {
             $q->execute([':e' => $eid]);
             foreach ($q->fetchAll() as $r) $et[$r['etapa_key']] = $r;
             $porEtapa = terminos_cierre_por_etapa($desc, $desdeEvidencia, $et);
+            // (29 nov 2026) Una etapa que llenó la IA no basta para cerrar: se busca prueba en documentos (paso 2).
+            if ($porEtapa && terminos_etapa_la_lleno_ia($pdo, $eid, strtok($porEtapa, ' '))) {
+                $log("cierre: exp=$eid etapa $porEtapa la llenó la IA, no sirve sola como prueba; se busca en documentos");
+                $porEtapa = null;
+            }
             if ($porEtapa) {
                 $etapaKey = strtok($porEtapa, ' ');
                 $etapaTexto = '"' . (ETAPA_LABELS[$etapaKey] ?? $etapaKey) . '" con fecha ' . substr($porEtapa, strlen($etapaKey) + 2, 10);
