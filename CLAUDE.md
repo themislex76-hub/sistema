@@ -262,8 +262,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (SQL del historial): sospechosas 388 y 628 (contrarréplica desde boletín), 18929 (amparo 2025 antes de sentencia 2026),
   242 (manifestaciones), 300 y 780 (auditoría). Texto completo revisado: 12 fechas malas (18929 x2 de OTRO asunto, 242 x3,
   300 x3, 388 contrarréplica, 780 x3; 628 y 780 prevención bien). SQL de borrado CORRIDO 29-nov; 388: el Lic. pidió capturar
-  Objeciones y réplica 23-nov ("siempre van juntas", SQL dado). Candado de cita en la auditoría integral: hecho y mandado en zip
-  (ia_helpers.php + cron_auditoria_expediente_ia.php); confirmar que se subió. 18929: el Lic. confirmó que el aviso de Claudia Ruiz García (242/2024) es de otro asunto; SQL dado para descartarlo. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
+  Objeciones y réplica (ya estaba: 17-nov capturada por la Lic. Lindsay; se respetó). 18929: los 3 avisos de Claudia Ruiz
+  descartados. 501 verificado (contestación 18-nov, emplazamiento vacío). Candado de cita en la auditoría integral SUBIDO 29-nov.
+  Revisar el 30-nov y en unos días: "Actividad de la IA" (`auditoria_ia_rechazo_*` con motivo) para ver que no rechace etapas
+  verdaderas; si rechaza de más, ajustar las palabras de `IA_EVENTO_RX_HECHO` / `IA_EVENTO_TEMA`. 18929: el Lic. confirmó que el aviso de Claudia Ruiz García (242/2024) es de otro asunto; SQL dado para descartarlo. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
 - Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
   (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
   avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas
