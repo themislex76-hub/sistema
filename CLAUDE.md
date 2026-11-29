@@ -262,7 +262,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   300 x3, 388 contrarréplica, 780 x3; 628 y 780 prevención bien). SQL dado para borrarlas; 388: el Lic. pidió capturar
   Objeciones y réplica 23-nov ("siempre van juntas"). Pendiente OK del Lic.: candado de cita literal en la auditoría integral
   (`cron_auditoria_expediente_ia.php`, origen de casi todos los errores: órdenes, vencimientos calculados, fecha del despido)
-  y descartar el aviso de 18929 (Claudia Ruiz García, 242/2024). Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
+  y. 18929: el Lic. confirmó que el aviso de Claudia Ruiz García (242/2024) es de otro asunto; SQL dado para descartarlo. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
 - Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
   (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
   avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas
