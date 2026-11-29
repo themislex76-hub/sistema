@@ -851,7 +851,7 @@ memoria — es la fuente más común de errores):
     genera si el patrón no comprueba la causa del despido en juicio):
     REGLA DURA — NUNCA los calcules multiplicando días transcurridos ×
     salario diario, es incorrecto. El Art. 48 LFT tiene un tope de 365
-    días; pasado ese tope el mecanismo cambia a un interés compuesto, no
+    días; pasado ese tope el mecanismo cambia a un interés simple, no
     a más salario acumulado. Siempre usa la herramienta
     calcular_salarios_caidos con la fecha real del despido y el salario
     diario — nunca lo calcules ni lo redondees tú mismo.
@@ -2213,7 +2213,7 @@ const IA_TOOLS = [
     ],
     [
         'name' => 'calcular_salarios_caidos',
-        'description' => 'Calcula (con la fórmula real del Art. 48 LFT, NUNCA a mano ni multiplicando días × salario tú mismo) el monto estimado de salarios caídos/vencidos que le corresponden a un trabajador despedido si el patrón no comprueba la causa en juicio. IMPORTANTE: NO es una simple multiplicación de días transcurridos × salario diario — el Art. 48 LFT tiene un tope de 365 días, después del cual el mecanismo cambia a un interés compuesto, no a más salario acumulado. Llama esta herramienta siempre que se hable de salarios caídos/vencidos de un despido real con fecha conocida y salario conocido — nunca calcules ni redondees este monto tú mismo.',
+        'description' => 'Calcula (con la fórmula real del Art. 48 LFT, NUNCA a mano ni multiplicando días × salario tú mismo) el monto estimado de salarios caídos/vencidos que le corresponden a un trabajador despedido si el patrón no comprueba la causa en juicio. IMPORTANTE: NO es una simple multiplicación de días transcurridos × salario diario — el Art. 48 LFT tiene un tope de 365 días, después del cual el mecanismo cambia a un interés simple del 2% mensual sobre 15 meses de salario, no a más salario acumulado. Llama esta herramienta siempre que se hable de salarios caídos/vencidos de un despido real con fecha conocida y salario conocido — nunca calcules ni redondees este monto tú mismo.',
         'input_schema' => [
             'type' => 'object',
             'properties' => [
@@ -2553,7 +2553,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 file_put_contents(__DIR__ . '/ia_debug.log', date('c')
                     . " | [concepto_a_mano] tel=$telefono | " . implode(', ', $montosConcepto) . "\n", FILE_APPEND);
                 $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
-                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: da montos de aguinaldo, finiquito, indemnización, prima de antigüedad o salarios caídos/vencidos (' . implode(', ', $montosConcepto) . ') que no salieron de ninguna herramienta. Esos conceptos SIEMPRE se calculan con calcular_estimado_liquidacion o calcular_salarios_caidos: hazlo AHORA y usa sus cifras. Si te falta un dato para calcular, pregúntalo y no des la cifra todavía. Intereses del Art. 48: explica la regla sin dar una cifra. Escribe directo la respuesta completa al cliente.'];
+                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: da montos de aguinaldo, finiquito, indemnización, prima de antigüedad o salarios caídos/vencidos (' . implode(', ', $montosConcepto) . ') que no salieron de ninguna herramienta. Esos conceptos SIEMPRE se calculan con calcular_estimado_liquidacion o calcular_salarios_caidos: hazlo AHORA y usa sus cifras. Si te falta un dato para calcular, pregúntalo y no des la cifra todavía. Intereses del Art. 48: salen de calcular_salarios_caidos (interés simple), nunca a mano. Escribe directo la respuesta completa al cliente.'];
                 continue;
             }
             // Revisión del 27-nov-2026: citó el Art. 67 para pagar horas extra

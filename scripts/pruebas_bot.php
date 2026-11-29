@@ -671,5 +671,12 @@ caso('audiencia FUTURA literal: se puede agendar', ia_auditoria_cita_invalida('a
 caso('fechas en varios formatos', ia_cita_menciona_fecha('el 16/06/2026', '2026-06-16') && ia_cita_menciona_fecha('16 de junio del 2026', '2026-06-16') && ia_cita_menciona_fecha('el 2026-06-16', '2026-06-16') && !ia_cita_menciona_fecha('el 16/06/2025', '2026-06-16'));
 caso('cron de auditoría no aplica las rechazadas', strpos(file_get_contents($base . '/api/cron_auditoria_expediente_ia.php'), "if (!empty(\$s['rechazo']))") !== false);
 
+echo "\n== Salarios caídos: intereses del Art. 48 (interés simple, criterio del 29-nov-2026) ==\n";
+require_once $base . '/api/salarios_caidos_calculadora.php';
+$sc = calcular_salarios_caidos('2025-01-01', 500, '2026-11-29');
+caso('11 meses después del tope: 2% simple x 11 sobre 15 meses = $49,500', $sc['interes_acumulado_estimado'] == 49500 && $sc['total_estimado'] == 232000, json_encode($sc));
+$sc = calcular_salarios_caidos('2026-06-01', 500, '2026-11-29');
+caso('dentro de los 12 meses: sin intereses', $sc['estado'] === 'dentro_del_tope' && !isset($sc['interes_acumulado_estimado']));
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
