@@ -256,7 +256,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **501/2026 (29-nov):** la IA marcó "Objeciones y réplica presentadas 19-nov" con el acuerdo que solo DABA VISTA, y el revisor
   cerró la réplica (vence 30-nov; NO se ha presentado). Código corregido (6 archivos en zip). SQL dado para borrar la etapa y
   reabrir el término: CORRIDO, la réplica volvió a la lista (vence 30-nov). Contestación → 18-nov y Emplazamiento borrado
-  (decisión del Lic., SQL corrido). Falta confirmar que subió el zip. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
+  (decisión del Lic., SQL corrido 29-nov). Zip de 6 archivos SUBIDO 29-nov. Revisión de otras etapas llenadas por la IA
+  (SQL del historial): sospechosas 388 y 628 (contrarréplica desde boletín), 18929 (amparo 2025 antes de sentencia 2026),
+  242 (manifestaciones), 300 y 780 (auditoría). Pendiente: el Lic. pega el texto completo para decidir cuáles se borran. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
 - Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
   (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
   avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas
