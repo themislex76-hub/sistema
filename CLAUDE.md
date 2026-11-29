@@ -40,7 +40,8 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 
 ## 3. Varias conversaciones, varias ramas (IMPORTANTE)
 - Ramas: `claude/hola-i5mb6q` ("sistema y bot completo", rama por defecto), `claude/labor-advisory-bot-tiktok-wqsmim`
-  ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov).
+  ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov),
+  `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov; al 29-nov tiene fusionadas TODAS las ramas).
   Una conversación nueva tendrá su propia rama.
 - Antes de empezar y **siempre antes de mandar `api/ia_helpers.php` o `assets/app.js`**:
   `git fetch origin` y fusiona las otras ramas (`git merge --no-commit --no-ff origin/<rama>`,
@@ -297,6 +298,18 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   114/2026 ("Sindicato de Bomberos...", 05-ago), que es texto y no tiene PDF: el Lic. decide si lo descarta.
 - Cursos: primera venta con promoción (28-nov 10:40, 5215544470517, Actas) recibió los 2 regalos. SQL para revisar
   regalos en `docs/CLAUDE_historial.md` (28-nov; ojo: comparar teléfonos con `COLLATE utf8mb4_unicode_ci`).
+- Cursos: decisión final el **19-dic-2026** (3 semanas). SQL semanal (base `c1361311_exp`; ignorar `vieron_precio`, la
+  asesoría también costó $299). Pendientes del Lic.: miniatura "Compra 1 y llévate 3" (ofrecida, sin respuesta) y usar en
+  lives/videos el speech guardado en `docs/CLAUDE_historial.md` (28-nov, cursos).
+  ```sql
+  SELECT s.semana,
+    (SELECT COUNT(*) FROM prospectos WHERE tipo='interes_curso' AND YEARWEEK(creado_en,1)=s.semana) AS interes,
+    (SELECT COUNT(DISTINCT telefono) FROM compras_curso WHERE YEARWEEK(creado_en,1)=s.semana) AS link_generado,
+    (SELECT COUNT(*) FROM compras_curso WHERE estado='confirmada' AND YEARWEEK(pagado_en,1)=s.semana) AS pagaron
+  FROM (SELECT DISTINCT YEARWEEK(creado_en,1) AS semana FROM whatsapp_conversaciones WHERE creado_en >= '2026-10-01') s
+  ORDER BY s.semana;
+  ```
+  Base antes de la promoción (semanas 40-48): interés 7,7,10,8,12,9,5,7,1; links 7,7,6,6,13,8,3,8,5; pagaron 2,5,2,1,6,3,2,3,1.
 - Cursos (28-nov): medir la promoción cada semana con el SQL de cursos (link_generado vs pagaron; antes
   ~4 de cada 10, 66 interesados y 25 ventas en 60 días). El problema principal es que llega poca gente
   (~7 por semana), no el precio. Prioridad baja (todo se vende por WhatsApp; las páginas de Netlify no están

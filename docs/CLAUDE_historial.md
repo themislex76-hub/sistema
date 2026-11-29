@@ -4988,3 +4988,17 @@ cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 sema
 - Descartadas: 1813, 1824/1835 (Art. 110 30% ya en prompt), 1840.
 - Las 41 revisiones (1786-1852) se marcaron `atendida` por SQL (41 filas, resuelto_por=1).
 - Pruebas: 289 casos.
+
+## Cursos: speech para lives/videos y cierre de la conversación "cursos" (28-29 nov 2026)
+- Speech aprobado para usar (sin "solo hoy", sin prometer formatos salvo Actas):
+  - Video (30-40 s): "¿Estudias derecho, eres pasante o acabas de salir y te da miedo pararte en tu primera audiencia
+    laboral? Te enseño a litigar el juicio laboral paso a paso: conciliación, demanda, audiencias, pruebas, sentencia y
+    ejecución, con jurisprudencia de la Corte aplicada a casos reales. Tengo tres cursos: Nuevo Procedimiento Laboral,
+    Amparo en materia del trabajo y Actas Administrativas, que trae 6 formatos listos. Compras cualquiera por $299 y te
+    regalo los otros dos: pagas uno y te llevas los tres, acceso de por vida. Escríbeme al WhatsApp 56 5273 6263."
+  - Live (15 s, repetir cada 15-20 min): "Si estudias derecho o ya eres abogado: compra cualquiera de mis cursos
+    (procedimiento laboral, amparo o actas) por $299 y te regalo los otros dos. WhatsApp 56 5273 6263."
+  - Consejos: abrir con la pregunta del miedo, número en pantalla/comentario fijado, un ejemplo real del contenido.
+- Decisiones del Lic.: promoción no retroactiva; revisión diaria marca ventas de cursos perdidas; todo se vende por
+  WhatsApp (páginas de Netlify no publicadas). Paquete $399 queda como plan B (commit 9c76331).
+- 29-nov: esta rama (hopeful-carson) fusionó todas las demás ramas (293 pruebas OK) antes de borrar la conversación.
