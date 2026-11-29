@@ -316,7 +316,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   ofrecerlos; respeta "no me interesa" y citas vigentes); rescisión con causa de +30 días avisa Art. 52
   (`fecha_causa_rescision`); cierre/recorte/fin de proyecto como despido → `[cierre_como_despido]`; Art. 37 → 53-III.
   Revisor: no pide más cautela de tono (decisión del Lic.). Sin decidir (quedan igual): vacaciones negadas como
-  rescisión, sueldo facturado con IVA, horarios fuera de 11-18. Revisar en 2-3 días `[despedida_sin_horarios]` en ia_debug.log.
+  rescisión, sueldo facturado con IVA, horarios fuera de 11-18. Las 41 revisiones pendientes (ids 1786-1852) marcadas atendidas por SQL 29-nov. Revisar en 2-3 días `[despedida_sin_horarios]` en ia_debug.log.
 - Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
   el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
   Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").
