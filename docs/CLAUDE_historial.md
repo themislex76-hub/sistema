@@ -4936,3 +4936,12 @@ cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 sema
   rellena con la fecha de publicación. El Lic. pidió mantener la autonomía de la IA pero que lo que meta sea real.
 - Arreglo: CITA obligatoria por EVENTO + `ia_evento_cita_invalida()` (tema de la etapa, verbo de hecho, sin orden/plazo; literal
   si es .txt); rechazos al historial; `terminos_etapa_la_lleno_ia()` en el revisor de cierre. Pruebas: bot sección 36, términos.
+
+## Revisión de etapas llenadas por la IA (29 nov 2026)
+- SQL del historial (etapas con usuario_id NULL sin corrección posterior) + texto completo del acuerdo/documento leído.
+- Malas: 18929 amparo/sentencia (aviso de OTRO asunto: Claudia Ruiz García, 242/2024; descartado), 242 conciliación/réplica/
+  manifestaciones (vista del incidente de competencia), 300 contestación (era la cédula de emplazamiento), réplica (fecha no
+  literal) y preliminar (era audiencia incidental), 388 contrarréplica (el acuerdo tenía por formulada NUESTRA réplica), 780
+  emplazamiento (orden), conciliación (fecha del despido), contestación (vencimiento calculado). Buenas: 628 contrarréplica, 780
+  prevención, 463, constancias y convenio.
+- La auditoría integral ya tenía en su prompt los ejemplos del 780 y aun así fallaba: solo un candado en código lo resuelve.

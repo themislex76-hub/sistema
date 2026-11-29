@@ -5005,7 +5005,7 @@ const IA_EVENTO_TEMA = [
     'sentencia' => '/sentencia|laudo|resolucion/u',
     'amparo_directo' => '/amparo/u',
 ];
-const IA_EVENTO_RX_HECHO = '/(tiene por|tuvo por|se le tiene|se les tiene|tengase|tenganse|presento|presentad|presentaron|se recibe|recibid|acuse|sello|certific|hago constar|consta que|se agrega|exhib|compareci|celebr|se llevo a cabo|desahog|admite|admitid|admision|se radica|radicad|notifico|notificad|emplazad|emplazo|surtio|previene|se previno|prevenid|dicta sentencia|se dicto|se emite|se resuelve|resolvio|condena|absuelve|convinieron|ratific|se aprueba|precluy|por perdido|contesto|contestad)/u';
+const IA_EVENTO_RX_HECHO = '/(tiene por|tuvo por|se le tiene|se les tiene|tengase|tenganse|presento|presentad|presentaron|se recibe|recibid|acuse|sello|certific|hago constar|consta que|se agrega|exhib|compareci|celebr|se llevo a cabo|desahog|admite|admitid|admision|se radica|radicad|notifico|notificad|emplazad|emplazo|diligencia|surtio|previene|se previno|prevenid|dicta sentencia|se dicto|se emite|se resuelve|resolvio|condena|absuelve|convinieron|ratific|se aprueba|precluy|por perdido|contesto|contestad)/u';
 const IA_EVENTO_RX_ORDEN = '/(da vista|dese vista|se da vista|dar vista|vista a la|vista al|vista por|se concede|concediendo|concedido|se otorga|otorgandole|para que|a fin de que|para efecto de que|debera|deberan|se ordena|ordenese|se apercibe|apercibid|se senala|senalandose|se fija|se cita|citese|por el termino de|por el plazo de|un termino de|un plazo de)/u';
 
 function ia_evento_cita_invalida(string $etapaKey, string $cita, ?string $textoLiteral = null): ?string
@@ -5023,6 +5023,35 @@ function ia_evento_cita_invalida(string $etapaKey, string $cita, ?string $textoL
     if (preg_match(IA_EVENTO_RX_ORDEN, $c)) return 'la cita es una orden o un plazo, no un hecho ya ocurrido';
     if ($textoLiteral !== null && !str_contains($norm($textoLiteral), $c)) return 'la cita no aparece literal en el documento';
     return null;
+}
+
+// (29 nov 2026) ¿La cita menciona esta fecha? Acepta 2026-06-16, 16/06/2026, 16-6-2026, "16 de junio de 2026".
+function ia_cita_menciona_fecha(string $cita, string $fecha): bool
+{
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $f)) return false;
+    $c = mb_strtolower($cita, 'UTF-8');
+    $c = trim(preg_replace('/\s+/u', ' ', preg_replace('/[^a-z0-9ñáéíóú ]+/u', ' ', $c)));
+    [$a, $m, $d] = [$f[1], $f[2], $f[3]];
+    $di = (string)(int)$d; $mi = (string)(int)$m;
+    $meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    $formas = ["$a $m $d", "$d $m $a", "$di $mi $a", "$di $m $a", "$d $mi $a"];
+    foreach ($formas as $x) if (preg_match('/(^| )' . preg_quote($x, '/') . '( |$)/u', $c)) return true;
+    $mes = $meses[(int)$m];
+    return (bool)preg_match('/(^| )(' . $d . '|' . $di . ') de ' . $mes . '( de| del)? ' . $a . '( |$)/u', $c);
+}
+
+// (29 nov 2026) Candado de la auditoría integral: la cita debe estar LITERAL en el contexto que se le dio a la IA,
+// traer la fecha y, si la fecha ya pasó, cumplir lo mismo que en la lectura de acuerdos (tema de la etapa, hecho
+// ya ocurrido, no una orden/vista/plazo). Una fecha futura solo agenda, así que ahí basta literal + fecha.
+function ia_auditoria_cita_invalida(string $etapaKey, string $fecha, string $cita, string $contexto): ?string
+{
+    if ($cita === '') return 'sin cita literal del contexto';
+    $norm = fn(string $t) => trim(preg_replace('/\s+/u', ' ', preg_replace('/[^a-z0-9 ]+/u', ' ',
+        strtr(mb_strtolower($t, 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']))));
+    if (!str_contains($norm($contexto), $norm($cita))) return 'la cita no aparece literal en la información del expediente';
+    if (!ia_cita_menciona_fecha($cita, $fecha)) return 'la cita no menciona la fecha ' . $fecha;
+    if ($fecha > date('Y-m-d')) return null;
+    return ia_evento_cita_invalida($etapaKey, $cita);
 }
 
 // (28 nov 2026) Lee la PARTE 4 de la respuesta de ia_analizar_acuerdo_boletin():
@@ -5463,9 +5492,19 @@ function ia_auditar_expediente(array $expediente, array $etapas, array $document
             . "En general: una fecha solo cuenta si el texto confirma que ESE evento específico (el que nombra la "
             . "etapa) ya ocurrió en esa fecha -- una orden de hacer algo (\"se ordena notificar\", \"se le "
             . "concede un plazo\") no es evidencia de que ya se hizo."
+            // (29 nov 2026, revisión real: la auditoría llenó 9 etapas falsas -- vistas, vencimientos calculados,
+            // fecha del despido, la audiencia incidental como "preliminar", la cédula de emplazamiento como
+            // "contestación"). Ahora cada etapa trae una CITA copiada del contexto que el código verifica.
+            . "\n\nCITA OBLIGATORIA: por cada etapa copia, LETRA POR LETRA, la frase del contexto que dice que ESE "
+            . "acto ya ocurrió y que trae la fecha (ej. \"se tiene por contestada la demanda el 3 de julio de 2026\"). "
+            . "El sistema comprueba que la frase esté escrita tal cual en el contexto, que hable de esa etapa, que "
+            . "diga que ya pasó (no una orden, una vista ni un plazo) y que contenga la fecha; si no, la descarta. "
+            . "Una audiencia incidental, una vista o un incidente NO son la audiencia preliminar, la réplica ni las "
+            . "manifestaciones."
             . "\n\nResponde ÚNICAMENTE con bloques en este formato, uno por cada etapa donde sí tengas evidencia "
-            . "(sin nada más antes o después):\n\nETAPA: <clave exacta de la lista>\nFECHA: YYYY-MM-DD\nMOTIVO: "
-            . "<de dónde sale la fecha, 1 línea>\n---\n\nSi no hay ninguna, responde exactamente: (ninguna)",
+            . "(sin nada más antes o después):\n\nETAPA: <clave exacta de la lista>\nFECHA: YYYY-MM-DD\nCITA: "
+            . "<frase literal del contexto>\nMOTIVO: <de dónde sale la fecha, 1 línea>\n---\n\nSi no hay ninguna, "
+            . "responde exactamente: (ninguna)",
         'messages' => [['role' => 'user', 'content' => implode("\n\n", $lineas)]],
     ];
 
@@ -5507,6 +5546,7 @@ function ia_auditar_expediente(array $expediente, array $etapas, array $document
         if (!preg_match('/ETAPA:\s*([a-z0-9_]+)/i', $bloque, $mEtapa)) continue;
         if (!preg_match('/FECHA:\s*(\d{4}-\d{2}-\d{2})/', $bloque, $mFecha)) continue;
         preg_match('/MOTIVO:\s*(.+)/is', $bloque, $mMotivo);
+        preg_match('/CITA:\s*([^\n]+)/i', $bloque, $mCita);
         $etapaKey = $mEtapa[1];
         // Nunca confiar ciegamente en lo que la IA diga que es la clave --
         // si inventó/alucinó una que no existe en el catálogo real, o que
@@ -5514,10 +5554,14 @@ function ia_auditar_expediente(array $expediente, array $etapas, array $document
         // en vez de aplicarla.
         if (!in_array($etapaKey, $ordenEtapas, true)) continue;
         if (!in_array($etapaKey, array_map(fn($p) => explode(' ', $p)[0], $pendientes), true)) continue;
+        $cita = isset($mCita[1]) ? trim($mCita[1], " \t\"'“”«»") : '';
         $sugerencias[] = [
             'etapa_key' => $etapaKey,
             'fecha' => $mFecha[1],
             'motivo' => isset($mMotivo[1]) ? trim($mMotivo[1]) : '',
+            'cita' => $cita,
+            // (29 nov 2026) Motivo del rechazo, o null si la cita prueba la etapa. El cron no aplica las rechazadas.
+            'rechazo' => ia_auditoria_cita_invalida($etapaKey, $mFecha[1], $cita, implode("\n\n", $lineas)),
         ];
     }
     return $sugerencias;

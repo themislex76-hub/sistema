@@ -32,7 +32,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   Siguiente libre: 080.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (229 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (240 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -172,6 +172,8 @@ Avisos de boletín `descartado` nunca se usan como contexto.
 que el acto YA ocurrió; `ia_evento_cita_invalida()` rechaza sin cita, cita de otra etapa u orden/plazo ("da vista", "se concede",
 "para que"...); el rechazo queda en Actividad de la IA (`auditoria_ia_rechazo_*`). El revisor de términos no cierra un término
 por una etapa que llenó la IA (`terminos_etapa_la_lleno_ia()`); busca prueba en documentos.
+**Auditoría integral** (`cron_auditoria_expediente_ia.php`, 29-nov): mismo candado; además la CITA debe estar literal en el
+contexto que recibió la IA y traer la fecha (`ia_auditoria_cita_invalida()`, `ia_cita_menciona_fecha()`).
 **Agenda y términos desde acuerdos (28-nov, decisión del Lic.):** la IA también lee lo que el acuerdo FIJA a
 futuro (PARTE 4 del prompt; `ia_parsear_agenda_y_terminos()`, `ia_aplicar_agenda_y_terminos()`). Audiencia de
 etapa con calendario → "Fecha agendada"; cualquier otra (ej. "conciliatoria" que fije el juez) → Pendiente de
@@ -259,10 +261,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (decisión del Lic., SQL corrido 29-nov). Zip de 6 archivos SUBIDO 29-nov. Revisión de otras etapas llenadas por la IA
   (SQL del historial): sospechosas 388 y 628 (contrarréplica desde boletín), 18929 (amparo 2025 antes de sentencia 2026),
   242 (manifestaciones), 300 y 780 (auditoría). Texto completo revisado: 12 fechas malas (18929 x2 de OTRO asunto, 242 x3,
-  300 x3, 388 contrarréplica, 780 x3; 628 y 780 prevención bien). SQL dado para borrarlas; 388: el Lic. pidió capturar
-  Objeciones y réplica 23-nov ("siempre van juntas"). Pendiente OK del Lic.: candado de cita literal en la auditoría integral
-  (`cron_auditoria_expediente_ia.php`, origen de casi todos los errores: órdenes, vencimientos calculados, fecha del despido)
-  y. 18929: el Lic. confirmó que el aviso de Claudia Ruiz García (242/2024) es de otro asunto; SQL dado para descartarlo. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
+  300 x3, 388 contrarréplica, 780 x3; 628 y 780 prevención bien). SQL de borrado CORRIDO 29-nov; 388: el Lic. pidió capturar
+  Objeciones y réplica 23-nov ("siempre van juntas", SQL dado). Candado de cita en la auditoría integral: hecho y mandado en zip
+  (ia_helpers.php + cron_auditoria_expediente_ia.php); confirmar que se subió. 18929: el Lic. confirmó que el aviso de Claudia Ruiz García (242/2024) es de otro asunto; SQL dado para descartarlo. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
 - Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
   (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
   avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas
