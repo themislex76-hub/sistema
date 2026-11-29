@@ -26,11 +26,13 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=166`, `sw.js ela-shell-v90`). Manda los 3 archivos.
+  (hoy `app.js?v=168`, `sw.js ela-shell-v92`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
-  Siguiente libre: 077.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (216 casos hoy).
+  077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
+  expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
+  Siguiente libre: 080.**
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (240 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -166,6 +168,12 @@ nunca rompe el orden cronológico (`etapa_fecha_es_consistente()` revisa `fecha`
 y todo queda en `expediente_historial` con `usuario_id NULL` (panel "Actividad de la IA" en Equipo).
 Ninguna fecha se marca sola desde la UI: o la mete el abogado o la mete la IA con evidencia.
 Avisos de boletín `descartado` nunca se usan como contexto.
+**Etapas con cita (29-nov, caso 501/2026):** la IA sigue llenando etapas sola, pero cada `EVENTO` trae `CITA` literal que diga
+que el acto YA ocurrió; `ia_evento_cita_invalida()` rechaza sin cita, cita de otra etapa u orden/plazo ("da vista", "se concede",
+"para que"...); el rechazo queda en Actividad de la IA (`auditoria_ia_rechazo_*`). El revisor de términos no cierra un término
+por una etapa que llenó la IA (`terminos_etapa_la_lleno_ia()`); busca prueba en documentos.
+**Auditoría integral** (`cron_auditoria_expediente_ia.php`, 29-nov): mismo candado; además la CITA debe estar literal en el
+contexto que recibió la IA y traer la fecha (`ia_auditoria_cita_invalida()`, `ia_cita_menciona_fecha()`).
 **Agenda y términos desde acuerdos (28-nov, decisión del Lic.):** la IA también lee lo que el acuerdo FIJA a
 futuro (PARTE 4 del prompt; `ia_parsear_agenda_y_terminos()`, `ia_aplicar_agenda_y_terminos()`). Audiencia de
 etapa con calendario → "Fecha agendada"; cualquier otra (ej. "conciliatoria" que fije el juez) → Pendiente de
@@ -174,7 +182,29 @@ actora) → Pendiente de N días contados **desde la fecha del acuerdo** (colch�
 hay certeza) + push al abogado, abogado 2 y administradores. Nunca desde avisos descartados, nunca fechas pasadas,
 no duplica.
 
-Crons en Ferozo: `cron_analizar_acuerdos_ia.php` y `cron_analizar_documentos_ia.php` (cada 15-30 min),
+**Términos por desahogar (28-nov, decisión del Lic.):** pantalla propia + panel del Tablero con TODOS los términos, sin botón "Ver todos" (reemplazó a
+"Qué hacer hoy"). Lista calculada en el servidor (`api/terminos_helpers.php`, `terminos_list.php`), la misma que
+avisa al celular `cron_terminos_avisos.php` (2 días hábiles o menos; audiencias 3; abogado 1, 2 y admins).
+Plazos desde la FECHA DEL ACUERDO capturada (colchón). Automáticos por etapas según `representamos`: réplica 8
+(873-B), contestación 15 (873-A), contrarréplica 5 (873-C); audiencias agendadas; amparo directo (pestaña Amparo);
+y todo Pendiente abierto. Pendientes tiene lista "Tipo de término" (`TERMINO_PRESETS`). Pruebas:
+`php scripts/pruebas_terminos.php`. **Revisor de términos con IA** `cron_terminos_cierre_ia.php` (6:50; el Lic.
+pidió "muy pero muy confiable" y "lo más autosuficiente posible"; modelo `claude-sonnet-5`, `TERMINOS_IA_MODELO`):
+A) acuerdos analizados en los últimos 10 días (una vez cada uno, `ia_terminos_revisado_en`): agrega términos
+concedidos a NUESTRA parte que falten, solo con cita literal que incluya el número de días. **Candados (28-nov, caso
+Exp. 300/2026: "réplica" de un Acuerdo No. 4 viejo con el asunto ya remitido al TFCA):** cuenta desde la fecha del
+ACUERDO (`ia_fecha_acuerdo`, migración 079; boletín: fecha de publicación), nunca desde que se subió el PDF; sin fecha
+no registra y pregunta al abogado (clave `terminofecha_`); no registra si hay acuerdo posterior (fecha o número de
+acuerdo mayor, `terminos_acuerdo_posterior()`) ni si ya pasó de sobra; la IA recibe Informe ejecutivo + acuerdos del
+expediente y no propone nada si hubo incompetencia/remisión/suspensión o duda. B) pendientes vencidos
+o a ≤2 días hábiles: la regla de etapa solo sugiere y la IA CONFIRMA; si no, prueba en documentos/acuerdos
+posteriores y respuestas del abogado, nunca el acuerdo que dio el término, con cita literal que diga que se
+presentó (`TERMINOS_RX_PRUEBA_PRESENTADO`); cada cierre avisa al abogado. C) vencido sin prueba → pregunta en
+"Preguntas al abogado" (clave `termino_<md5>`; su respuesta sirve de prueba al día siguiente). D) preguntas de
+términos ya resueltos se cierran solas. Sin IA no cierra nada. Probado en MySQL con IA simulada (casos 501, 2616,
+114, faltante, respuesta del abogado, IA "tramposa"). Log `[terminos_*]` en ia_debug.log.
+
+Crons en Ferozo: `cron_terminos_cierre_ia.php` (6:50, nuevo 28-nov), `cron_terminos_avisos.php` (7:15, nuevo 28-nov), `cron_analizar_acuerdos_ia.php` y `cron_analizar_documentos_ia.php` (cada 15-30 min),
 `cron_auditoria_expediente_ia.php` (8:00), `cron_generar_preguntas_supervisor.php` (7:00),
 `cron_leer_google_calendar.php` (7:00 y 15:00), `cron_qa_irregularidades.php` (lunes 9:00),
 `cron_recordatorio_abogado.php`, `cron_verificar_robots.php` (11:00). Cualquier cambio que agregue
@@ -225,6 +255,33 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **501/2026 (29-nov):** la IA marcó "Objeciones y réplica presentadas 19-nov" con el acuerdo que solo DABA VISTA, y el revisor
+  cerró la réplica (vence 30-nov; NO se ha presentado). Código corregido (6 archivos en zip). SQL dado para borrar la etapa y
+  reabrir el término: CORRIDO, la réplica volvió a la lista (vence 30-nov). Contestación → 18-nov y Emplazamiento borrado
+  (decisión del Lic., SQL corrido 29-nov). Zip de 6 archivos SUBIDO 29-nov. Revisión de otras etapas llenadas por la IA
+  (SQL del historial): sospechosas 388 y 628 (contrarréplica desde boletín), 18929 (amparo 2025 antes de sentencia 2026),
+  242 (manifestaciones), 300 y 780 (auditoría). Texto completo revisado: 12 fechas malas (18929 x2 de OTRO asunto, 242 x3,
+  300 x3, 388 contrarréplica, 780 x3; 628 y 780 prevención bien). SQL de borrado CORRIDO 29-nov; 388: el Lic. pidió capturar
+  Objeciones y réplica (ya estaba: 17-nov capturada por la Lic. Lindsay; se respetó). 18929: los 3 avisos de Claudia Ruiz
+  descartados. 501 verificado (contestación 18-nov, emplazamiento vacío). Candado de cita en la auditoría integral SUBIDO 29-nov.
+  Revisar el 30-nov y en unos días: "Actividad de la IA" (`auditoria_ia_rechazo_*` con motivo) para ver que no rechace etapas
+  verdaderas; si rechaza de más, ajustar las palabras de `IA_EVENTO_RX_HECHO` / `IA_EVENTO_TEMA`. 18929: el Lic. confirmó que el aviso de Claudia Ruiz García (242/2024) es de otro asunto; SQL dado para descartarlo. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
+- Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
+  (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
+  avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas
+  `[terminos_revisor] faltantes:`. **Acordado:** 1-2 semanas revisando con el Lic. cada término que la IA ponga o cierre
+  ("Actividad de la IA"); si no hay errores, se confía más. Riesgos que quedan (explicados al Lic.): la IA puede leer mal
+  fecha/días del PDF, puede no ver un término (el abogado sigue leyendo acuerdos) y el Informe ejecutivo puede ir atrasado.
+- Términos por desahogar (28-nov): archivos subidos; plazos de amparo confirmados por el Lic. (Art. 17 y 181 LA, 15
+  días). Crons `cron_terminos_avisos.php` (15 7 * * *) y `cron_terminos_cierre_ia.php` (50 6 * * *) CONFIRMADOS en la lista de Ferozo; prueba a mano `?forzar=1` dio "1 término,
+  2 usuarios avisados". El push no llegó al celular del Lic. aunque dice tener notificaciones activadas: revisar
+  `api/push_debug.log` y qué aparato es cada suscripción. Revisor de cierre (6:50): 077 corrida y cron dado de alta. 1a prueba dio HTTP 500 (faltaba cargar anthropic_credentials.php; corregido y subido). 2a prueba: 1 cerrado por etapa, 1 por IA, 0 errores. BUG (28-nov): la regla
+  de "demanda" cerró la réplica del 501/2026 ("réplica respecto de la contestación de demanda"). Corregido: reglas en
+  orden (réplica/contestación/amparo antes que demanda), la IA nunca usa como prueba el acuerdo que dio el término, y
+  la cita debe decir "presentado/acuse/se tiene por/precluyó...". Entregado zip + SQL para reabrir la réplica del 501;
+  Subido; la réplica del 501 volvió a la lista (vence 30-nov). 2616, 2617 (etapa) y 114 (IA) bien cerrados.
+  Revisor confiable (A-D, 28-nov): subido + 078 corrida; 1a salida en vivo: 20 acuerdos revisados (tope), 0 términos
+  faltantes, 0 cierres, 0 errores. Revisar en unos días "Actividad de la IA" y `[terminos_*]` en ia_debug.log.
 - IA de acuerdos/documentos (28-nov): caída del 19 al 28-nov por `expediente_helpers.php` viejo en el servidor.
   Ya subido y probado (21 leídos, 0 fallidos); el resumen en Documentos ya apareció solo (confirmado por el Lic.).
 - 29-nov: revisar que la corrida Federal de las 6:40 NO cree copias repetidas de PDF (el 28-nov se borraron
