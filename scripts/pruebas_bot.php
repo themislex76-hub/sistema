@@ -328,7 +328,7 @@ caso('seguimiento de curso no le vende a quien ya dijo que pagó', strpos($cron,
 echo "18) Salario semanal entre 7 (criterio del Lic. Rubén, 24-nov, Art. 89)\n";
 $p = IA_SYSTEM_PROMPT;
 caso('regla del prompt: semanal entre 7 con 4 días o más', strpos($p, 'si trabaja 4 días o más a la semana, divide el') !== false && strpos($p, 'NUNCA lo\n    dividas entre 7') === false);
-caso('herramienta: el parámetro salario_diario dice semanal entre 7', substr_count(json_encode(IA_TOOLS, JSON_UNESCAPED_UNICODE), 'divídelo entre 7 (Art. 89 LFT)') === 2);
+caso('herramienta: el parámetro salario_diario dice semanal entre 7', substr_count(json_encode(IA_TOOLS, JSON_UNESCAPED_UNICODE), 'divídelo entre 7 (criterio del despacho; el Art. 89 LFT solo dice que el salario semanal se divide entre siete)') === 2);
 caso('menos de 4 días a la semana: salario por día trabajado', strpos($p, 'MENOS de 4 días a la semana') !== false && strpos($p, '$1,500 por 3 días = $500 diarios') !== false);
 
 // ---------------------------------------------------------------------
@@ -670,6 +670,30 @@ caso('cita sin la fecha que reporta la IA: se rechaza', ia_auditoria_cita_invali
 caso('audiencia FUTURA literal: se puede agendar', ia_auditoria_cita_invalida('audiencia_preliminar', '2027-01-11', 'se señalan las 10:00 horas del 11 de enero de 2027 para la audiencia preliminar', $ctx) === null);
 caso('fechas en varios formatos', ia_cita_menciona_fecha('el 16/06/2026', '2026-06-16') && ia_cita_menciona_fecha('16 de junio del 2026', '2026-06-16') && ia_cita_menciona_fecha('el 2026-06-16', '2026-06-16') && !ia_cita_menciona_fecha('el 16/06/2025', '2026-06-16'));
 caso('cron de auditoría no aplica las rechazadas', strpos(file_get_contents($base . '/api/cron_auditoria_expediente_ia.php'), "if (!empty(\$s['rechazo']))") !== false);
+
+echo "\n== Salarios caídos: intereses del Art. 48 (interés simple, criterio del 29-nov-2026) ==\n";
+require_once $base . '/api/salarios_caidos_calculadora.php';
+$sc = calcular_salarios_caidos('2025-01-01', 500, '2026-11-29');
+caso('11 meses después del tope: 2% simple x 11 sobre 15 meses = $49,500', $sc['interes_acumulado_estimado'] == 49500 && $sc['total_estimado'] == 232000, json_encode($sc));
+$sc = calcular_salarios_caidos('2026-06-01', 500, '2026-11-29');
+caso('dentro de los 12 meses: sin intereses', $sc['estado'] === 'dentro_del_tope' && !isset($sc['interes_acumulado_estimado']));
+
+echo "\n== Revisión del 27-nov (2a parte, 29-nov): horarios, otras leyes, anuncio, conciliación, duda urgente ==\n";
+caso('1783: horarios viejos repetidos se detectan', ia_texto_ofrece_horas('¿Sigue interesada? Ahí seguían disponibles los horarios de las 12:00, 1:00, 2:00, 3:00 y 4:00 pm.'));
+caso('horario de atención (11 a 6) no cuenta como oferta', !ia_texto_ofrece_horas('Atendemos de lunes a viernes de 11:00 a 6:00 pm, ¿te paso horarios?'));
+caso('confirmación de una sola hora no cuenta', !ia_texto_ofrece_horas('Tu asesoría quedó el martes a las 3:00 pm.'));
+caso('1775: "Art. 15 fracc. I de la Ley del Seguro Social" se detecta', ia_texto_cita_otra_ley('Debe inscribirte conforme al Art. 15 fracc. I de la Ley del Seguro Social.'));
+caso('Art. 123 constitucional (Apartado A) sí se permite', !ia_texto_cita_otra_ley('Eres del Apartado A del Art. 123 constitucional.'));
+caso('Art. 162 LFT junto a "Ley del Seguro Social" no se confunde', !ia_texto_cita_otra_ley('Te toca prima de antigüedad (Art. 162 LFT) y la Ley del Seguro Social obliga a inscribirte.'));
+caso('se quita el número y queda la regla', ia_texto_quitar_numero_otra_ley('Debe inscribirte conforme al Art. 15 fracc. I de la Ley del Seguro Social.') === 'Debe inscribirte conforme a la Ley del Seguro Social.');
+caso('1780: "Voy a confirmar el artículo" se detecta como anuncio', ia_texto_anuncia_sin_hacer('Voy a confirmar el artículo exacto antes de darte el dato preciso.'));
+caso('conciliación en mensaje con varias partes se detecta', ia_conversacion_menciona_conciliacion([['role' => 'user', 'content' => [['type' => 'text', 'text' => 'tengo cita de conciliación el 11 de diciembre']]]]));
+caso('el aviso interno no cuenta como que el cliente mencionó conciliación', !ia_conversacion_menciona_conciliacion([['role' => 'user', 'content' => '[Aviso interno del sistema] pregunta por la conciliación']]));
+$src = file_get_contents($base . '/api/ia_helpers.php');
+caso('plazo: sin fecha de solicitud no da días si mencionó conciliación', strpos($src, "'falta_dato' => 'fecha_solicitud_conciliacion'") !== false && strpos($src, "'no_ha_presentado_conciliacion'") !== false);
+caso('regla: contestar primero la pregunta urgente (faltas Art. 47-X)', strpos(IA_SYSTEM_PROMPT, 'CONTÉSTALA PRIMERO en ese mismo mensaje') !== false);
+caso('aviso de horario liberado es mensaje automático', ia_es_mensaje_automatico('Se liberó el horario que te había apartado para tu asesoría'));
+caso('cron de pago manda aviso de horario liberado', strpos(file_get_contents($base . '/api/cron_recordatorio_pago_pendiente.php'), "Se liberó el horario que te había apartado") !== false);
 
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

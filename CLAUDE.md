@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=168`, `sw.js ela-shell-v92`). Manda los 3 archivos.
+  (hoy `app.js?v=169`, `sw.js ela-shell-v93`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -108,6 +108,8 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   prescritos); se pagan con el salario ACTUAL. Prima de antigüedad: tope con el salario mínimo de la
   FECHA DEL DESPIDO (Arts. 162 y 486); zona libre frontera norte solo en el bot.
 - Bonos anuales ÷ 365 al salario diario. Ingreso variable: Art. 89.
+- Salarios caídos (Art. 48): tope 12 meses; después, interés SIMPLE 2% mensual sobre 15 meses de salario
+  (decisión del Lic. 29-nov, SUBIDO; el bot SÍ da la cifra con `calcular_salarios_caidos`). `app.js` del sistema también simple (v=169).
 - Conciliación PAUSA el plazo; tras la constancia corre lo que quedaba. Plazo de despido: 2 meses
   (Art. 518), siempre con `calcular_plazo_demanda`, nunca "60 días" a mano.
 - Jornada (reforma DOF 01-05-2026) gradual: 2026=48 h y 9 extra; 2027=46/9; 2028=44/10; 2029=42/11;
@@ -300,6 +302,13 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (~7 por semana), no el precio. Prioridad baja (todo se vende por WhatsApp; las páginas de Netlify no están
   publicadas en ningún lado, confirmado 28-nov): el correo que manda la página de Procedimiento dice "Documentos
   reales del juicio laboral" y el de Amparo manda a otro WhatsApp (55 7991 3025).
+- Bot (29-nov, SUBIDO, revisión del 27-nov, 20 casos marcados atendidos): candados `[horarios_sin_agenda]` (ofrece 3+ horas sin
+  consultar agenda), `[error_fijo:otra_ley]` + `[otra_ley_recortada]` (número de artículo de LSS/ISR/Constitución; el 123 sí),
+  `[anuncio_sin_hacer_recortado]`, `[plazo_sin_fecha_conciliacion]` (si mencionó conciliación, el plazo no da días hasta tener la
+  fecha de solicitud o `no_ha_presentado_conciliacion`); regla "contestar primero la duda urgente" (faltas Art. 47-X); Art. 89
+  sin "4 días"; revisor ya no marca "a mano" cifras de salarios caídos/plazo. `cron_recordatorio_pago_pendiente.php` (ya en
+  Ferozo, */10) ahora también avisa UNA vez "Se liberó el horario..." al que no pagó. Revisar en 2-3 días esas etiquetas en
+  ia_debug.log y que el aviso de horario liberado no moleste. Cron probado a mano 29-nov: corre sin error.
 - Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
   el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
   Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").

@@ -9,8 +9,10 @@ declare(strict_types=1);
 //   (12 meses) — pasado ese tope, ya NO se sigue sumando salario día por
 //   día.
 // - A partir del día 366, en vez de seguir acumulando salario, se genera
-//   un interés del 2% mensual, capitalizable (compuesto), sobre el
-//   importe de 15 meses de salario (15 × 30 días de salario diario).
+//   un interés del 2% mensual sobre el importe de 15 meses de salario
+//   (15 × 30 días de salario diario). Criterio del despacho (Lic. Rubén,
+//   29-nov-2026): interés SIMPLE (2% del importe de 15 meses por cada mes),
+//   que se capitaliza al momento del pago; no interés sobre interés.
 //
 // El resultado después del tope es un ESTIMADO — el monto final real
 // depende de cuándo concluya el juicio, que no se puede saber de
@@ -47,7 +49,7 @@ function calcular_salarios_caidos(string $fechaDespido, float $salarioDiario, ?s
     $diasExtras = $diasTranscurridos - 365;
     $mesesConInteres = (int)floor($diasExtras / 30);
     $importe15Meses = 15 * 30 * $salarioDiario;
-    $interesAcumulado = $importe15Meses * ((1.02 ** $mesesConInteres) - 1);
+    $interesAcumulado = $importe15Meses * 0.02 * $mesesConInteres;
     $totalEstimado = $baseTope365 + $interesAcumulado;
 
     return [
@@ -57,6 +59,6 @@ function calcular_salarios_caidos(string $fechaDespido, float $salarioDiario, ?s
         'meses_con_interes' => $mesesConInteres,
         'interes_acumulado_estimado' => round($interesAcumulado, 2),
         'total_estimado' => round($totalEstimado, 2),
-        'nota' => 'Después del día 365 ya no se suma salario día por día — cambia a un interés del 2% mensual compuesto sobre el importe de 15 meses de salario (Art. 48 LFT). Esto es un ESTIMADO: el monto final real depende de cuándo concluya el juicio.',
+        'nota' => 'Después del día 365 ya no se suma salario día por día — cambia a un interés simple del 2% mensual sobre el importe de 15 meses de salario (Art. 48 LFT), que se suma al momento del pago. Esto es un ESTIMADO: el monto final real depende de cuándo concluya el juicio.',
     ];
 }
