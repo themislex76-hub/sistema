@@ -309,7 +309,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   sin "4 días"; revisor ya no marca "a mano" cifras de salarios caídos/plazo. `cron_recordatorio_pago_pendiente.php` (ya en
   Ferozo, */10) ahora también avisa UNA vez "Se liberó el horario..." al que no pagó. Revisar en 2-3 días esas etiquetas en
   ia_debug.log y que el aviso de horario liberado no moleste. Cron probado a mano 29-nov: corre sin error.
-- **Bot, revisión del 28-nov (hecho 29-nov, falta SUBIR zip de 3 archivos):** límite de 30 mensajes ya no corta a quien
+- **Bot, revisión del 28-nov (SUBIDO 29-nov, 3 archivos):** límite de 30 mensajes ya no corta a quien
   quiere agendar/pagar (hasta 60); quien pide cédula/domicilio/datos del despacho recibe mensaje fijo "Por seguridad, esos
   datos los revisas directamente con el Lic. Rubén" y el bot se PAUSA (decisión del Lic.); candado de "cálculo gratis" ya
   no borra montos; candado `[despedida_sin_horarios]` (caso real + "aquí estoy/cuando quieras" sin horarios = se le pide
