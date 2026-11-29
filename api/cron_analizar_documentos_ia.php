@@ -81,6 +81,12 @@ foreach ($documentos as $doc) {
             ':aplicado' => $doc['aviso_ia_aplicado'],
             ':id' => $doc['id'],
         ]);
+        try { // (28 nov 2026) también la fecha del acuerdo (migración 079)
+            $pdo->prepare('UPDATE expediente_documentos d JOIN avisos_boletin a ON a.id = :aid SET d.ia_fecha_acuerdo = a.ia_fecha_acuerdo WHERE d.id = :id')
+                ->execute([':aid' => $doc['aviso_id'], ':id' => $doc['id']]);
+        } catch (\Throwable $e) {
+            error_log('ia_fecha_acuerdo (¿falta migración 079?): ' . $e->getMessage());
+        }
         // El resumen copiado también es información nueva para el Informe
         // Ejecutivo (lee expediente_documentos.ia_resumen) -- sin esto,
         // un documento sin etapa que llenar nunca quedaba reflejado ahí
@@ -128,7 +134,7 @@ foreach ($documentos as $doc) {
     // cuando sea, no necesariamente el mismo día de lo que acredita).
     $eventosDetectados = [];
     if ($resultado['etapa_sugerida']) {
-        $eventosDetectados[] = ['etapa' => $resultado['etapa_sugerida'], 'fecha' => $resultado['fecha_mencionada']];
+        $eventosDetectados[] = ['etapa' => $resultado['etapa_sugerida'], 'fecha' => $resultado['fecha_mencionada'], 'cita' => $resultado['cita'] ?? null];
     }
     foreach (($resultado['eventos_adicionales'] ?? []) as $ev) {
         $eventosDetectados[] = $ev;
@@ -139,12 +145,17 @@ foreach ($documentos as $doc) {
     foreach ($eventosDetectados as $ev) {
         if (ia_aplicar_etapa_sugerida(
             $pdo, (int)$doc['expediente_id'], $ev['etapa'], $ev['fecha'],
-            null, $etapas, $usuarioLog, "a partir de '{$doc['nombre_archivo']}'"
+            null, $etapas, $usuarioLog, "a partir de '{$doc['nombre_archivo']}'",
+            $ev['cita'] ?? null
         )) {
             $aplicado = true;
             $aplicados++;
         }
     }
+
+    // (29 nov 2026) Etapas que la IA quiso marcar sin cita que pruebe que ya ocurrió: no se marcan y
+    // quedan en "Actividad de la IA" para que el abogado las vea.
+    ia_registrar_eventos_rechazados($pdo, (int)$doc['expediente_id'], $resultado['eventos_rechazados'] ?? [], $usuarioLog, "a partir de '{$doc['nombre_archivo']}'");
 
     // (28 nov 2026) Audiencias señaladas y términos para nuestra parte -> Agenda,
     // Pendientes y push (ver ia_aplicar_agenda_y_terminos()). Sin fecha de respaldo:
@@ -176,6 +187,17 @@ foreach ($documentos as $doc) {
         ':cat_sug' => $categoriaSugerida,
         ':id' => $doc['id'],
     ]);
+
+    // (28 nov 2026) Fecha del acuerdo para el revisor de términos. Aparte, para
+    // que si falta la migración 079 no se caiga el análisis.
+    if (!empty($resultado['fecha_acuerdo']) && $resultado['fecha_acuerdo'] <= date('Y-m-d')) {
+        try {
+            $pdo->prepare('UPDATE expediente_documentos SET ia_fecha_acuerdo = :f WHERE id = :id')
+                ->execute([':f' => $resultado['fecha_acuerdo'], ':id' => $doc['id']]);
+        } catch (\Throwable $e) {
+            error_log('ia_fecha_acuerdo (¿falta migración 079?): ' . $e->getMessage());
+        }
+    }
     if ($categoriaSugerida) $sugerenciasCategoria++;
 
     // Mismo bump que en cron_analizar_acuerdos_ia.php: el resumen en sí ya
