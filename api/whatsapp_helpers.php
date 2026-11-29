@@ -58,6 +58,37 @@ function whatsapp_dentro_ventana_24h(PDO $pdo, string $telefono): bool
 // caption como "aquí está mi comprobante, YA PAGUÉ y nadie me contesta"
 // solo escalaba si de casualidad había una cita con pago pendiente
 // registrada; con esto, el propio texto del caption basta.
+/**
+ * (29-nov-2026, revisión 1802) true si el mensaje del cliente es para
+ * apartar o pagar la asesoría. Aunque ya haya pasado el límite de mensajes
+ * del día, a este cliente sí se le contesta: el límite cortó a alguien que
+ * pedía su cita "para el lunes de la otra semana, ya que tenga el dinero".
+ */
+function whatsapp_texto_es_de_agendar(string $texto): bool
+{
+    return preg_match(
+        '/\b(asesor[ií]a|horarios?|agendar|ag[eé]nd\w+|apart\w+|cita|link|liga|pagar|pago|pagu[eé]|llamada|lunes|martes|mi[eé]rcoles|jueves|viernes|ma[ñn]ana)\b/iu',
+        $texto
+    ) === 1;
+}
+
+/**
+ * (29-nov-2026, decisión del Lic. Rubén, revisión 1844) true si el cliente
+ * pide la cédula profesional, el domicilio del despacho u otros datos del
+ * despacho o del abogado. Por seguridad no se dan: se le contesta que eso lo
+ * revisa directo con el Lic. Rubén y se pausa el bot.
+ * No cuenta la "cédula de notificación" ni el domicilio del propio cliente o
+ * de su trabajo.
+ */
+function whatsapp_texto_pide_datos_despacho(string $texto): bool
+{
+    if (preg_match('/c[eé]dula\s+(profesional|del\s+(lic\w*|abogad\w*))|n[uú]mero\s+de\s+(su\s+|tu\s+)?c[eé]dula(?!\s+de\s+notific)|\b(su|tu)\s+c[eé]dula(?!\s+de\s+notific)/iu', $texto)) return true;
+    if (preg_match('/\b(domicilio|direcci[oó]n|ubicaci[oó]n)\s+(del\s+despacho|de\s+(su|sus|tu|tus)\s+(oficinas?|despacho)|de\s+ustedes|del\s+bufete|de\s+expertos)/iu', $texto)) return true;
+    if (preg_match('/\bd[oó]nde\s+(est[aá]n|se\s+ubican|quedan?|tienen|est[aá])\s+(ubicad\w+|sus?\s+(oficinas?|despacho)|el\s+despacho|las?\s+oficinas?|ustedes)/iu', $texto)) return true;
+    if (preg_match('/\b(rfc|datos|nombre\s+completo)\s+(del\s+(despacho|abogad\w*|licenciad\w*|lic\b)|de\s+ustedes)/iu', $texto)) return true;
+    return false;
+}
+
 function whatsapp_texto_parece_reclamo(string $texto): bool
 {
     return

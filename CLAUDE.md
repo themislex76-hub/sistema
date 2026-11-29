@@ -32,7 +32,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   Siguiente libre: 080.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (240 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (289 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -309,6 +309,14 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   sin "4 días"; revisor ya no marca "a mano" cifras de salarios caídos/plazo. `cron_recordatorio_pago_pendiente.php` (ya en
   Ferozo, */10) ahora también avisa UNA vez "Se liberó el horario..." al que no pagó. Revisar en 2-3 días esas etiquetas en
   ia_debug.log y que el aviso de horario liberado no moleste. Cron probado a mano 29-nov: corre sin error.
+- **Bot, revisión del 28-nov (hecho 29-nov, falta SUBIR zip de 3 archivos):** límite de 30 mensajes ya no corta a quien
+  quiere agendar/pagar (hasta 60); quien pide cédula/domicilio/datos del despacho recibe mensaje fijo "Por seguridad, esos
+  datos los revisas directamente con el Lic. Rubén" y el bot se PAUSA (decisión del Lic.); candado de "cálculo gratis" ya
+  no borra montos; candado `[despedida_sin_horarios]` (caso real + "aquí estoy/cuando quieras" sin horarios = se le pide
+  ofrecerlos; respeta "no me interesa" y citas vigentes); rescisión con causa de +30 días avisa Art. 52
+  (`fecha_causa_rescision`); cierre/recorte/fin de proyecto como despido → `[cierre_como_despido]`; Art. 37 → 53-III.
+  Revisor: no pide más cautela de tono (decisión del Lic.). Sin decidir (quedan igual): vacaciones negadas como
+  rescisión, sueldo facturado con IVA, horarios fuera de 11-18. Revisar en 2-3 días `[despedida_sin_horarios]` en ia_debug.log.
 - Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
   el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
   Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").

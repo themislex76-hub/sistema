@@ -2173,6 +2173,10 @@ const IA_TOOLS = [
                     'type' => 'number',
                     'description' => 'Días ya trabajados y no pagados antes de la baja (Art. 82 LFT) que la persona reporta. 0 si no aplica o no sabe.',
                 ],
+                'fecha_causa_rescision' => [
+                    'type' => 'string',
+                    'description' => 'Solo con modo="rescision": fecha (YYYY-MM-DD) en que ocurrió la causa imputable al patrón (ej. el día que le bajaron el sueldo). Sirve para revisar el plazo de 30 días del Art. 52. Si no la sabes, pregúntala; no la inventes.',
+                ],
                 'sdi' => [
                     'type' => 'number',
                     'description' => 'Salario Diario Integrado (SDI) REAL, solo si la persona te lo dio directamente de su recibo de nómina (ahí suele aparecer como "SDI", "salario diario integrado" o similar) -- NUNCA lo inventes ni lo calcules tú, y NUNCA lo confundas con el salario_diario simple. Si viene y es mayor al SDI mínimo que la herramienta calcularía sola (con solo aguinaldo y prima vacacional de ley), se usa este para las indemnizaciones de 90 días y de 20 días por año -- así no se subestima a alguien que de verdad tiene prestaciones por arriba del mínimo (vales de despensa, fondo de ahorro, comisiones regulares, etc.). Si no tienes este dato, deja el campo vacío/0 -- la herramienta calcula el mínimo de ley sola. REGLA DURA: si la persona mandó una foto o te transcribió su recibo de nómina y ahí aparece el SDI, SIEMPRE pásalo aquí -- nunca lo ignores y dejes que la herramienta calcule su propio mínimo cuando ya tienes el dato real.',
@@ -2498,6 +2502,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $yaInsistioConcepto = false;
     $yaInsistioErrorFijo = false;
     $yaInsistioHorarios = false;
+    $yaInsistioCierre = false;
+    $yaInsistioCierreVenta = false;
     // Herramientas que se llamaron de verdad en este turno (candado de
     // horarios ofrecidos sin consultar la agenda, revisión del 27-nov).
     $herramientasTurno = [];
@@ -2509,10 +2515,13 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     // calculadora de los últimos 30 días y en los resultados de las
     // herramientas de este turno (se van sumando abajo).
     $respaldoMontos = json_encode($mensajes, JSON_UNESCAPED_UNICODE);
+    $tieneCalculoPrevio = false;
     try {
         $stCalc = $pdo->prepare("SELECT calculo_json FROM calculos_liquidacion WHERE telefono = :t AND creado_en >= NOW() - INTERVAL 30 DAY");
         $stCalc->execute([':t' => $telefono]);
-        $respaldoMontos .= ' ' . implode(' ', $stCalc->fetchAll(PDO::FETCH_COLUMN));
+        $calculosPrevios = $stCalc->fetchAll(PDO::FETCH_COLUMN);
+        $tieneCalculoPrevio = (bool)$calculosPrevios;
+        $respaldoMontos .= ' ' . implode(' ', $calculosPrevios);
     } catch (Throwable $e) {
     }
 
@@ -2603,6 +2612,40 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     . " | [horarios_sin_agenda] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
                 $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                 $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ofrecía horarios sin consultar la agenda en este momento (los horarios de mensajes anteriores pueden ser de otro día o ya estar ocupados). Llama AHORA ofrecer_horarios_asesoria (con fecha_preferida si la persona pidió un día) y ofrece solo los horarios que te regrese. Escribe directo la respuesta completa al cliente.'];
+                continue;
+            }
+            // (29-nov-2026, revisión 1801/1809/1812/1820) Cierre, recorte o fin
+            // de proyecto tratados como "despido injustificado" sin explicar
+            // la otra vía (la regla ya estaba en el prompt y no la siguió).
+            $cierreTipo = ia_conversacion_cierre_o_proyecto($mensajes);
+            if (!$yaInsistioCierre && $ronda < $maxRondas - 1 && $cierreTipo !== null && ia_texto_despido_sin_otra_via($textoRonda)) {
+                $yaInsistioCierre = true;
+                file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                    . " | [cierre_como_despido:$cierreTipo] tel=$telefono\n", FILE_APPEND);
+                $instruccionCierre = $cierreTipo === 'proyecto'
+                    ? 'la persona dijo que se acabó el proyecto/obra o que su contrato era por obra o tiempo determinado, y lo trataste como despido injustificado sin más. Si todavía no sabes qué decía su contrato, pregúntalo. Explica los dos escenarios: si el contrato era por obra o tiempo determinado y de verdad se acabó, es terminación (Art. 53 fracc. III) y le toca su finiquito; si el trabajo sigue o los contratos se fueron renovando, podría tratarse como despido, y eso lo valora el Lic. Rubén con los contratos.'
+                    : 'la persona habló de cierre, recorte, reestructura o falta de liquidez, y lo trataste como despido injustificado sin más. Explica los dos escenarios: si el patrón invoca una causa del Art. 434 con el aviso o la autorización del Tribunal (Art. 435), es terminación y paga 3 meses + prima de antigüedad (Art. 436), sin 20 días por año; si solo la separan sin ese procedimiento, se trataría como despido. El estimado de 3 meses + prima de antigüedad + finiquito no cambia, pero no prometas salarios caídos. Si la empresa cierra por completo, di "terminación por cierre (Art. 436)", nunca "despido injustificado".';
+                $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $instruccionCierre . ' Conserva las cifras de la calculadora. Escribe directo la respuesta completa al cliente.'];
+                continue;
+            }
+            // (29-nov-2026, decisión del Lic.: "la prioridad es vender",
+            // revisión del 28-nov con ~22 ventas perdidas) Caso real y el bot
+            // se despide ("aquí estoy", "cuando quieras") sin ofrecer horarios.
+            if (!$yaInsistioCierreVenta && $ronda < $maxRondas - 1
+                && !array_intersect($herramientasTurno, ['ofrecer_horarios_asesoria', 'confirmar_horario_asesoria', 'consultar_cita_pago'])
+                && ia_texto_se_despide_sin_horarios($textoRonda)
+                && ($usoCalculoLiquidacion || $tieneCalculoPrevio || ia_conversacion_es_caso_real($mensajes))
+                && !ia_cliente_dijo_que_no($mensajes)
+                && !ia_telefono_tiene_cita_vigente($pdo, $telefono)) {
+                $yaInsistioCierreVenta = true;
+                file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                    . " | [despedida_sin_horarios] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                $comoCerrar = ia_texto_ofrece_horas(ia_ultimo_texto_bot($mensajes))
+                    ? 'Ya le habías dado horarios en tu mensaje anterior: NO repitas toda la lista; termina con UNA pregunta concreta y fácil ("¿te aparto el de mañana a las 12:00?"). Si vas a mencionar un horario, llama antes ofrecer_horarios_asesoria para confirmar que sigue libre.'
+                    : 'Llama AHORA ofrecer_horarios_asesoria (con fecha_preferida si dijo un día o cuándo tendrá el dinero) y termina con UNA pregunta concreta ("¿te aparto alguno?").';
+                $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: te despedías o dejabas la puerta abierta ("aquí estoy", "cuando quieras", "me escribes") sin ofrecer la asesoría, y esta persona tiene un caso real. Contesta lo que haya preguntado y cierra ofreciendo la asesoría telefónica de $499 con el Lic. Rubén Buerhend, con UNA frase de por qué le conviene en su caso (ej. revisarlo antes de firmar o de la conciliación). ' . $comoCerrar . ' Escribe directo la respuesta completa al cliente.'];
                 continue;
             }
             // No llamó ninguna herramienta — $textoRonda es la respuesta final.
@@ -2726,6 +2769,20 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                         && (int)($calc['antiguedad_anios_completos'] ?? 0) >= 2
                         && !ia_bot_pregunto_vacaciones_anteriores($mensajes)) {
                         $calc['aviso_vacaciones_anteriores'] = 'OJO: esta persona lleva ' . (int)$calc['antiguedad_anios_completos'] . ' años cumplidos y todavía no le preguntaste por las vacaciones de los años anteriores. Antes de dar este cálculo como completo, pregúntale en este mismo mensaje: "¿tomaste completas tus vacaciones de cada año, o te quedaron días sin tomar? ¿cuántos y de qué años?". Si ya te lo dijo claramente (que sí las tomó todas), ignora este aviso. Si te dice que le quedaron días, vuelve a calcular pasando la SUMA en dias_vacaciones_anteriores (la herramienta descarta sola los prescritos).';
+                    }
+                    // (29-nov-2026, revisión 1849) Rescisión con la causa de hace más
+                    // de 30 días (Art. 52): el bot igual dijo "tienes derecho a".
+                    $avisoRescision = ia_aviso_plazo_rescision($in);
+                    if ($avisoRescision !== null) {
+                        $calc['aviso_plazo_rescision'] = $avisoRescision;
+                    }
+                    // (29-nov-2026, revisión 1801/1809/1812/1820) cierre, recorte o
+                    // fin de proyecto calculados como despido sin explicar la otra vía.
+                    $cierreCalc = (($in['modo'] ?? 'despido') === 'despido') ? ia_conversacion_cierre_o_proyecto($mensajes) : null;
+                    if ($cierreCalc === 'cierre') {
+                        $calc['aviso_cierre_o_recorte'] = 'OJO: la persona habló de cierre, recorte, reestructura o falta de liquidez. No lo presentes como "despido injustificado" sin más: explica que si el patrón invoca una causa del Art. 434 con aviso o autorización del Tribunal (Art. 435) es terminación con 3 meses + prima de antigüedad (Art. 436), sin 20 días por año; y que si solo la separan sin ese procedimiento se trataría como despido. El estimado no cambia; no prometas salarios caídos. Si no sabes si cierra todo o solo la corrieron a ella, pregúntalo.';
+                    } elseif ($cierreCalc === 'proyecto') {
+                        $calc['aviso_cierre_o_recorte'] = 'OJO: la persona habló de fin de proyecto/obra o de contrato por obra o tiempo determinado. Si no sabes qué decía su contrato, pregúntalo. Explica los dos escenarios: si el contrato era por obra o tiempo determinado y de verdad terminó, es terminación (Art. 53 fracc. III) y le toca su finiquito; si el trabajo sigue o le fueron renovando contratos, podría tratarse como despido, y eso lo valora el Lic. Rubén con los contratos.';
                     }
                     $contenido = json_encode($calc, JSON_UNESCAPED_UNICODE);
                     $usoCalculoLiquidacion = true;
@@ -2974,6 +3031,16 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     // su propia instrucción. No depende de que la IA se acuerde: si el
     // texto que va a mandarse niega que el cálculo sea gratis, se
     // sustituye aquí mismo por un mensaje correcto, sin excepción.
+    // (29-nov-2026, revisión 1823, Tijuana) Si el mensaje ya trae montos
+    // (el cálculo sí se dio), solo se quita la frase que niega que sea
+    // gratis: antes se borraba TODO y el cliente recibía "cuéntame tu caso"
+    // después de haberlo contado.
+    if (ia_texto_niega_calculo_gratis($texto) && preg_match('/\$\s?\d/u', $texto)) {
+        $textoAntes = $texto;
+        $texto = ia_texto_quitar_frases_por_linea($texto, IA_RX_NIEGA_CALCULO_GRATIS);
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [calculo_gratis_recortado] tel=$telefono | antes=\"" . $textoAntes . "\" | despues=\"" . $texto . "\"\n", FILE_APPEND);
+    }
     if (ia_texto_niega_calculo_gratis($texto)) {
         file_put_contents(__DIR__ . '/ia_debug.log', date('c')
             . " | [calculo_gratis_bloqueado] tel=$telefono | texto_bloqueado=\"" . $texto . "\"\n", FILE_APPEND);
@@ -3193,6 +3260,14 @@ function ia_texto_error_fijo(string $texto): ?array
     if (preg_match('/art(?:[íi]culo|\.)?\s*67\b.{0,120}(extra|doble)|(extra|doble).{0,120}art(?:[íi]culo|\.)?\s*67\b/isu', $texto)) {
         return ['clave' => 'art67', 'instruccion' => 'citaste el Art. 67 para pagar horas extra. Desde la reforma DOF 01-05-2026 el Art. 67 solo dice que las horas del Art. 65 (siniestro o riesgo inminente) se pagan igual que las ordinarias. El tiempo extra se paga al doble por el Art. 66 y el que exceda el límite semanal al triple por el Art. 68. Corrige la cita.'];
     }
+    // (29-nov-2026, revisión 1817) "termina en la fecha pactada (Art. 37)":
+    // el 37 solo dice cuándo se puede pactar tiempo determinado; la
+    // terminación por vencimiento del término es el Art. 53 fracc. III.
+    if (preg_match('/art(?:[íi]culo|\.)?\s*37\b/iu', $texto)
+        && preg_match('/termin|venc|fecha\s+(exacta|pactada)|se\s+acab/iu', $texto)
+        && !preg_match('/art(?:[íi]culos?|s?\.)?\s*53\b|\b53\s+fracc/iu', $texto)) {
+        return ['clave' => 'art37', 'instruccion' => 'citaste el Art. 37 para decir que el contrato termina o vence. El Art. 37 solo dice en qué casos se puede pactar un tiempo determinado (naturaleza del trabajo, sustituir a otro trabajador, demás casos de la ley); la terminación por vencimiento del término o fin de la obra es el Art. 53 fracc. III. Corrige la cita.'];
+    }
     if (ia_texto_cita_otra_ley($texto)) {
         return ['clave' => 'otra_ley', 'instruccion' => 'citaste un número de artículo de otra ley (Ley del Seguro Social, Ley del ISR, Constitución o Ley Federal de los Trabajadores al Servicio del Estado). No tienes su texto: explica la regla SIN número de artículo (ej. "la Ley del Seguro Social obliga al patrón a inscribirte al IMSS"). Los artículos de la LFT sí puedes citarlos.'];
     }
@@ -3323,6 +3398,128 @@ function ia_conversacion_menciona_ciudad_frontera(array $mensajes): ?string
     return null;
 }
 
+/**
+ * (29-nov-2026, revisión 1849) Aviso para la IA sobre el plazo de 30 días
+ * del Art. 52 cuando calcula una rescisión; null si no aplica.
+ */
+function ia_aviso_plazo_rescision(array $in): ?string
+{
+    if (($in['modo'] ?? '') !== 'rescision') return null;
+    $causa = (string)($in['fecha_causa_rescision'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $causa)) {
+        return 'OJO: no pasaste fecha_causa_rescision. Antes de presentar este monto como algo a lo que tiene derecho, pregúntale en qué fecha pasó la causa (o desde cuándo): la rescisión solo se puede ejercer dentro de los 30 días siguientes (Art. 52). Mientras no lo sepas, preséntalo como escenario condicionado a estar dentro de ese plazo.';
+    }
+    $baja = (string)($in['fecha_baja'] ?? '');
+    $hoy = date('Y-m-d');
+    $hasta = (preg_match('/^\d{4}-\d{2}-\d{2}$/', $baja) && $baja < $hoy) ? $baja : $hoy;
+    $dias = (int)floor((strtotime($hasta) - strtotime($causa)) / 86400);
+    if ($dias <= 30) return null;
+    return "OJO: desde la causa ($causa) hasta " . ($hasta === $hoy ? 'hoy' : "la separación ($hasta)") . " pasaron $dias días. El Art. 52 da 30 días para separarse por rescisión. NO le digas que \"tiene derecho\" a los 3 meses + 20 días: dile que por la fecha el plazo de 30 días del Art. 52 podría ya haber pasado, que el Lic. Rubén revisa en la asesoría si todavía procede o qué otra vía tiene, y dale como seguro solo lo que no depende de la rescisión (finiquito). Ofrécele la asesoría.";
+}
+
+/**
+ * true si este teléfono tiene una asesoría apartada vigente (pendiente de
+ * pago para hoy o después) o pagada en los últimos 30 días / a futuro: ahí
+ * no se le insiste con horarios nuevos (revisión 1840).
+ */
+function ia_telefono_tiene_cita_vigente(PDO $pdo, string $telefono): bool
+{
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM citas_asesoria WHERE telefono = :t
+            AND ((estado = 'confirmada' AND fecha >= :hace30) OR (estado = 'pendiente_pago' AND fecha >= :hoy)) LIMIT 1");
+        $st->execute([':t' => $telefono, ':hace30' => date('Y-m-d', strtotime('-30 days')), ':hoy' => date('Y-m-d')]);
+        return (bool)$st->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/**
+ * Textos que escribió el CLIENTE (sin avisos internos ni resultados de
+ * herramientas), en orden.
+ */
+function ia_textos_del_cliente(array $mensajes): array
+{
+    $out = [];
+    foreach ($mensajes as $m) {
+        if (($m['role'] ?? '') !== 'user') continue;
+        $c = $m['content'] ?? null;
+        if (is_array($c)) {
+            $c = implode(' ', array_map(fn($b) => is_array($b) ? (string)(($b['type'] ?? 'text') === 'text' ? ($b['text'] ?? '') : '') : (string)$b, $c));
+        }
+        if (!is_string($c) || trim($c) === '' || strpos($c, '[Aviso interno del sistema') === 0) continue;
+        $out[] = $c;
+    }
+    return $out;
+}
+
+/** Último texto que escribió el bot antes de este turno ('' si no hay). */
+function ia_ultimo_texto_bot(array $mensajes): string
+{
+    for ($i = count($mensajes) - 1; $i >= 0; $i--) {
+        $m = $mensajes[$i];
+        if (($m['role'] ?? '') !== 'assistant') continue;
+        $c = $m['content'] ?? '';
+        if (is_array($c)) $c = implode(' ', array_map(fn($b) => is_array($b) ? (string)($b['text'] ?? '') : (string)$b, $c));
+        if (trim((string)$c) !== '') return (string)$c;
+    }
+    return '';
+}
+
+/**
+ * (29-nov-2026, revisión del 28-nov: ~22 ventas perdidas) true si el texto
+ * se despide o deja la puerta abierta ("aquí estoy", "cuando quieras", "me
+ * escribes") SIN ofrecer horarios ni preguntar si le aparta la asesoría.
+ */
+function ia_texto_se_despide_sin_horarios(string $texto): bool
+{
+    if (!preg_match('/aqu[ií]\s+(estoy|sigo|quedo|estar[eé]|andamos)|cuando\s+(quieras|gustes|decidas|lo\s+tengas|tengas|puedas|est[eé]s\s+list)|me\s+(vuelves\s+a\s+)?escrib(es|as)|quedo\s+al\s+pendiente|(estamos|quedamos)\s+en\s+contacto|que\s+te\s+vaya\s+bien|cualquier\s+(otra\s+)?(duda|cosa|pregunta)\b|me\s+avisas|av[ií]same/iu', $texto)) return false;
+    if (ia_texto_ofrece_horas($texto)) return false;
+    // Si el bot está preguntando algo (un dato, si le aparta horario), la
+    // plática sigue: no es despedida.
+    if (strpos($texto, '¿') !== false || strpos($texto, '?') !== false) return false;
+    return true;
+}
+
+/** true si el cliente cuenta un caso real (despido, adeudo, conciliación, etc.). */
+function ia_conversacion_es_caso_real(array $mensajes): bool
+{
+    foreach (ia_textos_del_cliente($mensajes) as $c) {
+        if (preg_match('/desp[ei]d|me\s+corri|nos\s+corri|corrieron|me\s+sacaron|liquidaci|finiquito|concilia|audiencia|demanda|rescisi|renunci|no\s+me\s+(han\s+)?pag|me\s+deben|nos\s+deben|imss|acta\s+administrativa|firmar|indemniza|me\s+quieren\s+(correr|sacar)|me\s+van\s+a\s+(correr|despedir|sacar)|descuent|hostiga|acoso/iu', $c)) return true;
+    }
+    return false;
+}
+
+/** true si el último mensaje del cliente dice claramente que no le interesa. */
+function ia_cliente_dijo_que_no(array $mensajes): bool
+{
+    $t = ia_textos_del_cliente($mensajes);
+    $ult = $t ? end($t) : '';
+    return preg_match('/no\s+(me\s+)?interesa|no,?\s+gracias|ya\s+no\s+(lo\s+)?(necesito|ocupo|quiero)|ya\s+(lo\s+)?resolv|ya\s+tengo\s+abogad|no\s+quiero|no\s+voy\s+a\s+(contratar|pagar)/iu', $ult) === 1;
+}
+
+/**
+ * (29-nov-2026, revisión 1801/1809/1812/1820) 'cierre' si el cliente habla
+ * de cierre, recorte, reestructura o falta de liquidez; 'proyecto' si dice
+ * que se acabó el proyecto/obra; null si nada de eso.
+ */
+function ia_conversacion_cierre_o_proyecto(array $mensajes): ?string
+{
+    $tipo = null;
+    foreach (ia_textos_del_cliente($mensajes) as $c) {
+        if (preg_match('/(van|vamos|va)\s+a\s+cerrar|cerr(ó|o|aron|ar[aá]n?)\s+(la\s+|el\s+)?(empresa|negocio|tienda|f[aá]brica|planta|sucursal|taller|local|restaurante)|cierre\s+(de\s+|del\s+)?(la\s+|el\s+)?(empresa|negocio|tienda|sucursal|planta|taller|local)|liquidez|recorte|reestructura|ya\s+no\s+(pueden|podemos)\s+pagar/iu', $c)) return 'cierre';
+        if (preg_match('/se\s+acab[oó]\s+(el\s+)?(proyecto|la\s+obra)|(fin|cierre|t[eé]rmino)\s+de(l)?\s+(los\s+)?(proyectos?|obra)|por\s+obra|por\s+proyecto|contrato\s+por\s+(tiempo|obra)/iu', $c)) $tipo = 'proyecto';
+    }
+    return $tipo;
+}
+
+/** true si el texto trata el caso como despido injustificado sin explicar la otra vía. */
+function ia_texto_despido_sin_otra_via(string $texto): bool
+{
+    return preg_match('/despido\s+injustificado/iu', $texto) === 1
+        && preg_match('/\b43[456]\b|terminaci[oó]n|por\s+obra|tiempo\s+determinado|53\s*fracc/iu', $texto) !== 1;
+}
+
 function ia_conversacion_menciona_conciliacion(array $mensajes): bool
 {
     foreach ($mensajes as $m) {
@@ -3448,11 +3645,9 @@ function ia_texto_niega_calculo_gratis(string $texto): bool
         return false;
     }
 
-    return preg_match(
-        '/ya\s+no\s+(manejamos|hacemos|ofrecemos|hay)\s+c[aá]lculos?|no\s+(ofrece|ofrecemos|manejamos|hacemos)\s+c[aá]lculos?|c[aá]lculo.{0,40}(es|forma)\s+parte\s+de.{0,20}asesor|c[aá]lculo.{0,25}(tiene|con)\s*(un\s*)?costo|c[aá]lculo.{0,25}no\s+es\s+gratis|para.{0,30}c[aá]lculo.{0,30}(pagar|asesor[ií]a)/iu',
-        $texto
-    ) === 1;
+    return preg_match(IA_RX_NIEGA_CALCULO_GRATIS, $texto) === 1;
 }
+const IA_RX_NIEGA_CALCULO_GRATIS = '/ya\s+no\s+(manejamos|hacemos|ofrecemos|hay)\s+c[aá]lculos?|no\s+(ofrece|ofrecemos|manejamos|hacemos)\s+c[aá]lculos?|c[aá]lculo.{0,40}(es|forma)\s+parte\s+de.{0,20}asesor|c[aá]lculo.{0,25}(tiene|con)\s*(un\s*)?costo|c[aá]lculo.{0,25}no\s+es\s+gratis|para.{0,30}c[aá]lculo.{0,30}(pagar|asesor[ií]a)/iu';
 
 /**
  * true si en algún mensaje del CLIENTE aparece que nunca tomó/disfrutó
@@ -3499,6 +3694,23 @@ function ia_bot_pregunto_vacaciones_anteriores(array $mensajes): bool
  * mejor un error que se queda y se registra en el log, que un mensaje en
  * blanco que deja al cliente sin respuesta.
  */
+/**
+ * Como ia_texto_quitar_oraciones() pero respeta los saltos de línea (los
+ * desgloses con montos vienen renglón por renglón, sin punto final): solo
+ * toca los renglones donde está la frase y deja intactos los demás.
+ */
+function ia_texto_quitar_frases_por_linea(string $texto, string $patron): string
+{
+    $lineas = preg_split('/\R/u', $texto);
+    $salida = [];
+    foreach ($lineas as $l) {
+        if (!preg_match($patron, $l)) { $salida[] = $l; continue; }
+        $l2 = ia_texto_quitar_oraciones($l, $patron);
+        if (!preg_match($patron, $l2)) $salida[] = $l2;
+    }
+    return trim(preg_replace('/\n{3,}/u', "\n\n", implode("\n", $salida)));
+}
+
 function ia_texto_quitar_oraciones(string $texto, string $patron): string
 {
     // "Art. 52", "fracc. X", "No. 3": el punto de la abreviatura NO es fin de
@@ -6346,6 +6558,8 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Decir que un trabajador de confianza puede ser despedido por pérdida de la confianza (Art. 185): es criterio del despacho advertirlo; no exijas matices de tono.\n"
         . "- Aguinaldo PROPORCIONAL con menos de 15 días: los 15 días del Art. 87 son por año completo; si trabajó parte del año, le toca la parte proporcional (ej. 13 días), eso es correcto.\n"
         . "- El aviso automático \"Por hoy ya platicamos bastante...\" (límite de mensajes del sistema) y los mensajes de seguimiento/recordatorio automáticos: no son respuestas del bot.\n"
+        . "- Tono DIRECTO al describir el caso (\"esto es despido injustificado\", \"es una causa de rescisión\") cuando el bot lo condiciona UNA vez en la conversación (\"si se acredita ante el Tribunal\", \"la estrategia la define el Lic. Rubén\"): es decisión del despacho (28-nov-2026, la prioridad es vender). No pidas repetir el condicional en cada mensaje ni pidas más cautela de tono. Sí marca un error de fondo (causa que no encaja, plazo vencido, cierre o fin de obra tratados como despido).\n"
+        . "- El mensaje fijo \"Por seguridad, esos datos los revisas directamente con el Lic. Rubén Buerhend\" ante quien pide cédula, domicilio u otros datos del despacho, y que el bot quede pausado: es decisión del despacho (29-nov-2026).\n"
         . "- Que el bot atienda o cobre la asesoría a una EMPRESA o patrón: el despacho sí asesora empresas.\n"
         . "- Que el bot ofrezca el DOCUMENTO MEMBRETADO con el cálculo (PDF de bajo costo): es un producto real y autorizado del despacho.\n"
         . "- Citar el Art. 48 para la indemnización de 3 meses: es correcto (el Art. 48 dice \"que se le indemnice con el importe de tres meses de salario\"); el Art. 50 aplica cuando el patrón se exime de reinstalar.\n"
