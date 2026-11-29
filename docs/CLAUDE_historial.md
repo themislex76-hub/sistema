@@ -4945,3 +4945,60 @@ cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 sema
   emplazamiento (orden), conciliación (fecha del despido), contestación (vencimiento calculado). Buenas: 628 contrarréplica, 780
   prevención, 463, constancias y convenio.
 - La auditoría integral ya tenía en su prompt los ejemplos del 780 y aun así fallaba: solo un candado en código lo resuelve.
+
+## 29-nov-2026 — Revisión del bot (rama claude/blissful-knuth-ad7fu4)
+- Revisión diaria del 27-nov: 20 casos (ids 1746-1783). Falsas alarmas del revisor: 1746 (la fórmula del
+  Art. 48 estaba bien; la cifra salió de `calcular_salarios_caidos`, que no se guarda en `calculos_liquidacion`),
+  1751, 1771, 1773. Ya cubiertos el 28-nov: 1760/1767 ("no tengo dinero"), rescisión con frase de condición.
+- Decisión del Lic.: intereses del Art. 48 = interés SIMPLE (2% mensual × meses sobre 15 meses de salario),
+  y el bot SÍ da la cifra. Cambiado en `salarios_caidos_calculadora.php` y en `assets/app.js` (v=169, sw v93).
+- Arreglos: candado de horarios sin consultar agenda (caso 1783), artículos de otras leyes (1775), "voy a
+  confirmar" recortado (1780), plazo sin fecha de conciliación (1769), contestar primero la duda urgente
+  (1751/1756), Art. 89 sin "4 días" (1778), revisor sin falsas alarmas de "a mano", aviso "Se liberó el horario"
+  en `cron_recordatorio_pago_pendiente.php` (1766/1769; el cron ya estaba en Ferozo cada 10 min).
+- Todo SUBIDO por el Lic. y las 20 revisiones marcadas 'atendida' en phpMyAdmin. 256 pruebas pasan.
+
+## 29-nov-2026 — Revisión diaria del bot del 28-nov (rama claude/elegant-meitner-h834jh)
+- Al empezar se fusionó `claude/blissful-knuth-ad7fu4` (revisión 27-nov, intereses Art. 48; ya contenía las demás ramas).
+- `bot_revisiones_list.php`: 71 conversaciones del 28-nov, 40 con hallazgos (+1786 del 27-nov). Ojo: las reglas de cierre
+  del 28-nov se subieron esa tarde, así que buena parte fue con el bot anterior.
+- Aprobado por el Lic. y SUBIDO (ia_helpers.php, whatsapp_helpers.php, whatsapp_procesar.php):
+  - A1 (1802): el límite de 30 mensajes/24 h cortó a un cliente que pedía su cita "para el lunes ya que tenga el dinero".
+    `whatsapp_texto_es_de_agendar()`: si el mensaje es de horario/pago/asesoría se contesta hasta 60; el aviso de límite
+    se manda una vez en 24 h (antes solo exactamente en el mensaje 31).
+  - Datos del despacho (1844, cliente pidió 3 veces la cédula y no pagó). Decisión del Lic.: NO se dan cédula, domicilio
+    ni datos; `whatsapp_texto_pide_datos_despacho()` antes de la IA: mensaje fijo "Por seguridad, esos datos los revisas
+    directamente con el Lic. Rubén Buerhend...", pausa el bot y push (`[datos_despacho_pausado]`). No cuenta "cédula de
+    notificación" ni el domicilio del cliente. Probado en vivo: OK y push llegó.
+  - A2 (1823 Tijuana): el candado de "cálculo gratis" reemplazaba TODO el mensaje (con montos) por "cuéntame tu caso". Ahora
+    si hay montos solo quita la frase (`ia_texto_quitar_frases_por_linea`, `IA_RX_NIEGA_CALCULO_GRATIS`, log `[calculo_gratis_recortado]`).
+  - B (~22 ventas perdidas: "aquí estoy", "cuando quieras", "me escribes"): candado `[despedida_sin_horarios]` en el ciclo;
+    exige caso real (cálculo o palabras de despido/adeudo/conciliación), sin "¿", sin "no me interesa", sin cita vigente
+    (`ia_telefono_tiene_cita_vigente`: pagada en 30 días o pendiente a futuro). Si el mensaje anterior ya traía horarios,
+    pide UNA pregunta concreta en vez de repetir la lista.
+  - C4 (1849): rescisión con baja de sueldo del 11-sep presentada como "tienes derecho". Param nuevo
+    `fecha_causa_rescision` y `ia_aviso_plazo_rescision()` (Art. 52, 30 días; sin fecha pide preguntarla).
+  - C5 (1801, 1809, 1812, 1820): cierre/recorte/liquidez/fin de proyecto tratados como despido. `ia_conversacion_cierre_o_proyecto()`
+    + aviso en el resultado de la calculadora + candado `[cierre_como_despido:...]` (Arts. 434-436 / 53 fracc. III).
+  - C6 (1817): Art. 37 citado para "termina en la fecha pactada" → `ia_texto_error_fijo` clave `art37` (es 53 fracc. III).
+  - 10: el revisor ya no pide más cautela de tono (decisión del Lic.: prioridad vender) ni marca el mensaje fijo de datos.
+  - Arts. 37, 52, 53 y 436 verificados contra `sql/migraciones/070b_lft_articulos_datos.sql` (DOF 14-05-2026).
+- Sin decidir por el Lic. (no se tocaron): vacaciones negadas como causa análoga de rescisión (Art. 51-X, caso 1833);
+  sueldo facturado con IVA (1828); horarios fuera de 11-18 para quien trabaja 10:30-20:00 (1852).
+- Descartadas: 1813, 1824/1835 (Art. 110 30% ya en prompt), 1840.
+- Las 41 revisiones (1786-1852) se marcaron `atendida` por SQL (41 filas, resuelto_por=1).
+- Pruebas: 289 casos.
+
+## Cursos: speech para lives/videos y cierre de la conversación "cursos" (28-29 nov 2026)
+- Speech aprobado para usar (sin "solo hoy", sin prometer formatos salvo Actas):
+  - Video (30-40 s): "¿Estudias derecho, eres pasante o acabas de salir y te da miedo pararte en tu primera audiencia
+    laboral? Te enseño a litigar el juicio laboral paso a paso: conciliación, demanda, audiencias, pruebas, sentencia y
+    ejecución, con jurisprudencia de la Corte aplicada a casos reales. Tengo tres cursos: Nuevo Procedimiento Laboral,
+    Amparo en materia del trabajo y Actas Administrativas, que trae 6 formatos listos. Compras cualquiera por $299 y te
+    regalo los otros dos: pagas uno y te llevas los tres, acceso de por vida. Escríbeme al WhatsApp 56 5273 6263."
+  - Live (15 s, repetir cada 15-20 min): "Si estudias derecho o ya eres abogado: compra cualquiera de mis cursos
+    (procedimiento laboral, amparo o actas) por $299 y te regalo los otros dos. WhatsApp 56 5273 6263."
+  - Consejos: abrir con la pregunta del miedo, número en pantalla/comentario fijado, un ejemplo real del contenido.
+- Decisiones del Lic.: promoción no retroactiva; revisión diaria marca ventas de cursos perdidas; todo se vende por
+  WhatsApp (páginas de Netlify no publicadas). Paquete $399 queda como plan B (commit 9c76331).
+- 29-nov: esta rama (hopeful-carson) fusionó todas las demás ramas (293 pruebas OK) antes de borrar la conversación.
