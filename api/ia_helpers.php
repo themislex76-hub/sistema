@@ -1045,7 +1045,10 @@ memoria — es la fuente más común de errores):
     no sabes cuántos días trabaja a la semana, pregúntaselo antes de
     convertir. Error real (23-nov-2026): dividió entre 5 los días
     trabajados y le dio a la persona un estimado de $180,144.66, muy
-    inflado. Si el patrón o la persona dicen otra cifra diaria, explícale
+    inflado. Al explicárselo a la persona, NO digas que el Art. 89 habla
+    de "4 días o más": el Art. 89 solo dice que el salario semanal se
+    divide entre siete; lo de los 4 días es criterio del despacho (caso
+    real 27-nov-2026). Si el patrón o la persona dicen otra cifra diaria, explícale
     que la ley divide el salario semanal entre 7. (Esto sustituye una
     regla anterior del bot que decía dividir entre los días trabajados.)
     REGLA DURA — SDI real de un recibo de nómina: si la persona te manda
@@ -1508,6 +1511,17 @@ mejor que mencionarla en cada respuesta.
   el mensaje donde das el estimado; si todavía no hay estimado, después de
   tu segundo mensaje de orientación. No la dejes para "más adelante" (caso
   real 27-nov-2026: 8 casos reales terminaron sin que se ofreciera).
+- REGLA DURA (revisión del 27-nov-2026, 2 casos reales): si la persona te
+  hace una pregunta URGENTE de qué hacer ("¿si falto 3 días lo toman como
+  abandono?", "¿firmo?", "¿me presento mañana?", "¿qué hago con lo que me
+  descuentan?"), CONTÉSTALA PRIMERO en ese mismo mensaje, corto y claro, y
+  DESPUÉS ofrece la asesoría o los horarios. Nunca respondas solo con
+  horarios ignorando su pregunta: se siente ignorada y no compra. Faltas:
+  el Art. 47 fracc. X LFT dice que tener más de tres faltas de asistencia en
+  un período de treinta días, sin permiso del patrón o sin causa
+  justificada, es causa de despido justificado (sin indemnización);
+  dile que no falte sin permiso, que si no puede ir deje por escrito el
+  motivo, y que no firme nada antes de hablar con el Lic. Rubén.
 - REGLA DURA: si el cliente te dice que NINGUNO de los horarios que le
   ofreciste le funciona por su propio horario (trabajo, escuela, etc. —
   no porque el sistema se haya quedado sin horarios), NUNCA le digas que
@@ -2136,7 +2150,7 @@ const IA_TOOLS = [
                 ],
                 'salario_diario' => [
                     'type' => 'number',
-                    'description' => 'Salario diario en pesos mexicanos. Si la persona te dio un salario mensual o quincenal, conviértelo tú a diario (mensual/30, quincenal/15). Si te dio un salario SEMANAL y trabaja 4 días o más a la semana, divídelo entre 7 (Art. 89 LFT); si trabaja menos de 4 días a la semana, usa lo que le pagan por día trabajado -- ver REGLA DURA correspondiente.',
+                    'description' => 'Salario diario en pesos mexicanos. Si la persona te dio un salario mensual o quincenal, conviértelo tú a diario (mensual/30, quincenal/15). Si te dio un salario SEMANAL y trabaja 4 días o más a la semana, divídelo entre 7 (criterio del despacho; el Art. 89 LFT solo dice que el salario semanal se divide entre siete); si trabaja menos de 4 días a la semana, usa lo que le pagan por día trabajado -- ver REGLA DURA correspondiente.',
                 ],
                 'tipo' => [
                     'type' => 'string',
@@ -2185,6 +2199,10 @@ const IA_TOOLS = [
                     'type' => 'string',
                     'description' => 'Fecha en que se emitió su Constancia de No Conciliación, o en que se dio por concluido el trámite (YYYY-MM-DD), si ya la tiene. Cadena vacía si el trámite de conciliación sigue en curso o no ha iniciado.',
                 ],
+                'no_ha_presentado_conciliacion' => [
+                    'type' => 'boolean',
+                    'description' => 'true SOLO si la persona dijo expresamente que todavía NO ha presentado solicitud de conciliación (ni tiene cita, citatorio o audiencia en el Centro). Si mencionó una cita, citatorio o audiencia de conciliación, NO lo pongas: pregúntale la fecha en que presentó la solicitud y pásala en fecha_solicitud_conciliacion.',
+                ],
             ],
             'required' => ['fecha_despido'],
         ],
@@ -2223,7 +2241,7 @@ const IA_TOOLS = [
                 ],
                 'salario_diario' => [
                     'type' => 'number',
-                    'description' => 'Salario diario en pesos mexicanos. Si la persona te dio un salario mensual o quincenal, conviértelo tú a diario (mensual/30, quincenal/15). Si te dio un salario SEMANAL y trabaja 4 días o más a la semana, divídelo entre 7 (Art. 89 LFT); si trabaja menos de 4 días a la semana, usa lo que le pagan por día trabajado -- ver REGLA DURA correspondiente.',
+                    'description' => 'Salario diario en pesos mexicanos. Si la persona te dio un salario mensual o quincenal, conviértelo tú a diario (mensual/30, quincenal/15). Si te dio un salario SEMANAL y trabaja 4 días o más a la semana, divídelo entre 7 (criterio del despacho; el Art. 89 LFT solo dice que el salario semanal se divide entre siete); si trabaja menos de 4 días a la semana, usa lo que le pagan por día trabajado -- ver REGLA DURA correspondiente.',
                 ],
             ],
             'required' => ['fecha_despido', 'salario_diario'],
@@ -2479,6 +2497,10 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $yaInsistioMontos = false;
     $yaInsistioConcepto = false;
     $yaInsistioErrorFijo = false;
+    $yaInsistioHorarios = false;
+    // Herramientas que se llamaron de verdad en este turno (candado de
+    // horarios ofrecidos sin consultar la agenda, revisión del 27-nov).
+    $herramientasTurno = [];
     // Links de pago que regresaron las herramientas en este turno (ver el
     // candado de ia_texto_asegurar_links_pago más abajo).
     $linksPagoTurno = [];
@@ -2569,6 +2591,20 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problemaTexto['instruccion'] . ' Escribe directo la respuesta completa al cliente, sin mencionar esta corrección.'];
                 continue;
             }
+            // Revisión del 27-nov-2026 (caso 1783): le repitió a la clienta
+            // los horarios que le había dado DOS DÍAS antes como si fueran
+            // "de hoy". Si el texto ofrece 3 o más horas y en este turno no
+            // se consultó la agenda, se le pide una vez que la consulte.
+            if (!$yaInsistioHorarios && $ronda < $maxRondas - 1
+                && !array_intersect($herramientasTurno, ['ofrecer_horarios_asesoria', 'confirmar_horario_asesoria', 'consultar_cita_pago'])
+                && ia_texto_ofrece_horas($textoRonda)) {
+                $yaInsistioHorarios = true;
+                file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                    . " | [horarios_sin_agenda] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ofrecía horarios sin consultar la agenda en este momento (los horarios de mensajes anteriores pueden ser de otro día o ya estar ocupados). Llama AHORA ofrecer_horarios_asesoria (con fecha_preferida si la persona pidió un día) y ofrece solo los horarios que te regrese. Escribe directo la respuesta completa al cliente.'];
+                continue;
+            }
             // No llamó ninguna herramienta — $textoRonda es la respuesta final.
             break;
         }
@@ -2608,6 +2644,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
         $toolResults = [];
         foreach ($toolUseBlocks as $bloque) {
             $in = $bloque['input'] ?? [];
+            $herramientasTurno[] = (string)($bloque['name'] ?? '');
             if ($bloque['name'] === 'calcular_sdi_con_variable') {
                 $sdiVariable = calcular_sdi_con_variable(
                     (float)($in['salario_diario_fijo'] ?? 0),
@@ -2729,9 +2766,22 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 // Caso real (16-nov-2026): el cliente dijo "ya fui a
                 // conciliación y el 2 de diciembre tengo la audiencia" y el
                 // bot le calculó el plazo como si no hubiera iniciado nada.
+                // Revisión del 27-nov-2026 (caso 1769): tenía cita de
+                // conciliación el 11-dic y el bot igual le dio "vence el 5 de
+                // enero" sin preguntar. Ahora, si mencionó conciliación y no
+                // hay fecha de solicitud ni dijo expresamente que no la ha
+                // presentado, la herramienta NO regresa fecha ni días: solo
+                // pide preguntar la fecha de la solicitud.
                 if ($plazo !== null && trim((string)($in['fecha_solicitud_conciliacion'] ?? '')) === ''
+                    && empty($in['no_ha_presentado_conciliacion'])
                     && ia_conversacion_menciona_conciliacion($mensajes)) {
-                    $plazo['aviso_conciliacion'] = 'OJO: la persona mencionó en la conversación conciliación, un citatorio, una audiencia o una constancia. Este cálculo supone que NO ha presentado solicitud de conciliación. Si ya la presentó, NO le des este plazo: pregúntale la fecha en que presentó la solicitud (y si ya le dieron la Constancia de No Conciliación, su fecha) y vuelve a calcular con esos datos. Nunca le digas que todavía tiene que presentar su solicitud si ya dijo que fue a conciliación.';
+                    $usoCalculoPlazo = false;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [plazo_sin_fecha_conciliacion] tel=$telefono\n", FILE_APPEND);
+                    $plazo = [
+                        'falta_dato' => 'fecha_solicitud_conciliacion',
+                        'instruccion' => 'La persona mencionó conciliación, un citatorio, una audiencia o una constancia. NO le des fecha límite ni días restantes todavía: la solicitud de conciliación pausa el plazo de 2 meses, así que sin esa fecha cualquier número sería incorrecto. Pregúntale en qué fecha presentó su solicitud en el Centro de Conciliación (y si ya le dieron la Constancia de No Conciliación, su fecha) y vuelve a llamar esta herramienta con esas fechas. Si te dice que en realidad NO ha presentado nada, llámala con no_ha_presentado_conciliacion = true. Mientras tanto puedes seguir con lo demás (estimado, asesoría).',
+                    ];
                 }
                 $contenido = $plazo !== null
                     ? json_encode($plazo, JSON_UNESCAPED_UNICODE)
@@ -2958,6 +3008,23 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
         file_put_contents(__DIR__ . '/ia_debug.log', date('c')
             . " | [jurisprudencia_sin_herramienta_recortada] tel=$telefono | antes=\"" . $textoAntes . "\" | despues=\"" . $texto . "\"\n", FILE_APPEND);
     }
+    // (29-nov-2026, caso 1780) "Voy a confirmar el artículo exacto antes de
+    // darte el dato preciso." llegó así al cliente: el candado de arriba solo
+    // insiste una vez. Si el texto final sigue anunciando, se quita esa frase.
+    if (ia_texto_anuncia_sin_hacer($texto)) {
+        $textoAntes = $texto;
+        $texto = ia_texto_quitar_oraciones($texto, '/\b(d[eé]jame|perm[ií]teme|voy a|ahorita te|en un momento te)\s+(lo\s+|te\s+lo\s+)?(calcul|confirm|verific|revis|consult|chec|sac)\w*/iu');
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [anuncio_sin_hacer_recortado] tel=$telefono | antes=\"" . $textoAntes . "\" | despues=\"" . $texto . "\"\n", FILE_APPEND);
+    }
+    if (ia_texto_cita_otra_ley($texto)) {
+        $textoAntes = $texto;
+        $texto = preg_replace('/\s*\((?:art[íi]culos?|arts?\.)\s*\d+[^)]{0,60}\)/iu', '', $texto);
+        $texto = ia_texto_quitar_numero_otra_ley($texto);
+        $texto = preg_replace('/  +/u', ' ', $texto);
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [otra_ley_recortada] tel=$telefono | antes=\"" . $textoAntes . "\" | despues=\"" . $texto . "\"\n", FILE_APPEND);
+    }
     if (ia_texto_afirma_exencion_isr($texto)) {
         $textoAntes = $texto;
         $texto = ia_texto_quitar_oraciones($texto, '/\d+\s*veces\s+(la\s+)?UMA|UMA\b.{0,60}exen|exent\w*.{0,60}\bUMA\b|(probable|probablemente|seguro|seguramente)[^.]{0,40}(quede|est[eé])[^.]{0,20}exent/iu');
@@ -3126,10 +3193,78 @@ function ia_texto_error_fijo(string $texto): ?array
     if (preg_match('/art(?:[íi]culo|\.)?\s*67\b.{0,120}(extra|doble)|(extra|doble).{0,120}art(?:[íi]culo|\.)?\s*67\b/isu', $texto)) {
         return ['clave' => 'art67', 'instruccion' => 'citaste el Art. 67 para pagar horas extra. Desde la reforma DOF 01-05-2026 el Art. 67 solo dice que las horas del Art. 65 (siniestro o riesgo inminente) se pagan igual que las ordinarias. El tiempo extra se paga al doble por el Art. 66 y el que exceda el límite semanal al triple por el Art. 68. Corrige la cita.'];
     }
+    if (ia_texto_cita_otra_ley($texto)) {
+        return ['clave' => 'otra_ley', 'instruccion' => 'citaste un número de artículo de otra ley (Ley del Seguro Social, Ley del ISR, Constitución o Ley Federal de los Trabajadores al Servicio del Estado). No tienes su texto: explica la regla SIN número de artículo (ej. "la Ley del Seguro Social obliga al patrón a inscribirte al IMSS"). Los artículos de la LFT sí puedes citarlos.'];
+    }
     if (preg_match('/\b(aviso|mensaje|instrucci[oó]n)\s+(interno\s+)?del\s+sistema\b|\baviso\s+interno\b/iu', $texto)) {
         return ['clave' => 'aviso_sistema', 'instruccion' => 'le mencionaste al cliente un "aviso/mensaje del sistema". Esos avisos son internos y el cliente nunca los ve: síguelos sin mencionarlos jamás.'];
     }
     return null;
+}
+
+/**
+ * (29-nov-2026, caso 1775 "Art. 15 fracc. I de la Ley del Seguro Social")
+ * true si el texto cita un NÚMERO de artículo de otra ley (LSS, LISR,
+ * Constitución, LFTSE). El Art. 123 constitucional (Apartado A/B) se permite.
+ * No cuenta si entre el artículo y la ley aparece la LFT ("Art. 162 LFT y
+ * la Ley del Seguro Social").
+ */
+function ia_texto_cita_otra_ley(string $texto): bool
+{
+    $ley = '(LSS|LISR|LFTSE|IMSS|Ley\s+del\s+(Seguro\s+Social|Impuesto\s+sobre\s+la\s+Renta|ISR)|Ley\s+Federal\s+de\s+los\s+Trabajadores\s+al\s+Servicio|Constituci[oó]n|constitucional)';
+    $art = '(art[íi]culos?|arts?\.)\s*(\d+)';
+    $patrones = [
+        '/' . $art . '([^\n]{0,45}?)\b' . $ley . '/iu',
+        '/\b' . $ley . '([^.\n]{0,25}?)' . $art . '/iu',
+    ];
+    foreach ($patrones as $i => $p) {
+        if (!preg_match_all($p, $texto, $mm, PREG_SET_ORDER)) continue;
+        foreach ($mm as $m) {
+            $num = $i === 0 ? $m[2] : $m[5];
+            $entre = $m[3];
+            if ($num === '123') continue;
+            if (preg_match('/\bLFT\b|Ley\s+Federal\s+del\s+Trabajo|art[íi]culo|arts?\./iu', $entre)) continue;
+            // "inscribirte al IMSS (Art. 15...)" sí; "Art. 132 ... ante el IMSS" de la LFT no:
+            if (preg_match('/IMSS/u', $m[0]) && !preg_match('/\b(LSS|Ley\s+del\s+Seguro)/iu', $m[0])) continue;
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Quita "el Art. 15 fracc. I de" antes de "la Ley del Seguro Social" (y otras leyes), dejando la regla sin número. */
+function ia_texto_quitar_numero_otra_ley(string $texto): string
+{
+    // "la Ley del Seguro Social, artículo 15, obliga" -> "la Ley del Seguro Social obliga"
+    $texto = preg_replace('/\b(LSS|LISR|LFTSE|Ley\s+del\s+Seguro\s+Social|Ley\s+del\s+(?:Impuesto\s+sobre\s+la\s+Renta|ISR)|Constituci[oó]n)\s*(?:,\s*|\s+en\s+su\s+|\s*\(\s*)(?:art[íi]culos?|arts?\.)\s*(?!123\b)\d+(?:\s*,?\s*fracc?(?:i[oó]n|\.)\s*[IVXLC]+)?\s*[,)]?/iu', '$1', $texto) ?? $texto;
+    return preg_replace_callback(
+        '/\b(el|del|al|en\s+el|conforme\s+al)?\s*\b(?:art[íi]culos?|arts?\.)\s*(?!123\b)\d+(?:\s*,?\s*(?:fracc?(?:i[oó]n|\.)|inciso)\s*[\wIVXLC]+\)?)?\s*(?:de\s+la|del|de)?\s*(?=(?:la\s+)?(?:LSS|LISR|LFTSE|Ley\s+del\s+(?:Seguro|Impuesto|ISR)|Ley\s+Federal\s+de\s+los|Constituci))/iu',
+        function ($m) {
+            $pre = strtolower(trim((string)($m[1] ?? '')));
+            $map = ['el' => 'la ', 'del' => 'de la ', 'al' => 'a la ', 'en el' => 'en la ', 'conforme al' => 'conforme a la '];
+            return $pre !== '' ? ($map[preg_replace('/\s+/', ' ', $pre)] ?? '') : 'la ';
+        },
+        $texto
+    ) ?? $texto;
+}
+
+/**
+ * (29-nov-2026, caso 1783) true si el texto OFRECE 3 o más horas distintas
+ * como horarios disponibles ("12:00, 1:00, 3:00 pm... ¿cuál te acomoda?").
+ * "De lunes a viernes de 11:00 a 6:00 pm" (2 horas) no cuenta.
+ */
+function ia_texto_ofrece_horas(string $texto): bool
+{
+    if (!preg_match('/horario|disponib|te\s+acomoda|prefieres|libre/iu', $texto)) return false;
+    if (!preg_match_all('/\b(\d{1,2})(?::(\d{2}))?\s*(?=(?:,|y|o|\s)*(?:\d{1,2}(?::\d{2})?\s*)*(a\.?\s?m\.?|p\.?\s?m\.?|hrs?\b|horas\b))|\b(\d{1,2}):(\d{2})\b/iu', $texto, $m, PREG_SET_ORDER)) return false;
+    $horas = [];
+    foreach ($m as $x) {
+        $h = $x[1] !== '' ? $x[1] : ($x[4] ?? '');
+        $min = $x[1] !== '' ? ($x[2] ?? '') : ($x[5] ?? '');
+        if ($h === '' || (int)$h > 24) continue;
+        $horas[(int)$h . ':' . ($min === '' ? '00' : $min)] = true;
+    }
+    return count($horas) >= 3;
 }
 
 function ia_texto_anuncia_sin_hacer(string $texto): bool
@@ -3191,8 +3326,14 @@ function ia_conversacion_menciona_ciudad_frontera(array $mensajes): ?string
 function ia_conversacion_menciona_conciliacion(array $mensajes): bool
 {
     foreach ($mensajes as $m) {
-        if (($m['role'] ?? '') !== 'user' || !is_string($m['content'] ?? null)) continue;
-        if (preg_match('/concilia|citatorio|audiencia|constancia de no|centro de conciliaci/iu', $m['content'])) return true;
+        if (($m['role'] ?? '') !== 'user') continue;
+        $c = $m['content'] ?? null;
+        if (is_array($c)) {
+            // Mensajes con varias partes (texto + imagen/audio transcrito).
+            $c = implode(' ', array_map(fn($b) => is_array($b) ? (string)($b['text'] ?? '') : (string)$b, $c));
+        }
+        if (!is_string($c) || strpos($c, '[Aviso interno del sistema') === 0) continue;
+        if (preg_match('/concilia|citatorio|audiencia|constancia de no|centro de conciliaci/iu', $c)) return true;
     }
     return false;
 }
@@ -6070,6 +6211,7 @@ function ia_es_mensaje_automatico(string $texto): bool
         . '|Tu asesoría con el abogado es en 1 hora'
         . '|Te recordamos que nuestro horario de atención'
         . '|¡No se te vaya a ir tu horario!'
+        . '|^\s*Se liberó el horario que te había apartado'
         . '|^\\W*PDF de cálculo de liquidación enviado'
         . '|^\s*Por hoy ya platicamos bastante'
         . '|vi que te interesó el curso \*/u',
@@ -6150,7 +6292,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
             . implode("\n", array_map(fn($c) => '- [' . substr((string)$c['creado_en'], 11, 5) . '] total $' . number_format((float)$c['monto_total'], 2)
                 . ($c['detalle'] ? ' | ' . $c['detalle'] : ''), $calculos));
     } else {
-        $contenido .= "\n\n(Ese día la calculadora oficial NO registró ningún cálculo para este teléfono: si el bot dio montos en pesos de finiquito/indemnización ese día, salieron de un cálculo anterior o los hizo a mano.)";
+        $contenido .= "\n\n(Ese día la calculadora de LIQUIDACIÓN no registró ningún cálculo para este teléfono. OJO (29-nov-2026): las herramientas de salarios caídos (calcular_salarios_caidos) y de plazo para demandar (calcular_plazo_demanda) NO se guardan aquí, así que sus cifras nunca aparecen en este registro. NO marques \"cálculo a mano\" solo por esto: si el bot repite una cifra que ya dio antes en la conversación, o da salarios caídos/intereses del Art. 48 o un plazo, es normal. Solo márcalo si la cifra de finiquito/indemnización es NUEVA y no aparece antes en la conversación.)";
     }
 
     // 27-nov-2026 (prioridad del despacho: vender): estado real de la
