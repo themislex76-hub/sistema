@@ -258,7 +258,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   reabrir el término: CORRIDO, la réplica volvió a la lista (vence 30-nov). Contestación → 18-nov y Emplazamiento borrado
   (decisión del Lic., SQL corrido 29-nov). Zip de 6 archivos SUBIDO 29-nov. Revisión de otras etapas llenadas por la IA
   (SQL del historial): sospechosas 388 y 628 (contrarréplica desde boletín), 18929 (amparo 2025 antes de sentencia 2026),
-  242 (manifestaciones), 300 y 780 (auditoría). Pendiente: el Lic. pega el texto completo para decidir cuáles se borran. Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
+  242 (manifestaciones), 300 y 780 (auditoría). Texto completo revisado: 12 fechas malas (18929 x2 de OTRO asunto, 242 x3,
+  300 x3, 388 contrarréplica, 780 x3; 628 y 780 prevención bien). SQL dado para borrarlas; 388: el Lic. pidió capturar
+  Objeciones y réplica 23-nov ("siempre van juntas"). Pendiente OK del Lic.: candado de cita literal en la auditoría integral
+  (`cron_auditoria_expediente_ia.php`, origen de casi todos los errores: órdenes, vencimientos calculados, fecha del despido)
+  y descartar el aviso de 18929 (Claudia Ruiz García, 242/2024). Revisar luego otros expedientes con etapas llenadas con fecha de boletín.
 - Revisor de términos (28-nov): candados contra acuerdos viejos subidos y 079 corrida. Los 7 términos falsos
   (ids 36-42 de `expediente_pendientes`) ya se BORRARON (28-nov, "7 filas eliminadas"). Crons confirmados en Ferozo 28-nov: revisor 6:50,
   avisos 7:15, analizar acuerdos y documentos cada 15 min. 29-nov: revisar en `api/ia_debug.log` las líneas
