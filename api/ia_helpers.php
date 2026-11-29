@@ -6068,7 +6068,12 @@ const IA_MODELO_BUSQUEDA = 'claude-sonnet-5';
 // de tokens de documentos completos en cada búsqueda.
 // Devuelve un array de ['id'=>int, 'razon'=>string] en orden de relevancia
 // (vacío si ninguno aplica), o null si falló la llamada a la IA.
-function ia_buscar_expedientes(string $pregunta, array $casos): ?array
+// Regresa ['respuesta' => texto corto, 'resultados' => [{id, razon}]] o null si falla.
+// 29 nov 2026: cada expediente trae además términos, agenda, acción sugerida
+// del Informe ejecutivo, último acuerdo y preguntas (busqueda_helpers.php), y
+// la lista de expedientes va con caché (cache_control): búsquedas seguidas
+// dentro de 5 min cuestan ~10% de la primera.
+function ia_buscar_expedientes(string $pregunta, array $casos, ?string $hoy = null): ?array
 {
     $credentialsFile = __DIR__ . '/anthropic_credentials.php';
     if (!file_exists($credentialsFile)) {
@@ -6082,21 +6087,34 @@ function ia_buscar_expedientes(string $pregunta, array $casos): ?array
         if (empty($c['id']) || empty($c['resumen'])) continue;
         $lineas[] = (string)$c['resumen'];
     }
-    if (!$lineas) return [];
+    if (!$lineas) return ['respuesta' => '', 'resultados' => []];
+    $hoy = $hoy ?? date('Y-m-d');
 
     $payload = [
         'model' => IA_MODELO_BUSQUEDA,
-        'max_tokens' => 1500,
+        'max_tokens' => 3000,
         'thinking' => ['type' => 'disabled'],
         'system' => 'Eres el buscador interno de un despacho de derecho laboral en México. Te doy una pregunta en '
-            . 'lenguaje natural y una lista de expedientes, cada uno identificado por "#<id>" con los datos ya '
-            . 'capturados en el sistema (nunca el contenido completo de documentos). Tu tarea: identificar cuáles '
-            . 'expedientes responden a la pregunta.'
+            . 'lenguaje natural y una lista de expedientes, cada uno identificado por "#<id>" con lo que el sistema '
+            . 'ya tiene guardado: datos capturados y, cuando existen, "Términos abiertos", "Audiencias agendadas", '
+            . '"Otras fechas agendadas", "Acción sugerida (Informe ejecutivo...)", "Último acuerdo" (resumen hecho '
+            . 'por la IA, no el documento completo) y "Preguntas al abogado sin contestar". Nunca tienes el '
+            . 'contenido completo de los PDF. Tu tarea: identificar cuáles expedientes responden a la pregunta.'
             . "\n\n"
-            . 'Responde SOLO con una línea por cada expediente que SÍ aplica, en este formato exacto: '
-            . '"<id>: <razón breve, menos de 15 palabras>", ordenados del más al menos relevante. Si ninguno '
-            . 'aplica, responde exactamente "NINGUNO" y nada más -- sin introducción, sin explicación fuera de '
-            . 'ese formato.'
+            . 'Formato de respuesta, exacto: la PRIMERA línea empieza con "RESPUESTA: " y contesta la pregunta en '
+            . 'una o dos frases cortas (ej. "RESPUESTA: 3 asuntos tienen términos que vencen esta semana."). '
+            . 'Después, una línea por cada expediente que SÍ aplica: "<id>: <razón breve, menos de 20 palabras, '
+            . 'con la fecha o dato concreto si lo hay>", ordenados del más al menos urgente/relevante. Si ninguno '
+            . 'aplica, la primera línea dice "RESPUESTA: Ninguno." y nada más. Sin introducción ni explicación '
+            . 'fuera de ese formato.'
+            . "\n\n"
+            . 'REGLA DURA DE FECHAS Y PLAZOS: nunca calcules un plazo ni un vencimiento. Usa SOLO las fechas '
+            . '"vence ..." y "quedan N día(s) hábil(es)" / "VENCIDO" que ya vienen escritas en "Términos abiertos" '
+            . 'y "Audiencias agendadas" (salen de la lista oficial de Términos por desahogar), y la fecha de hoy que '
+            . 'te doy para saber qué es "esta semana", "este mes", "próximos días", etc. Si un expediente no trae '
+            . 'término o fecha, no lo cuentes como coincidencia de una pregunta de vencimientos. La "Acción '
+            . 'sugerida" y el "Último acuerdo" sirven para preguntas de qué hay que hacer o qué pasó, pero pueden '
+            . 'ir atrasados: si contradicen a los términos, manda lo que digan los términos.'
             . "\n\n"
             . 'REGLA DURA: usa solo los datos que te doy -- nunca inventes ni asumas un dato que no esté en la '
             . 'lista de un expediente. Si la pregunta requiere un dato que ese expediente en particular no tiene '
@@ -6128,7 +6146,7 @@ function ia_buscar_expedientes(string $pregunta, array $casos): ?array
             . '-- un caso con "Convenio pactado, cobro TODAVÍA pendiente" + "Asunto ACTIVO" es la combinación '
             . 'NORMAL y esperada (no es ninguna inconsistencia), así que NO cuenta como coincidencia para ese '
             . 'tipo de pregunta. Si tras revisar los dos campos calculados de cada expediente ninguno tiene de '
-            . 'verdad la combinación exacta que pide la pregunta, responde NINGUNO -- es la respuesta correcta '
+            . 'verdad la combinación exacta que pide la pregunta, responde "RESPUESTA: Ninguno." -- es la respuesta correcta '
             . 'cuando no hay ninguna inconsistencia real, no un fallo tuyo.'
             . "\n\n"
             . 'EJEMPLO CONCRETO (no lo confundas): si la pregunta dice "asuntos ya pagados", un expediente cuyo '
@@ -6136,7 +6154,12 @@ function ia_buscar_expedientes(string $pregunta, array $casos): ?array
             . '-- "cobro pendiente" es LO CONTRARIO de pagado, significa que el dinero todavía no llega. Solo '
             . 'cuenta un expediente para "pagados" si su "Estatus del asunto" dice literalmente "Pagado". No '
             . 'trates "hay un convenio" como sinónimo de "está pagado" en ningún caso.',
-        'messages' => [['role' => 'user', 'content' => "Pregunta: $pregunta\n\nExpedientes:\n" . implode("\n", $lineas)]],
+        'messages' => [['role' => 'user', 'content' => [
+            // Bloque fijo (mismo texto en búsquedas seguidas) con caché; la pregunta va después.
+            ['type' => 'text', 'text' => "Hoy es $hoy.\n\nExpedientes:\n" . implode("\n", $lineas),
+             'cache_control' => ['type' => 'ephemeral']],
+            ['type' => 'text', 'text' => "Pregunta: $pregunta"],
+        ]]],
     ];
 
     $ch = curl_init('https://api.anthropic.com/v1/messages');
@@ -6149,7 +6172,7 @@ function ia_buscar_expedientes(string $pregunta, array $casos): ?array
             'content-type: application/json',
         ],
         CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-        CURLOPT_TIMEOUT => 40,
+        CURLOPT_TIMEOUT => 90,
     ]);
     $raw = curl_exec($ch);
     $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -6171,19 +6194,37 @@ function ia_buscar_expedientes(string $pregunta, array $casos): ?array
 
     $u = $data['usage'] ?? [];
     file_put_contents(__DIR__ . '/ia_debug.log', date('c')
-        . " | [busqueda_semantica] input=" . ($u['input_tokens'] ?? 0)
+        . " | [busqueda_semantica] expedientes=" . count($lineas) . " | input=" . ($u['input_tokens'] ?? 0)
+        . " | cache_escrito=" . ($u['cache_creation_input_tokens'] ?? 0)
+        . " | cache_leido=" . ($u['cache_read_input_tokens'] ?? 0)
         . " | output=" . ($u['output_tokens'] ?? 0) . "\n", FILE_APPEND);
 
-    if ($texto === '' || strcasecmp($texto, 'NINGUNO') === 0) return [];
+    return ia_parsear_busqueda($texto, array_map(fn($c) => (int)$c['id'], $casos));
+}
 
+// Separa "RESPUESTA: ..." de las líneas "<id>: razón". Solo acepta ids que se
+// mandaron (la IA no puede inventar un expediente).
+function ia_parsear_busqueda(string $texto, array $idsValidos): array
+{
+    $validos = array_flip($idsValidos);
+    $respuesta = '';
     $resultados = [];
-    foreach (explode("\n", $texto) as $linea) {
-        if (preg_match('/^\D*(\d+)\s*:\s*(.+)$/', trim($linea), $m)) {
-            $resultados[] = ['id' => (int)$m[1], 'razon' => trim($m[2])];
+    $vistos = [];
+    foreach (explode("\n", trim($texto)) as $linea) {
+        $linea = trim($linea);
+        if ($linea === '') continue;
+        if (preg_match('/^\**RESPUESTA\**\s*:\s*(.+)$/iu', $linea, $m)) { $respuesta = trim($m[1]); continue; }
+        if (strcasecmp($linea, 'NINGUNO') === 0) continue;
+        if (preg_match('/^\D{0,3}(\d+)\s*:\s*(.+)$/u', $linea, $m)) {
+            $id = (int)$m[1];
+            if (!isset($validos[$id]) || isset($vistos[$id])) continue;
+            $vistos[$id] = true;
+            $resultados[] = ['id' => $id, 'razon' => trim($m[2])];
         }
     }
-    return $resultados;
+    return ['respuesta' => $respuesta, 'resultados' => $resultados];
 }
+
 
 const IA_MODELO_RESUMEN_SEMANAL = 'claude-haiku-4-5-20251001';
 

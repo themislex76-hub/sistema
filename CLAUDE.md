@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=169`, `sw.js ela-shell-v93`). Manda los 3 archivos.
+  (hoy `app.js?v=170`, `sw.js ela-shell-v94`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -213,6 +213,12 @@ Crons en Ferozo: `cron_terminos_cierre_ia.php` (6:50, nuevo 28-nov), `cron_termi
 `cron_recordatorio_abogado.php`, `cron_verificar_robots.php` (11:00). Cualquier cambio que agregue
 info nueva a un expediente debe bumpear `expedientes.actualizado_en` (así se regenera el Informe Ejecutivo).
 
+**Búsqueda con IA en Expedientes (29-nov, decisión del Lic.):** la IA recibe por expediente datos capturados + términos y
+audiencias (misma lista de Términos por desahogar; nunca calcula plazos) + otras fechas agendadas + acción sugerida y urgencia del
+Informe ejecutivo + resumen IA del último acuerdo (no descartado) + preguntas pendientes (`api/busqueda_helpers.php`). Nunca lee PDF.
+Solo activos salvo "Incluir concluidos". Contesta con una línea "RESPUESTA:" arriba. Caché de 5 min (búsquedas seguidas ~10%).
+Costo estimado: ~$1 por cada 50 activos la primera búsqueda. 4 botones rápidos SIN IA ($0): vence ≤5 días hábiles, audiencias,
+sin movimiento 60+ días, preguntas pendientes. Log `[busqueda_semantica]` con tokens y caché en ia_debug.log.
 Pantallas clave: "Preguntas al abogado" (preguntas del supervisor, irregularidades, Google Calendar
 en conflicto o sin identificar), Agenda general con Calendario (mes/semana/día), Equipo (actividad IA,
 revisión del bot, credenciales de portales por abogado, robots de monitoreo, validación de tribunal,
@@ -258,6 +264,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- Búsqueda con IA (29-nov): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log y decírselo al Lic.
 - **501/2026 (29-nov):** la IA marcó "Objeciones y réplica presentadas 19-nov" con el acuerdo que solo DABA VISTA, y el revisor
   cerró la réplica (vence 30-nov; NO se ha presentado). Código corregido (6 archivos en zip). SQL dado para borrar la etapa y
   reabrir el término: CORRIDO, la réplica volvió a la lista (vence 30-nov). Contestación → 18-nov y Emplazamiento borrado

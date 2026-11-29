@@ -144,7 +144,8 @@ let SEGUIMIENTO_IA_BULK = null; // {actual, total} mientras corre "Actualizar to
 let CLIENT_CASE = null; // expediente cargado por el portal de cliente (fuera de CASES_DATA)
 let BUSQUEDA_IA_ACTIVA = false; // true cuando se muestra el cuadro de búsqueda con lenguaje natural en Expedientes
 let BUSQUEDA_IA_PREGUNTA = '';
-let BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:null}; // resultados: [{id, razon}] en orden de relevancia, o null si no se ha buscado
+let BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:null, respuesta:'', etiqueta:''}; // resultados: [{id, razon}] en orden de relevancia, o null si no se ha buscado
+let BUSQUEDA_IA_INCLUIR_CONCLUIDOS = false; // 29 nov 2026: por defecto la IA solo revisa activos (más barato y rápido)
 let RESUMEN_SEMANAL_STATE = {cargando:false, texto:null, error:null, generadoEn:null}; // Resumen semanal del despacho (solo Administrador, ver resumenSemanalHTML())
 // Cursos vendidos por mes -- igual que ASESORIAS_POR_MES, se carga solo
 // desde la base de datos local (compras_curso, las hechas desde el bot).
@@ -4145,15 +4146,67 @@ function resumenBusquedaCaso(k){
 async function cargarBusquedaIA(){
   const pregunta = BUSQUEDA_IA_PREGUNTA.trim();
   if(!pregunta || BUSQUEDA_IA_STATE.cargando) return;
-  BUSQUEDA_IA_STATE = {cargando:true, resultados:null, error:null};
+  BUSQUEDA_IA_STATE = {cargando:true, resultados:null, error:null, respuesta:'', etiqueta:''};
   renderViewBody();
   try{
-    const casos = visibleCases().map(k=> ({id:k.id, resumen: resumenBusquedaCaso(k)}));
+    // El servidor agrega a cada expediente sus términos, agenda, acción
+    // sugerida del Informe ejecutivo, último acuerdo y preguntas (ver
+    // api/busqueda_helpers.php). Por defecto solo activos.
+    const casos = visibleCases()
+      .filter(k=> BUSQUEDA_IA_INCLUIR_CONCLUIDOS || !estaConcluido(k))
+      .map(k=> ({id:k.id, resumen: resumenBusquedaCaso(k)}));
     const r = await api('POST', 'busqueda_semantica.php', {pregunta, casos});
-    BUSQUEDA_IA_STATE = {cargando:false, resultados:r.resultados || [], error:null};
+    BUSQUEDA_IA_STATE = {cargando:false, resultados:r.resultados || [], error:null, respuesta:r.respuesta || '', etiqueta:pregunta};
   }catch(err){
-    BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:'No se pudo buscar: ' + err.message};
+    BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:'No se pudo buscar: ' + err.message, respuesta:'', etiqueta:''};
   }
+  renderViewBody();
+}
+
+// Botones rápidos (29 nov 2026): filtros directos, SIN IA (costo $0, al
+// instante). Usan las mismas listas que el resto del sistema: TERMINOS
+// (Términos por desahogar), juicioDetenido() y SUPERVISOR_PREGUNTAS.
+const BUSQUEDA_RAPIDA = {
+  vence_semana: 'Vence en 5 días hábiles o menos',
+  audiencias: 'Audiencias próximas',
+  sin_movimiento: 'Sin movimiento hace 60 días o más',
+  preguntas: 'Con preguntas al abogado sin contestar',
+};
+function busquedaRapidaResultados(tipo){
+  const visibles = new Map(visibleCases().filter(k=> BUSQUEDA_IA_INCLUIR_CONCLUIDOS || !estaConcluido(k)).map(k=> [String(k.id), k.id]));
+  const porId = new Map(); // id -> {orden, razones[]}
+  const agregar = (id, orden, razon) => {
+    if(!visibles.has(String(id))) return;
+    const r = porId.get(String(id)) || {id: visibles.get(String(id)), orden, razones:[]};
+    r.orden = r.orden < orden ? r.orden : orden;
+    r.razones.push(razon);
+    porId.set(String(id), r);
+  };
+  if(tipo === 'vence_semana' || tipo === 'audiencias'){
+    TERMINOS.forEach(t=>{
+      const esAud = t.origen === 'audiencia';
+      if(tipo === 'audiencias' ? !esAud : (esAud || t.restantes > 5)) return;
+      agregar(t.expediente_id, t.vence, `${t.que} — ${fmtDate(t.vence)}${t.hora ? ' ' + t.hora : ''} (${terminoRestantesTxt(t.restantes)})`);
+    });
+  } else if(tipo === 'sin_movimiento'){
+    visibleCases().forEach(k=>{
+      const d = juicioDetenido(k);
+      if(d && d.dias >= 60) agregar(k.id, String(99999 - d.dias).padStart(6,'0'), `Sin movimiento hace ${d.dias} días (último: ${fmtDate(d.ultima)})`);
+    });
+  } else if(tipo === 'preguntas'){
+    (SUPERVISOR_PREGUNTAS || []).filter(p=> p.estado === 'pendiente').forEach(p=>{
+      agregar(p.expediente_id, String(p.creado_en || ''), 'Pregunta pendiente: ' + truncate(p.pregunta || '', 90));
+    });
+  }
+  return [...porId.values()].sort((a,b)=> a.orden < b.orden ? -1 : a.orden > b.orden ? 1 : 0)
+    .map(r=> ({id:r.id, razon:r.razones.join(' · ')}));
+}
+async function busquedaRapida(tipo){
+  if(tipo === 'vence_semana' || tipo === 'audiencias') await loadTerminos();
+  if(tipo === 'preguntas') await loadSupervisorPreguntas();
+  const resultados = busquedaRapidaResultados(tipo);
+  BUSQUEDA_IA_STATE = {cargando:false, resultados, error:null, etiqueta:BUSQUEDA_RAPIDA[tipo],
+    respuesta: resultados.length ? `${resultados.length} expediente(s).` : 'Ninguno.'};
   renderViewBody();
 }
 
@@ -4189,10 +4242,18 @@ function expedientesHTML(){
         <button class="btn" id="busquedaIABuscarBtn" ${BUSQUEDA_IA_STATE.cargando?'disabled':''}>${BUSQUEDA_IA_STATE.cargando ? 'Buscando <span class="loading-dots"><span></span><span></span><span></span></span>' : 'Buscar'}</button>
         ${BUSQUEDA_IA_STATE.resultados !== null ? `<button class="btn secondary" id="busquedaIALimpiarBtn">Quitar búsqueda</button>` : ''}
       </div>
-      <div style="font-size:11.5px; color:var(--gray); margin-top:10px;">Busca sobre los datos ya capturados de cada expediente (no lee el contenido de los documentos subidos).</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+        <span style="font-size:12px; color:var(--gray);">Rápidas (sin IA, gratis):</span>
+        ${Object.entries(BUSQUEDA_RAPIDA).map(([k,l])=>`<button class="chip busquedaRapidaBtn" data-tipo="${k}" style="border:1px solid var(--border); cursor:pointer;">${escapeHTML(l)}</button>`).join('')}
+      </div>
+      <label style="display:flex; gap:6px; align-items:center; font-size:12px; color:var(--gray); margin-top:10px; cursor:pointer;">
+        <input type="checkbox" id="busquedaIAConcluidos" ${BUSQUEDA_IA_INCLUIR_CONCLUIDOS?'checked':''}> Incluir concluidos
+      </label>
+      <div style="font-size:11.5px; color:var(--gray); margin-top:8px;">La IA revisa datos capturados, términos, agenda, acción sugerida del Informe ejecutivo, último acuerdo y preguntas al abogado de cada expediente (no lee los PDF).</div>
       ${BUSQUEDA_IA_STATE.cargando ? `<div class="notice" style="margin-top:12px; display:flex; align-items:center; gap:10px;"><span class="loading-dots" style="color:var(--brass);"><span></span><span></span><span></span></span> Revisando tus expedientes…</div>` : ''}
       ${BUSQUEDA_IA_STATE.error ? `<div class="notice" style="margin-top:12px; border-left:3px solid var(--red);">${escapeHTML(BUSQUEDA_IA_STATE.error)}</div>` : ''}
-      ${buscando ? `<div style="margin-top:10px; font-size:12.5px; color:var(--gray);">${list.length} resultado(s) para "${escapeHTML(BUSQUEDA_IA_PREGUNTA)}"</div>` : ''}
+      ${buscando && BUSQUEDA_IA_STATE.respuesta ? `<div class="notice" style="margin-top:12px; border-left:3px solid var(--brass);">${escapeHTML(BUSQUEDA_IA_STATE.respuesta)}</div>` : ''}
+      ${buscando ? `<div style="margin-top:10px; font-size:12.5px; color:var(--gray);">${list.length} resultado(s) para "${escapeHTML(BUSQUEDA_IA_STATE.etiqueta || BUSQUEDA_IA_PREGUNTA)}"</div>` : ''}
     </div>
   </div>` : ''}
   <div class="panel">
@@ -8068,7 +8129,10 @@ function bindViewBody(){
   const busquedaIABuscarBtn = document.getElementById('busquedaIABuscarBtn');
   if(busquedaIABuscarBtn) busquedaIABuscarBtn.addEventListener('click', ()=> cargarBusquedaIA());
   const busquedaIALimpiarBtn = document.getElementById('busquedaIALimpiarBtn');
-  if(busquedaIALimpiarBtn) busquedaIALimpiarBtn.addEventListener('click', ()=>{ BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:null}; renderViewBody(); });
+  if(busquedaIALimpiarBtn) busquedaIALimpiarBtn.addEventListener('click', ()=>{ BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:null, respuesta:'', etiqueta:''}; renderViewBody(); });
+  document.querySelectorAll('.busquedaRapidaBtn').forEach(b=> b.addEventListener('click', ()=> busquedaRapida(b.dataset.tipo)));
+  const busquedaIAConcluidos = document.getElementById('busquedaIAConcluidos');
+  if(busquedaIAConcluidos) busquedaIAConcluidos.addEventListener('change', (e)=>{ BUSQUEDA_IA_INCLUIR_CONCLUIDOS = e.target.checked; });
   const generarResumenSemanalBtn = document.getElementById('generarResumenSemanalBtn');
   if(generarResumenSemanalBtn) generarResumenSemanalBtn.addEventListener('click', ()=> cargarResumenSemanal());
   document.querySelectorAll('[data-curso-mes-toggle]').forEach(el=>{
