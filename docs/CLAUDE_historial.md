@@ -4945,3 +4945,15 @@ cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 sema
   emplazamiento (orden), conciliación (fecha del despido), contestación (vencimiento calculado). Buenas: 628 contrarréplica, 780
   prevención, 463, constancias y convenio.
 - La auditoría integral ya tenía en su prompt los ejemplos del 780 y aun así fallaba: solo un candado en código lo resuelve.
+
+## 29-nov-2026 — Revisión del bot (rama claude/blissful-knuth-ad7fu4)
+- Revisión diaria del 27-nov: 20 casos (ids 1746-1783). Falsas alarmas del revisor: 1746 (la fórmula del
+  Art. 48 estaba bien; la cifra salió de `calcular_salarios_caidos`, que no se guarda en `calculos_liquidacion`),
+  1751, 1771, 1773. Ya cubiertos el 28-nov: 1760/1767 ("no tengo dinero"), rescisión con frase de condición.
+- Decisión del Lic.: intereses del Art. 48 = interés SIMPLE (2% mensual × meses sobre 15 meses de salario),
+  y el bot SÍ da la cifra. Cambiado en `salarios_caidos_calculadora.php` y en `assets/app.js` (v=169, sw v93).
+- Arreglos: candado de horarios sin consultar agenda (caso 1783), artículos de otras leyes (1775), "voy a
+  confirmar" recortado (1780), plazo sin fecha de conciliación (1769), contestar primero la duda urgente
+  (1751/1756), Art. 89 sin "4 días" (1778), revisor sin falsas alarmas de "a mano", aviso "Se liberó el horario"
+  en `cron_recordatorio_pago_pendiente.php` (1766/1769; el cron ya estaba en Ferozo cada 10 min).
+- Todo SUBIDO por el Lic. y las 20 revisiones marcadas 'atendida' en phpMyAdmin. 256 pruebas pasan.

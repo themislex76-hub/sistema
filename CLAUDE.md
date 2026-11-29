@@ -308,7 +308,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   fecha de solicitud o `no_ha_presentado_conciliacion`); regla "contestar primero la duda urgente" (faltas Art. 47-X); Art. 89
   sin "4 días"; revisor ya no marca "a mano" cifras de salarios caídos/plazo. `cron_recordatorio_pago_pendiente.php` (ya en
   Ferozo, */10) ahora también avisa UNA vez "Se liberó el horario..." al que no pagó. Revisar en 2-3 días esas etiquetas en
-  ia_debug.log y que el aviso de horario liberado no moleste.
+  ia_debug.log y que el aviso de horario liberado no moleste. Pendiente: que el Lic. abra el cron a mano una vez (sin error 500).
 - Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
   el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
   Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").
