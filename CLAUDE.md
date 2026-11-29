@@ -270,8 +270,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 
 ## 9. Pendientes abiertos
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
-  y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: zip ENTREGADO 29-nov, confirmar que lo subió (app.js v=171) y
-  que el botón y el Tablero ya muestran asuntos; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
+  y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
+  con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
 - **501/2026 (29-nov):** la IA marcó "Objeciones y réplica presentadas 19-nov" con el acuerdo que solo DABA VISTA, y el revisor
   cerró la réplica (vence 30-nov; NO se ha presentado). Código corregido (6 archivos en zip). SQL dado para borrar la etapa y
   reabrir el término: CORRIDO, la réplica volvió a la lista (vence 30-nov). Contestación → 18-nov y Emplazamiento borrado
