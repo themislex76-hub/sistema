@@ -144,6 +144,18 @@ foreach ($candidatos as $c) {
 
         $usuarioLog = ['id' => null, 'nombre' => 'IA (auditoría integral)'];
 
+        // (29 nov 2026, revisión real de 9 etapas falsas) Sin cita literal que pruebe la etapa, no se aplica.
+        if (!empty($s['rechazo'])) {
+            log_historial(
+                $pdo, (int)$c['id'], $usuarioLog,
+                'auditoria_ia_rechazo_' . $s['etapa_key'], null,
+                "fecha sugerida {$s['fecha']} no se aplicó ({$s['rechazo']})"
+                    . ($s['cita'] !== '' ? ' -- cita: "' . mb_substr($s['cita'], 0, 200) . '"' : '')
+                    . ($s['motivo'] !== '' ? " (motivo de la IA: {$s['motivo']})" : '')
+            );
+            continue;
+        }
+
         // Confirmado real (19 nov 2026): un acuerdo real señaló una
         // audiencia FUTURA (11 de enero de 2027) y por poco se guardaba
         // como "ya celebrada" -- imposible por definición. Nunca se
@@ -231,6 +243,7 @@ foreach ($candidatos as $c) {
         )->execute([':eid' => $c['id'], ':key' => $s['etapa_key'], ':fecha' => $s['fecha']]);
 
         $motivoTexto = $s['motivo'] !== '' ? " ({$s['motivo']})" : '';
+        if (($s['cita'] ?? '') !== '') $motivoTexto .= ' -- cita: "' . mb_substr($s['cita'], 0, 200) . '"';
         log_historial(
             $pdo, (int)$c['id'], ['id' => null, 'nombre' => 'IA (auditoría integral)'],
             'etapa_' . $s['etapa_key'], null,

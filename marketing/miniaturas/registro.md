@@ -21,3 +21,4 @@ Cada combinación (color + frase + preguntas + foto) se usa una sola vez.
 | 15 | Morado | ¿CUÁNTO TE DEBEN? | Juego 3 | azul | 2026-11-23 | (pendiente) |
 | 16 | Turquesa | ABOGADO LABORAL | Juego 1 | roja | 2026-11-24 | (pendiente) |
 | 17 | (especial) | COLABORACIÓN: Rescisión de la relación laboral, con Juan Carlos García Campos (Vidajurisdiccional) -- colab_17.json | - | colaboraciones/rescision_retratos.jpg | 2026-11-27 | (pendiente) |
+| 18 | Azul marino | ¿DUDAS CON TU TRABAJO? | Juego 2 | abrigo | 2026-11-28 | (pendiente) |
