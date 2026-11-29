@@ -636,5 +636,40 @@ caso('prompt: Art. 74 con 1o. de octubre cada seis años y los lunes', strpos(IA
 caso('prompt: rescisión con una sola frase corta de condición', strpos($P, 'esto aplica si se acredita la causa ante el Tribunal') !== false);
 caso('revisión diaria: fuera de horario no es venta perdida', strpos(file_get_contents($base . '/api/ia_helpers.php'), 'el sistema le contesta solo a las 8:00 am, después de esta revisión') !== false);
 
+echo "36) Etapas que llena la IA solo con cita de que el acto YA ocurrió (caso real Exp. 501/2026, 29-nov)\n";
+caso('501: "da vista a la actora por 8 días para objetar y replicar" NO es réplica presentada', ia_evento_cita_invalida('objeciones_replica', 'da vista a la actora por el término de ocho días para objetar pruebas y replicar') !== null);
+caso('réplica sin cita: no se marca', ia_evento_cita_invalida('objeciones_replica', '') !== null);
+caso('cita de la contestación no sirve para marcar la réplica', ia_evento_cita_invalida('objeciones_replica', 'se tiene por contestada la demanda en tiempo y forma') !== null);
+caso('"se tiene por contestada la demanda" sí marca la contestación', ia_evento_cita_invalida('contestacion_recibida', 'El Tribunal tiene por contestada la demanda de AT&T') === null);
+caso('"se tiene por presentado el escrito de réplica" sí marca la réplica', ia_evento_cita_invalida('objeciones_replica', 'se tiene por presentado en tiempo el escrito de réplica y objeciones de la actora') === null);
+caso('"se ordena emplazar a la demandada" NO es emplazamiento', ia_evento_cita_invalida('emplazamiento', 'se ordena emplazar a la demandada en el domicilio señalado') !== null);
+caso('certificación de emplazamiento sí lo marca', ia_evento_cita_invalida('emplazamiento', 'certifico que la demandada fue emplazada el 3 de noviembre de 2026') === null);
+caso('"admite a trámite la demanda" sí marca la admisión', ia_evento_cita_invalida('demanda_admitida', 'El Tribunal admite a trámite la demanda laboral') === null);
+caso('contrarréplica no se confunde con réplica', ia_evento_cita_invalida('objeciones_replica', 'se tiene por presentado el escrito de contrarréplica de la demandada') !== null);
+caso('boletín en texto: cita que no está en el texto se rechaza', ia_evento_cita_invalida('contestacion_recibida', 'se tiene por contestada la demanda', 'Se admite la demanda y se ordena emplazar.') !== null);
+caso('boletín en texto: cita literal pasa', ia_evento_cita_invalida('contestacion_recibida', 'se tiene por contestada la demanda', 'Visto el escrito, se tiene por contestada la demanda; se da vista a la actora.') === null);
+$P = preg_replace('/\s+/u', ' ', file_get_contents($base . '/api/ia_helpers.php'));
+caso('prompt de acuerdos: ya no permite reportar una etapa "porque es razonable que sea la siguiente"', strpos($P, 'si de todos modos quieres reportar la etapa') === false && strpos($P, 'CITA: <frase copiada LITERAL') !== false);
+caso('crons de IA registran las etapas rechazadas', strpos(file_get_contents($base . '/api/cron_analizar_acuerdos_ia.php'), 'ia_registrar_eventos_rechazados(') !== false && strpos(file_get_contents($base . '/api/cron_analizar_documentos_ia.php'), 'ia_registrar_eventos_rechazados(') !== false);
+
+echo "37) Auditoría integral: etapa solo con cita literal del expediente (revisión real 29-nov: 780, 242, 300)\n";
+$ctx = "Documentos:\n- ADMISION.pdf: se ordena emplazar concediéndole 15 días para contestar a partir del emplazamiento realizado el 2026-06-15\n"
+     . "- 2026-07-29.pdf: el despido injustificado ocurrió el 30/01/2026\n"
+     . "- ACUERDO 5.pdf: El Tribunal tiene por contestada la demanda el 3 de julio de 2026 y da vista a la actora por tres días\n"
+     . "- Acuerdo 6.pdf: se celebró la audiencia incidental de competencia el 24 de agosto de 2026\n"
+     . "- CEDULA.pdf: Cédula de emplazamiento diligenciada el 16 de junio de 2026\n"
+     . "- AUD.pdf: se señalan las 10:00 horas del 11 de enero de 2027 para la audiencia preliminar";
+caso('780: vencimiento calculado (30-jun) como contestación: se rechaza', ia_auditoria_cita_invalida('contestacion_recibida', '2026-06-30', 'concediéndole 15 días para contestar a partir del emplazamiento realizado el 2026-06-15', $ctx) !== null);
+caso('780: fecha del despido como conciliación: se rechaza', ia_auditoria_cita_invalida('conciliacion_prejudicial', '2026-01-30', 'el despido injustificado ocurrió el 30/01/2026', $ctx) !== null);
+caso('cita inventada (no está en el expediente): se rechaza', ia_auditoria_cita_invalida('contestacion_recibida', '2026-07-03', 'se recibió la contestación el 3 de julio de 2026', $ctx) !== null);
+caso('300: cédula de emplazamiento como contestación: se rechaza', ia_auditoria_cita_invalida('contestacion_recibida', '2026-06-16', 'Cédula de emplazamiento diligenciada el 16 de junio de 2026', $ctx) !== null);
+caso('300: la misma cédula sí sirve para emplazamiento', ia_auditoria_cita_invalida('emplazamiento', '2026-06-16', 'Cédula de emplazamiento diligenciada el 16 de junio de 2026', $ctx) === null);
+caso('300: audiencia incidental no es la preliminar', ia_auditoria_cita_invalida('audiencia_preliminar', '2026-08-24', 'se celebró la audiencia incidental de competencia el 24 de agosto de 2026', $ctx) !== null);
+caso('contestación literal con su fecha: pasa', ia_auditoria_cita_invalida('contestacion_recibida', '2026-07-03', 'El Tribunal tiene por contestada la demanda el 3 de julio de 2026', $ctx) === null);
+caso('cita sin la fecha que reporta la IA: se rechaza', ia_auditoria_cita_invalida('contestacion_recibida', '2026-07-06', 'El Tribunal tiene por contestada la demanda el 3 de julio de 2026', $ctx) !== null);
+caso('audiencia FUTURA literal: se puede agendar', ia_auditoria_cita_invalida('audiencia_preliminar', '2027-01-11', 'se señalan las 10:00 horas del 11 de enero de 2027 para la audiencia preliminar', $ctx) === null);
+caso('fechas en varios formatos', ia_cita_menciona_fecha('el 16/06/2026', '2026-06-16') && ia_cita_menciona_fecha('16 de junio del 2026', '2026-06-16') && ia_cita_menciona_fecha('el 2026-06-16', '2026-06-16') && !ia_cita_menciona_fecha('el 16/06/2025', '2026-06-16'));
+caso('cron de auditoría no aplica las rechazadas', strpos(file_get_contents($base . '/api/cron_auditoria_expediente_ia.php'), "if (!empty(\$s['rechazo']))") !== false);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

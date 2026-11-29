@@ -19,3 +19,4 @@ robots/*/procesados_*.json
 robots/*/*.log
 entregas/
 api/cursos_regalo_accesos.php
+api/terminos_avisos_ultimo.txt
