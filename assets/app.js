@@ -993,7 +993,8 @@ function daysBetween(a,b){ return Math.round((b-a)/86400000); }
 // salarios vencidos desde la fecha del despido hasta por un tope máximo de
 // 12 meses. Si al cumplirse ese plazo el juicio no ha concluido, se generan
 // además intereses del 2% mensual, capitalizables, sobre el importe de 15
-// meses de salario. Solo aplica cuando ya hay demanda presentada (etapa
+// meses de salario. Criterio del despacho (Lic. Rubén, 29-nov-2026): interés
+// SIMPLE (2% de los 15 meses por cada mes), que se suma al momento del pago. Solo aplica cuando ya hay demanda presentada (etapa
 // "juicio"), pues antes no existe controversia judicial que los genere.
 // ---------------------------------------------------------------
 // Resuelve qué salario diario integrado usar para cualquier cálculo basado
@@ -1037,7 +1038,7 @@ function computeSalariosCaidos(kase){
   if(excedioTope){
     mesesIntereses = Math.max(0, Math.floor(daysBetween(capDate, refDate) / 30));
     baseIntereses = sdiUsado * 30 * 15; // "importe de quince meses de salario"
-    intereses = mesesIntereses>0 ? baseIntereses * (Math.pow(1.02, mesesIntereses) - 1) : 0; // 2% mensual capitalizable
+    intereses = mesesIntereses>0 ? baseIntereses * 0.02 * mesesIntereses : 0; // 2% mensual simple (criterio del despacho)
   }
   return {diasCaidos, salariosCaidos, capDate, refDate, excedioTope, mesesIntereses, baseIntereses, intereses,
     sdiReal, sdiUsado, sdiSospechoso, total: salariosCaidos + intereses};
@@ -9308,7 +9309,7 @@ function modalTabContent(k,p,meta){
     ${conceptoRow('Salarios caídos (' + sc.diasCaidos + ' días desde el despido' + (sc.excedioTope?', tope de 12 meses alcanzado':'') + ')', 'Art. 48 LFT, párr. 2', sc.salariosCaidos)}
     ${sc.excedioTope ? conceptoRow('Intereses (2% mensual capitalizable, ' + sc.mesesIntereses + ' mes(es) sobre 15 meses de salario)', 'Art. 48 LFT, párr. 3', sc.intereses) : `<div class="field" style="margin-top:6px;"><label>Intereses</label><div class="v">No aplican todavía (no se ha superado el tope de 12 meses; vence el ${fmtDate(dateToISO(sc.capDate))})</div></div>`}
     ${conceptoRow('Total salarios caídos + intereses', 'Art. 48 LFT', sc.total, true)}
-    <div class="notice">El interés capitalizado se calculó de forma compuesta (2% mensual sobre saldo) por ser la lectura más común del término "capitalizable" en la práctica; confírmalo si el Tribunal aplica un criterio distinto.</div>
+    <div class="notice">Intereses calculados como interés simple (2% mensual sobre el importe de 15 meses de salario, sin interés sobre interés), que se suma al momento del pago. Criterio del despacho.</div>
     ` : ''}
 
     <div class="divider"></div>

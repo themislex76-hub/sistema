@@ -26,13 +26,13 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=168`, `sw.js ela-shell-v92`). Manda los 3 archivos.
+  (hoy `app.js?v=169`, `sw.js ela-shell-v93`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   Siguiente libre: 080.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (240 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (289 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -40,7 +40,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 
 ## 3. Varias conversaciones, varias ramas (IMPORTANTE)
 - Ramas: `claude/hola-i5mb6q` ("sistema y bot completo", rama por defecto), `claude/labor-advisory-bot-tiktok-wqsmim`
-  ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio").
+  ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov).
   Una conversación nueva tendrá su propia rama.
 - Antes de empezar y **siempre antes de mandar `api/ia_helpers.php` o `assets/app.js`**:
   `git fetch origin` y fusiona las otras ramas (`git merge --no-commit --no-ff origin/<rama>`,
@@ -108,6 +108,8 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   prescritos); se pagan con el salario ACTUAL. Prima de antigüedad: tope con el salario mínimo de la
   FECHA DEL DESPIDO (Arts. 162 y 486); zona libre frontera norte solo en el bot.
 - Bonos anuales ÷ 365 al salario diario. Ingreso variable: Art. 89.
+- Salarios caídos (Art. 48): tope 12 meses; después, interés SIMPLE 2% mensual sobre 15 meses de salario
+  (decisión del Lic. 29-nov, SUBIDO; el bot SÍ da la cifra con `calcular_salarios_caidos`). `app.js` del sistema también simple (v=169).
 - Conciliación PAUSA el plazo; tras la constancia corre lo que quedaba. Plazo de despido: 2 meses
   (Art. 518), siempre con `calcular_plazo_demanda`, nunca "60 días" a mano.
 - Jornada (reforma DOF 01-05-2026) gradual: 2026=48 h y 9 extra; 2027=46/9; 2028=44/10; 2029=42/11;
@@ -300,6 +302,21 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (~7 por semana), no el precio. Prioridad baja (todo se vende por WhatsApp; las páginas de Netlify no están
   publicadas en ningún lado, confirmado 28-nov): el correo que manda la página de Procedimiento dice "Documentos
   reales del juicio laboral" y el de Amparo manda a otro WhatsApp (55 7991 3025).
+- Bot (29-nov, SUBIDO, revisión del 27-nov, 20 casos marcados atendidos): candados `[horarios_sin_agenda]` (ofrece 3+ horas sin
+  consultar agenda), `[error_fijo:otra_ley]` + `[otra_ley_recortada]` (número de artículo de LSS/ISR/Constitución; el 123 sí),
+  `[anuncio_sin_hacer_recortado]`, `[plazo_sin_fecha_conciliacion]` (si mencionó conciliación, el plazo no da días hasta tener la
+  fecha de solicitud o `no_ha_presentado_conciliacion`); regla "contestar primero la duda urgente" (faltas Art. 47-X); Art. 89
+  sin "4 días"; revisor ya no marca "a mano" cifras de salarios caídos/plazo. `cron_recordatorio_pago_pendiente.php` (ya en
+  Ferozo, */10) ahora también avisa UNA vez "Se liberó el horario..." al que no pagó. Revisar en 2-3 días esas etiquetas en
+  ia_debug.log y que el aviso de horario liberado no moleste. Cron probado a mano 29-nov: corre sin error.
+- **Bot, revisión del 28-nov (SUBIDO y probado en vivo 29-nov: cédula → mensaje fijo, pausa y push SÍ llegó al cel del Lic.):** límite de 30 mensajes ya no corta a quien
+  quiere agendar/pagar (hasta 60); quien pide cédula/domicilio/datos del despacho recibe mensaje fijo "Por seguridad, esos
+  datos los revisas directamente con el Lic. Rubén" y el bot se PAUSA (decisión del Lic.); candado de "cálculo gratis" ya
+  no borra montos; candado `[despedida_sin_horarios]` (caso real + "aquí estoy/cuando quieras" sin horarios = se le pide
+  ofrecerlos; respeta "no me interesa" y citas vigentes); rescisión con causa de +30 días avisa Art. 52
+  (`fecha_causa_rescision`); cierre/recorte/fin de proyecto como despido → `[cierre_como_despido]`; Art. 37 → 53-III.
+  Revisor: no pide más cautela de tono (decisión del Lic.). Sin decidir (quedan igual): vacaciones negadas como
+  rescisión, sueldo facturado con IVA, horarios fuera de 11-18. Las 41 revisiones pendientes (ids 1786-1852) marcadas atendidas por SQL 29-nov. Revisar en 2-3 días `[despedida_sin_horarios]` en ia_debug.log.
 - Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
   el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
   Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").
