@@ -262,7 +262,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   incluidos los anteriores al arreglo del 24-nov. Ese endpoint también pega solo el PDF que ya estaba en
   Documentos con el nombre del robot (Federal/Buzón). Log: "Avisos sin PDF según el sistema: N".
 - Corridas en schtasks (28-nov, decisión del Lic.): mañana (arriba) + 2a Federal 13:00 y Edomex 15:00 + 3a
-  corrida de noche ("... Noche"): CDMX 19:00, Buzón 19:10, Federal 19:20, Edomex 19:40. CONFIRMADAS las 11 tareas
+  corrida de noche ("... Noche"): CDMX 19:00, Buzón 19:10, Federal 19:20, Edomex 19:40. (30-nov: se borró la tarea duplicada
+  "Robot Federal Control de Expedientes" 6:01.) CONFIRMADAS las 11 tareas
   el 28-nov (`schtasks /query /fo table | findstr /i "Expertos"`). Buzón de noche saca a quien esté en el portal.
   Pendiente: revisar el 29-nov en el panel "Robots de monitoreo" que la corrida de noche reportó.
 
@@ -288,7 +289,13 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   todos (114, 242, 300, 296, 388, 463, 501, 269, 1146) y las celdas sin botón son de verdad vacías (acuerdos de oficio).
   Ojo: en el log no salieron las líneas "Promoción guardada" de las corridas que las bajaron (sin explicar; no afecta).
   Pendiente: confirmar con el Lic. el resumen de la IA en Documentos y el costo de leer 45 PDF (bitácora de gasto).
-  En esa corrida la cuenta buerhend/laboral no cerró la ventana de "Persona Física" (falla suelta del portal). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+  En esa corrida la cuenta buerhend/laboral no cerró la ventana de "Persona Física" (falla suelta del portal).
+  **Copias repetidas de acuerdos (30-nov):** causa = tarea vieja "Robot Federal Control de Expedientes" (6:01, `node
+  federal.js` en ROBOTS\FEDERAL, sin log) que se enciman con la de 6:40 y se pisan `procesados_federal.json`. BORRADA
+  30-nov (quedan: 6:40, 13:00, 19:20 y "Federal Multidespacho" 6:00 del otro sistema, carpeta FEDERAL-MULTIDESPACHO).
+  SQL de limpieza dado (deja MIN(id) por expediente+nombre+tamaño, re-apunta avisos_boletin). Propuesto y sin OK aún:
+  candado contra copias de acuerdos en documentos_subir_robot.php y bajar TODOS los archivos del modal de promoción
+  (hoy solo el 1o; en 501 No. 2 bajó solo el poder notarial). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
