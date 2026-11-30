@@ -284,7 +284,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   guardar (ECONNRESET); 2a corrida: nada y sin log (la 1a versión daba por revisada en silencio la fila sin botón).
   2a versión de federal.js (30-nov, zip entregado): olvida `promosHechas`, solo recuerda `promosGuardadas`, línea
   "<exp> promociones: X guardadas, Y ya estaban, Z sin promoción, W fallaron" por expediente, peso en MB y 3 intentos al
-  guardar. Revisar esa línea en robot.log (el log va a `robot.log`, la ventana queda vacía). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+  guardar. **FUNCIONA (30-nov):** ya hay 45 promociones en Documentos; la corrida con la 2a versión dio "ya estaban" en
+  todos (114, 242, 300, 296, 388, 463, 501, 269, 1146) y las celdas sin botón son de verdad vacías (acuerdos de oficio).
+  Ojo: en el log no salieron las líneas "Promoción guardada" de las corridas que las bajaron (sin explicar; no afecta).
+  Pendiente: confirmar con el Lic. el resumen de la IA en Documentos y el costo de leer 45 PDF (bitácora de gasto).
+  En esa corrida la cuenta buerhend/laboral no cerró la ventana de "Persona Física" (falla suelta del portal). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
