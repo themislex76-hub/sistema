@@ -245,7 +245,7 @@ async function intentarCapturarPdf(context, page, disparador) {
   return null;
 }
 
-async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
+async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug, indiceArchivo = 0) {
   const abrirModal = celda.locator('button, a, [role="button"]').first();
   if ((await abrirModal.count().catch(() => 0)) === 0) return null;
 
@@ -321,7 +321,11 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
     const manija = await iframe.elementHandle({ timeout: 3000 }).catch(() => null);
     const frame = manija ? await manija.contentFrame().catch(() => null) : null;
     if (frame) {
-      const botonDescarga = frame.locator('i.fa-download, i.iconDescarga').first();
+      // (30 nov 2026) Una promoción puede traer varios archivos (escrito +
+      // anexos), uno por renglón ("tr.renglon") -- indiceArchivo elige cuál.
+      const botonDescarga = indiceArchivo
+        ? frame.locator('tr.renglon').nth(indiceArchivo).locator('i.fa-download, i.iconDescarga').first()
+        : frame.locator('i.fa-download, i.iconDescarga').first();
       const hayBoton = await botonDescarga.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
       if (hayBoton) {
         // Confirmado real (19 nov 2026, muchas corridas, ~20 documentos
@@ -438,6 +442,30 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
   return pdf;
 }
 
+// (30 nov 2026) Cuántos archivos trae el modal de una promoción (escrito +
+// anexos, un renglón "tr.renglon" cada uno, confirmado con el HTML real del
+// iframe). Abre el modal, cuenta y lo cierra. 0 = no se pudo saber.
+async function contarArchivosModal(page, celda) {
+  const abrir = celda.locator('button, a, [role="button"], i, img, svg').first();
+  if ((await abrir.count().catch(() => 0)) === 0) return 0;
+  await abrir.click({ timeout: 8000 }).catch(() => {});
+  const modal = page.locator('.modal.in, .modal.show').first();
+  await modal.waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+  let n = 0;
+  try {
+    const iframe = modal.locator('iframe').first();
+    await iframe.waitFor({ state: 'attached', timeout: 8000 });
+    const manija = await iframe.elementHandle({ timeout: 3000 });
+    const frame = manija ? await manija.contentFrame() : null;
+    if (frame) {
+      await frame.locator('tr.renglon').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+      n = await frame.locator('tr.renglon').count().catch(() => 0);
+    }
+  } catch (e) { n = 0; }
+  await cerrarCualquierModalAbierto(page);
+  return n;
+}
+
 // Envuelve descargarPdfAcuerdo() en varios intentos completos (24 nov
 // 2026, pedido explícito del usuario: "sería bueno que los robots hagan
 // más intentos para descargar los documentos y no trasladarle la
@@ -452,9 +480,9 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
 // resuelve; si el problema es de la página completa (no solo del modal),
 // el acuerdo queda pendiente y se reintenta solo en la siguiente corrida
 // (ver pendientesPdf en procesarExpediente()).
-async function descargarPdfAcuerdoConReintentos(context, page, celda, etiquetaDebug, maxIntentos = 5) {
+async function descargarPdfAcuerdoConReintentos(context, page, celda, etiquetaDebug, maxIntentos = 5, indiceArchivo = 0) {
   for (let intento = 1; intento <= maxIntentos; intento++) {
-    const pdf = await descargarPdfAcuerdo(context, page, celda, `${etiquetaDebug}_intento${intento}`);
+    const pdf = await descargarPdfAcuerdo(context, page, celda, `${etiquetaDebug}_intento${intento}`, indiceArchivo);
     if (pdf) return pdf;
     if (intento < maxIntentos) {
       console.log(`    (intento ${intento}/${maxIntentos} sin éxito para el PDF de ${etiquetaDebug} -- reintentando...)`);
@@ -1054,20 +1082,25 @@ async function procesarExpediente(context, page, numeroExpediente, match, estado
   return reportados;
 }
 
-function nombrePromocion(no, fechaPresentacion, numeroExpediente, esAmparo) {
+function nombrePromocion(no, fechaPresentacion, numeroExpediente, esAmparo, archivo = 1, total = 1) {
   const f = (fechaPresentacion || '').trim().replace(/\//g, '-');
   const fechaParte = /^\d{2}-\d{2}-\d{4}$/.test(f) ? `_presentada_${f}` : '';
-  return `Promocion${esAmparo ? '_amparo' : ''}_No_${no}${fechaParte}_Exp_${numeroExpediente.replace(/\//g, '-')}.pdf`;
+  // El archivo 1 conserva el nombre de siempre (así se reconocen los que ya se
+  // guardaron antes de bajar todos los archivos de la promoción).
+  const parte = archivo > 1 ? `_archivo_${archivo}_de_${total}` : '';
+  return `Promocion${esAmparo ? '_amparo' : ''}_No_${no}${fechaParte}${parte}_Exp_${numeroExpediente.replace(/\//g, '-')}.pdf`;
 }
 
 async function procesarPromociones(context, page, numeroExpediente, match, entry, esAmparo, ultimoVisto) {
-  // (30 nov 2026, 2a versión) Solo se recuerdan las promociones YA GUARDADAS
-  // (promosGuardadas). La 1a versión (promosHechas) también daba por revisada
-  // una fila cuando no veía el botón, y en silencio -- se olvida esa lista.
+  // (30 nov 2026, 3a versión) Se recuerdan solo las promociones con TODOS sus
+  // archivos guardados (promosCompletas). Las listas de versiones anteriores
+  // (promosHechas, promosGuardadas) solo bajaban el 1er archivo -- se olvidan
+  // para completar los que falten (los ya guardados se reconocen por nombre).
   delete entry.promosHechas;
-  if (!Array.isArray(entry.promosGuardadas)) entry.promosGuardadas = [];
+  delete entry.promosGuardadas;
+  if (!Array.isArray(entry.promosCompletas)) entry.promosCompletas = [];
   const r = { guardadas: 0, yaEstaban: 0, sinPromocion: 0, fallaron: 0, porTope: 0, detalles: [] };
-  const resumen = (extra) => console.log(`    ${numeroExpediente} promociones: ${r.guardadas} guardada(s), ${r.yaEstaban} ya estaban, `
+  const resumen = (extra) => console.log(`    ${numeroExpediente} promociones: ${r.guardadas} archivo(s) guardado(s), ${r.yaEstaban} promoción(es) ya completas, `
     + `${r.sinPromocion} acuerdo(s) sin promoción, ${r.fallaron} fallaron, ${r.porTope} para otra corrida (tope)`
     + (extra ? ` -- ${extra}` : '') + (r.detalles.length ? `. ${r.detalles.join(' ')}` : '.'));
 
@@ -1082,55 +1115,71 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
   const colFecha = encabezados.find((h) => /presentaci/i.test(h));
   if (!colPromo) { resumen(`AVISO: no se encontró la columna de promoción (columnas: ${encabezados.join(' | ') || 'ninguna'})`); return; }
   let celdaVaciaMostrada = false;
+  const asegurarTabla = async () => {
+    const sigue = await page.getByText('Fecha de Acuerdo', { exact: false }).first().isVisible({ timeout: 2000 }).catch(() => false);
+    if (!sigue) {
+      await page.goBack({ timeout: 10000 }).catch(() => {});
+      await page.getByText('Fecha de Acuerdo', { exact: false }).first().waitFor({ timeout: 10000 }).catch(() => {});
+    }
+  };
+  const filaFresca = async (no) => (await leerTablaPorEncabezados(tabla)).find((f) => parseInt((f['No.'] || {}).texto || '', 10) === no);
+
   const nos = filas.map((f) => parseInt((f['No.'] || {}).texto || '', 10)).filter(Boolean);
   for (const no of nos) {
-    if (entry.promosGuardadas.includes(no)) { r.yaEstaban++; continue; }
+    if (entry.promosCompletas.includes(no)) { r.yaEstaban++; continue; }
     const esVieja = no <= ultimoVisto;
     if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; continue; }
-    // Fila fresca justo antes del clic (la tabla pudo redibujarse tras el modal anterior).
-    const fila = (await leerTablaPorEncabezados(tabla)).find((f) => parseInt((f['No.'] || {}).texto || '', 10) === no);
+    let fila = await filaFresca(no);
     if (!fila || !fila[colPromo]) { r.fallaron++; r.detalles.push(`[No. ${no}: no se volvió a encontrar la fila]`); continue; }
-    const celda = fila[colPromo].celda;
-    const tieneBoton = (await celda.locator('button, a, [role="button"], i, img, svg').count().catch(() => 0)) > 0;
+    const tieneBoton = (await fila[colPromo].celda.locator('button, a, [role="button"], i, img, svg').count().catch(() => 0)) > 0;
     if (!tieneBoton) {
-      // Acuerdo de oficio, sin promoción. NO se marca como revisado: revisar
-      // de nuevo cuesta poco (no hay clic) y así nunca se pierde una.
+      // Acuerdo de oficio, sin promoción. NO se marca: revisar cuesta poco.
       r.sinPromocion++;
       if (!celdaVaciaMostrada) {
         celdaVaciaMostrada = true;
-        const html = await celda.innerHTML().catch(() => '?');
+        const html = await fila[colPromo].celda.innerHTML().catch(() => '?');
         r.detalles.push(`[No. ${no} sin botón; contenido de la celda: "${html.replace(/\s+/g, ' ').trim().slice(0, 150)}"]`);
       }
       continue;
     }
-    const nombre = nombrePromocion(no, colFecha ? (fila[colFecha] || {}).texto : '', numeroExpediente, esAmparo);
-    if (PROMOCIONES_EXISTENTES.has(`${match.id}|${nombre}`)) { entry.promosGuardadas.push(no); r.yaEstaban++; continue; }
-    if (esVieja) promocionesViejasEstaCorrida++;
-    const pdf = await descargarPdfAcuerdoConReintentos(context, page, celda,
-      `promo_${sanitizarParaArchivo(normalizeExp(numeroExpediente))}_${no}`, esVieja ? 2 : 5).catch(() => null);
-    await cerrarCualquierModalAbierto(page);
-    const siguetabla = await page.getByText('Fecha de Acuerdo', { exact: false }).first().isVisible({ timeout: 2000 }).catch(() => false);
-    if (!siguetabla) {
-      await page.goBack({ timeout: 10000 }).catch(() => {});
-      await page.getByText('Fecha de Acuerdo', { exact: false }).first().waitFor({ timeout: 10000 }).catch(() => {});
+    const fechaTxt = colFecha ? (fila[colFecha] || {}).texto : '';
+    const total = await contarArchivosModal(page, fila[colPromo].celda);
+    await asegurarTabla();
+    if (!total) { r.fallaron++; r.detalles.push(`[No. ${no}: no se pudo ver la lista de archivos del portal]`); continue; }
+    let completos = 0;
+    for (let k = 1; k <= total; k++) {
+      const nombre = nombrePromocion(no, fechaTxt, numeroExpediente, esAmparo, k, total);
+      if (PROMOCIONES_EXISTENTES.has(`${match.id}|${nombre}`)) { completos++; continue; }
+      if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; break; }
+      if (esVieja) promocionesViejasEstaCorrida++;
+      fila = await filaFresca(no);
+      if (!fila || !fila[colPromo]) { r.fallaron++; r.detalles.push(`[No. ${no} archivo ${k}: no se volvió a encontrar la fila]`); break; }
+      const pdf = await descargarPdfAcuerdoConReintentos(context, page, fila[colPromo].celda,
+        `promo_${sanitizarParaArchivo(normalizeExp(numeroExpediente))}_${no}_${k}`, esVieja ? 2 : 5, k - 1).catch(() => null);
+      await cerrarCualquierModalAbierto(page);
+      await asegurarTabla();
+      if (!pdf) { r.fallaron++; r.detalles.push(`[No. ${no} archivo ${k} de ${total}: no se pudo bajar del portal]`); continue; }
+      const mb = (pdf.length / 1024 / 1024).toFixed(1);
+      // Hasta 3 intentos para guardarlo (el servidor ya no duplica si el
+      // primero sí se guardó y solo se cortó la respuesta).
+      let documentoId = null;
+      for (let intento = 1; intento <= 3 && !documentoId; intento++) {
+        documentoId = await subirPdfAlSistema(pdf, match.id, nombre, 'promocion');
+        if (!documentoId && intento < 3) await page.waitForTimeout(5000 * intento);
+      }
+      if (documentoId) {
+        PROMOCIONES_EXISTENTES.add(`${match.id}|${nombre}`);
+        completos++;
+        r.guardadas++;
+        console.log(`    Promoción guardada en Documentos: ${nombre} (${mb} MB)${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
+      } else {
+        r.fallaron++;
+        r.detalles.push(`[No. ${no} archivo ${k}: se bajó (${mb} MB) pero no se pudo guardar en el sistema tras 3 intentos]`);
+      }
     }
-    if (!pdf) { r.fallaron++; r.detalles.push(`[No. ${no}: no se pudo bajar del portal]`); continue; }
-    const mb = (pdf.length / 1024 / 1024).toFixed(1);
-    // Hasta 3 intentos para guardarlo en el sistema (1a corrida real: "read
-    // ECONNRESET" al subir la promoción No. 3 del 296/2026).
-    let documentoId = null;
-    for (let intento = 1; intento <= 3 && !documentoId; intento++) {
-      documentoId = await subirPdfAlSistema(pdf, match.id, nombre, 'promocion');
-      if (!documentoId && intento < 3) await page.waitForTimeout(5000 * intento);
-    }
-    if (documentoId) {
-      entry.promosGuardadas.push(no);
-      PROMOCIONES_EXISTENTES.add(`${match.id}|${nombre}`);
-      r.guardadas++;
-      console.log(`    Promoción guardada en Documentos: ${nombre} (${mb} MB)${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
-    } else {
-      r.fallaron++;
-      r.detalles.push(`[No. ${no}: se bajó (${mb} MB) pero no se pudo guardar en el sistema tras 3 intentos]`);
+    if (completos === total) {
+      entry.promosCompletas.push(no);
+      if (total > 1) r.detalles.push(`[No. ${no}: ${total} archivos]`);
     }
   }
   resumen('');

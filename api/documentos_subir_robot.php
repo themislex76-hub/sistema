@@ -39,14 +39,20 @@ $existeExpediente = $pdo->prepare('SELECT id FROM expedientes WHERE id = :id');
 $existeExpediente->execute([':id' => $expedienteId]);
 if (!$existeExpediente->fetch()) fail('El expediente no existe.', 404);
 
-// (30 nov 2026) Promociones: si ya existe una con el mismo nombre en este
-// expediente (otra cuenta del despacho ya la bajó), no se duplica.
+// (30 nov 2026) Candado contra copias: si ya existe en este expediente un
+// archivo con el mismo nombre (y, si no es promoción, el mismo tamaño), no se
+// guarda otra vez y se regresa el que ya estaba. Caso real: el Acuerdo No. 3
+// del amparo 1146/2026 quedó 13 veces (dos robots Federal encimados y
+// conexiones cortadas después de guardar).
 if ($categoria === 'promocion') {
-    $ya = $pdo->prepare("SELECT id FROM expediente_documentos WHERE expediente_id = :eid AND categoria = 'promocion' AND nombre_archivo = :n LIMIT 1");
+    $ya = $pdo->prepare("SELECT id FROM expediente_documentos WHERE expediente_id = :eid AND categoria = 'promocion' AND nombre_archivo = :n ORDER BY id LIMIT 1");
     $ya->execute([':eid' => $expedienteId, ':n' => $nombreOriginal]);
-    $idYa = $ya->fetchColumn();
-    if ($idYa) respond(['id' => (int)$idYa, 'ya_existia' => true]);
+} else {
+    $ya = $pdo->prepare('SELECT id FROM expediente_documentos WHERE expediente_id = :eid AND nombre_archivo = :n AND tamano_bytes = :t ORDER BY id LIMIT 1');
+    $ya->execute([':eid' => $expedienteId, ':n' => $nombreOriginal, ':t' => strlen($contenido)]);
 }
+$idYa = $ya->fetchColumn();
+if ($idYa) respond(['id' => (int)$idYa, 'ya_existia' => true]);
 
 $nombreDisco = bin2hex(random_bytes(16)) . '.' . $ext;
 $destino = documentos_dir($expedienteId) . '/' . $nombreDisco;

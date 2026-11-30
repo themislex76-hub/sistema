@@ -293,9 +293,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   **Copias repetidas de acuerdos (30-nov):** causa = tarea vieja "Robot Federal Control de Expedientes" (6:01, `node
   federal.js` en ROBOTS\FEDERAL, sin log) que se enciman con la de 6:40 y se pisan `procesados_federal.json`. BORRADA
   30-nov (quedan: 6:40, 13:00, 19:20 y "Federal Multidespacho" 6:00 del otro sistema, carpeta FEDERAL-MULTIDESPACHO).
-  SQL de limpieza dado (deja MIN(id) por expediente+nombre+tamaño, re-apunta avisos_boletin). Propuesto y sin OK aún:
-  candado contra copias de acuerdos en documentos_subir_robot.php y bajar TODOS los archivos del modal de promoción
-  (hoy solo el 1o; en 501 No. 2 bajó solo el poder notarial). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+  SQL de limpieza dado (deja MIN(id) por expediente+nombre+tamaño, re-apunta avisos_boletin). **3a versión (30-nov, OK del
+  Lic.):** candado en documentos_subir_robot.php (mismo expediente+nombre+tamaño → regresa el que ya estaba, `ya_existia`)
+  y el robot baja TODOS los archivos del modal de promoción (`contarArchivosModal()`, renglones `tr.renglon`; archivo 1
+  conserva el nombre, los demás `_archivo_K_de_N_`); memoria `promosCompletas` (olvida promosHechas/promosGuardadas). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
