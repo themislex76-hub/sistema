@@ -302,7 +302,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   la promoción DIRECTO (sin lista; confirmado por el Lic.) y también la columna "Anexo" (`_anexo_` en el nombre); en el juicio,
   si no se ve la lista, baja el 1o pero no la da por completa; si fallan 2 expedientes seguidos, vuelve a iniciar sesión UNA vez
   y salta los ya revisados (`ctl.hechos`). La cuenta buerhend NO tiene asuntos en el portal (dicho por el Lic.): "no cuenta con
-  asuntos autorizados" ahí es normal, no se reintenta. Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+  asuntos autorizados" ahí es normal, no se reintenta. Corrida 30-nov 22:54Z: amparos 269 y 1146 completos (descarga directa
+  OK), 114 completo (12), 242 a medias (portal sin responder), el reinicio de sesión SÍ funcionó. Tras reiniciar, el visor
+  `cjf-downloadfileweb` da ERR_TOO_MANY_REDIRECTS (también pasa sin reinicio, es del portal). **5a versión (30-nov, OK):** ese
+  caso ya se anota como "falló"; y los pendientes locales de PDF que el sistema ya no lista (`PENDIENTES_SERVIDOR_OK`) se borran
+  de la memoria (463 No. 5 y 501 No. 2 se reintentaban 5 veces en cada corrida). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

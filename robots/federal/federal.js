@@ -113,6 +113,7 @@ async function reportarAviso(expedienteId, resumen, fecha, documentoId) {
 // [{no, resumen, fechaIso, esAmparo}]. Si el sistema no contesta, se sigue
 // con la memoria local de siempre.
 let PENDIENTES_SERVIDOR = new Map();
+let PENDIENTES_SERVIDOR_OK = false; // true solo si el sistema sí contestó la lista
 // (30 nov 2026) Promociones ya guardadas en el sistema ("expedienteId|nombre"),
 // para no bajarlas otra vez con otra cuenta. Y tope de promociones VIEJAS por
 // corrida (las de acuerdos ya reportados antes de este cambio) para que la
@@ -137,6 +138,7 @@ async function cargarPendientesDelServidor() {
       mapa.get(key).push({ no: parseInt(m[2], 10), resumen: p.resumen, fechaIso: p.fecha_publicacion || null, esAmparo: !!m[1] });
     }
     PENDIENTES_SERVIDOR = mapa;
+    PENDIENTES_SERVIDOR_OK = true;
     PROMOCIONES_EXISTENTES = new Set(datos.promociones_existentes || []);
     console.log(`Promociones que ya están en Documentos: ${PROMOCIONES_EXISTENTES.size}.`);
     const total = Array.from(mapa.values()).reduce((n, l) => n + l.length, 0);
@@ -958,6 +960,18 @@ async function procesarExpediente(context, page, numeroExpediente, match, estado
     if (entry.pendientesPdf.some((x) => x.no === p.no)) continue;
     entry.pendientesPdf.push({ no: p.no, resumen: p.resumen, fechaIso: p.fechaIso });
   }
+  // (30 nov 2026) Si el sistema contestó su lista y un pendiente local YA no
+  // está en ella, el sistema ya tiene ese PDF: se quita de la memoria local
+  // (caso real: Acuerdo No. 5 del 463/2026 y No. 2 del 501/2026 se reintentaban
+  // 5 veces en cada corrida aunque ya estaban en Documentos).
+  if (PENDIENTES_SERVIDOR_OK && entry.pendientesPdf.length) {
+    const delServidor = PENDIENTES_SERVIDOR.get(key) || [];
+    const antes = entry.pendientesPdf.length;
+    entry.pendientesPdf = entry.pendientesPdf.filter((p) => delServidor.some((x) => x.no === p.no && x.esAmparo === !!esAmparo));
+    if (entry.pendientesPdf.length < antes) {
+      console.log(`    (${antes - entry.pendientesPdf.length} acuerdo(s) del expediente ${numeroExpediente} ya tienen PDF en el sistema -- se dejan de reintentar)`);
+    }
+  }
   const ultimoVisto = entry.maxNo || 0;
   let maxNo = ultimoVisto;
   let reportados = 0;
@@ -1179,7 +1193,12 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
     if (total > 1) r.detalles.push(`[No. ${no}${sufijo}: ${total} archivos]`);
     // En el juicio, si no se pudo ver la lista, se baja el 1o pero NO se da
     // por completa: en la siguiente corrida se vuelve a contar por si traía más.
-    if (directo && !esAmparo) return false;
+    if (directo && !esAmparo) {
+      // (30 nov 2026) Antes esto no se anotaba y el resumen salía en ceros.
+      r.fallaron++;
+      r.detalles.push(`[No. ${no}${sufijo}: el portal no mostró la lista de archivos, se reintenta en otra corrida]`);
+      return false;
+    }
     return completos === total;
   };
 
