@@ -1061,30 +1061,50 @@ function nombrePromocion(no, fechaPresentacion, numeroExpediente, esAmparo) {
 }
 
 async function procesarPromociones(context, page, numeroExpediente, match, entry, esAmparo, ultimoVisto) {
-  if (!Array.isArray(entry.promosHechas)) entry.promosHechas = [];
+  // (30 nov 2026, 2a versión) Solo se recuerdan las promociones YA GUARDADAS
+  // (promosGuardadas). La 1a versión (promosHechas) también daba por revisada
+  // una fila cuando no veía el botón, y en silencio -- se olvida esa lista.
+  delete entry.promosHechas;
+  if (!Array.isArray(entry.promosGuardadas)) entry.promosGuardadas = [];
+  const r = { guardadas: 0, yaEstaban: 0, sinPromocion: 0, fallaron: 0, porTope: 0, detalles: [] };
+  const resumen = (extra) => console.log(`    ${numeroExpediente} promociones: ${r.guardadas} guardada(s), ${r.yaEstaban} ya estaban, `
+    + `${r.sinPromocion} acuerdo(s) sin promoción, ${r.fallaron} fallaron, ${r.porTope} para otra corrida (tope)`
+    + (extra ? ` -- ${extra}` : '') + (r.detalles.length ? `. ${r.detalles.join(' ')}` : '.'));
+
   const tabla = page.locator('table').filter({ has: page.getByText('Fecha de Acuerdo') }).first();
-  const hayTabla = await tabla.isVisible({ timeout: 5000 }).catch(() => false);
-  if (!hayTabla) return;
+  const hayTabla = await tabla.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
+  if (!hayTabla) { resumen('AVISO: no se vio la tabla de acuerdos'); return; }
   // Se lee la tabla fresca (solo la página visible): los locators son por
-  // posición y una fila de otra página apuntaría a la fila equivocada. Lo
-  // que no se vea aquí se intenta en la siguiente corrida.
+  // posición y una fila de otra página apuntaría a la fila equivocada.
   const filas = await leerTablaPorEncabezados(tabla);
-  const colPromo = filas.length ? Object.keys(filas[0]).find((h) => /promoci/i.test(h)) : null;
-  const colFecha = filas.length ? Object.keys(filas[0]).find((h) => /presentaci/i.test(h)) : null;
-  if (!colPromo) return;
+  const encabezados = filas.length ? Object.keys(filas[0]) : [];
+  const colPromo = encabezados.find((h) => /promoci/i.test(h));
+  const colFecha = encabezados.find((h) => /presentaci/i.test(h));
+  if (!colPromo) { resumen(`AVISO: no se encontró la columna de promoción (columnas: ${encabezados.join(' | ') || 'ninguna'})`); return; }
+  let celdaVaciaMostrada = false;
   const nos = filas.map((f) => parseInt((f['No.'] || {}).texto || '', 10)).filter(Boolean);
   for (const no of nos) {
-    if (entry.promosHechas.includes(no)) continue;
+    if (entry.promosGuardadas.includes(no)) { r.yaEstaban++; continue; }
     const esVieja = no <= ultimoVisto;
-    if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) continue;
+    if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; continue; }
     // Fila fresca justo antes del clic (la tabla pudo redibujarse tras el modal anterior).
     const fila = (await leerTablaPorEncabezados(tabla)).find((f) => parseInt((f['No.'] || {}).texto || '', 10) === no);
-    if (!fila || !fila[colPromo]) continue;
+    if (!fila || !fila[colPromo]) { r.fallaron++; r.detalles.push(`[No. ${no}: no se volvió a encontrar la fila]`); continue; }
     const celda = fila[colPromo].celda;
-    const tieneBoton = (await celda.locator('button, a, [role="button"]').count().catch(() => 0)) > 0;
-    if (!tieneBoton) { entry.promosHechas.push(no); continue; } // acuerdo sin promoción (de oficio)
+    const tieneBoton = (await celda.locator('button, a, [role="button"], i, img, svg').count().catch(() => 0)) > 0;
+    if (!tieneBoton) {
+      // Acuerdo de oficio, sin promoción. NO se marca como revisado: revisar
+      // de nuevo cuesta poco (no hay clic) y así nunca se pierde una.
+      r.sinPromocion++;
+      if (!celdaVaciaMostrada) {
+        celdaVaciaMostrada = true;
+        const html = await celda.innerHTML().catch(() => '?');
+        r.detalles.push(`[No. ${no} sin botón; contenido de la celda: "${html.replace(/\s+/g, ' ').trim().slice(0, 150)}"]`);
+      }
+      continue;
+    }
     const nombre = nombrePromocion(no, colFecha ? (fila[colFecha] || {}).texto : '', numeroExpediente, esAmparo);
-    if (PROMOCIONES_EXISTENTES.has(`${match.id}|${nombre}`)) { entry.promosHechas.push(no); continue; }
+    if (PROMOCIONES_EXISTENTES.has(`${match.id}|${nombre}`)) { entry.promosGuardadas.push(no); r.yaEstaban++; continue; }
     if (esVieja) promocionesViejasEstaCorrida++;
     const pdf = await descargarPdfAcuerdoConReintentos(context, page, celda,
       `promo_${sanitizarParaArchivo(normalizeExp(numeroExpediente))}_${no}`, esVieja ? 2 : 5).catch(() => null);
@@ -1094,14 +1114,26 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
       await page.goBack({ timeout: 10000 }).catch(() => {});
       await page.getByText('Fecha de Acuerdo', { exact: false }).first().waitFor({ timeout: 10000 }).catch(() => {});
     }
-    if (!pdf) { console.log(`    (promoción del acuerdo No. ${no} del expediente ${numeroExpediente}: no se pudo bajar, se reintenta en otra corrida)`); continue; }
-    const documentoId = await subirPdfAlSistema(pdf, match.id, nombre, 'promocion');
+    if (!pdf) { r.fallaron++; r.detalles.push(`[No. ${no}: no se pudo bajar del portal]`); continue; }
+    const mb = (pdf.length / 1024 / 1024).toFixed(1);
+    // Hasta 3 intentos para guardarlo en el sistema (1a corrida real: "read
+    // ECONNRESET" al subir la promoción No. 3 del 296/2026).
+    let documentoId = null;
+    for (let intento = 1; intento <= 3 && !documentoId; intento++) {
+      documentoId = await subirPdfAlSistema(pdf, match.id, nombre, 'promocion');
+      if (!documentoId && intento < 3) await page.waitForTimeout(5000 * intento);
+    }
     if (documentoId) {
-      entry.promosHechas.push(no);
+      entry.promosGuardadas.push(no);
       PROMOCIONES_EXISTENTES.add(`${match.id}|${nombre}`);
-      console.log(`    Promoción guardada en Documentos: ${nombre}${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
+      r.guardadas++;
+      console.log(`    Promoción guardada en Documentos: ${nombre} (${mb} MB)${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
+    } else {
+      r.fallaron++;
+      r.detalles.push(`[No. ${no}: se bajó (${mb} MB) pero no se pudo guardar en el sistema tras 3 intentos]`);
     }
   }
+  resumen('');
 }
 
 async function revisarCuenta(cuenta, porNumero, estado, browser) {

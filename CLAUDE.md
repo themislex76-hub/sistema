@@ -279,8 +279,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 
 ## 9. Pendientes abiertos
 - **Promociones Federal (30-nov):** zip SUBIDO + migración 080 corrida (el Lic.: "ya quedó todo"). Falta ver que la 1a corrida dice
-  "Promociones que ya están en Documentos: N" y "Promoción guardada en Documentos: ...". Nunca probado en vivo: si
-  falla, pedir la consola y `debug_pdf_promo_*.png`. Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+  "Promociones que ya están en Documentos: N" y "Promoción guardada en Documentos: ...". 1a corrida (30-nov): el portal
+  no respondió (ERR_CONNECTION_TIMED_OUT en serviciossige.oaj.gob.mx, modal en blanco) y una se bajó pero falló al
+  guardar (ECONNRESET); 2a corrida: nada y sin log (la 1a versión daba por revisada en silencio la fila sin botón).
+  2a versión de federal.js (30-nov, zip entregado): olvida `promosHechas`, solo recuerda `promosGuardadas`, línea
+  "<exp> promociones: X guardadas, Y ya estaban, Z sin promoción, W fallaron" por expediente, peso en MB y 3 intentos al
+  guardar. Revisar esa línea en robot.log (el log va a `robot.log`, la ventana queda vacía). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
