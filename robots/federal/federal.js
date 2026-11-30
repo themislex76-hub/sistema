@@ -120,6 +120,7 @@ let PENDIENTES_SERVIDOR = new Map();
 let PROMOCIONES_EXISTENTES = new Set();
 const MAX_PROMOCIONES_VIEJAS_POR_CORRIDA = 30;
 let promocionesViejasEstaCorrida = 0;
+let EXPEDIENTE_ABRIO_OK = true; // lo pone en false procesarExpediente() si no cargó la tabla de acuerdos
 async function cargarPendientesDelServidor() {
   try {
     const res = await axios.get(`${config.sistema.apiBase}/robot_avisos_sin_pdf.php`, {
@@ -929,6 +930,7 @@ async function procesarExpediente(context, page, numeroExpediente, match, estado
     .waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
   if (!ok) {
     console.log(`    AVISO: no cargó la tabla de acuerdos del expediente ${numeroExpediente} -- se omite esta vez.`);
+    EXPEDIENTE_ABRIO_OK = false;
     return 0;
   }
   const tabla = page.locator('table').filter({ has: page.getByText('Fecha de Acuerdo') }).first();
@@ -1082,27 +1084,28 @@ async function procesarExpediente(context, page, numeroExpediente, match, estado
   return reportados;
 }
 
-function nombrePromocion(no, fechaPresentacion, numeroExpediente, esAmparo, archivo = 1, total = 1) {
+function nombrePromocion(no, fechaPresentacion, numeroExpediente, esAmparo, archivo = 1, total = 1, sufijo = '') {
   const f = (fechaPresentacion || '').trim().replace(/\//g, '-');
   const fechaParte = /^\d{2}-\d{2}-\d{4}$/.test(f) ? `_presentada_${f}` : '';
   // El archivo 1 conserva el nombre de siempre (así se reconocen los que ya se
-  // guardaron antes de bajar todos los archivos de la promoción).
+  // guardaron antes de bajar todos los archivos de la promoción). sufijo =
+  // '_anexo' para la columna "Anexo" de los amparos.
   const parte = archivo > 1 ? `_archivo_${archivo}_de_${total}` : '';
-  return `Promocion${esAmparo ? '_amparo' : ''}_No_${no}${fechaParte}${parte}_Exp_${numeroExpediente.replace(/\//g, '-')}.pdf`;
+  return `Promocion${esAmparo ? '_amparo' : ''}_No_${no}${fechaParte}${sufijo}${parte}_Exp_${numeroExpediente.replace(/\//g, '-')}.pdf`;
 }
 
 async function procesarPromociones(context, page, numeroExpediente, match, entry, esAmparo, ultimoVisto) {
-  // (30 nov 2026, 3a versión) Se recuerdan solo las promociones con TODOS sus
-  // archivos guardados (promosCompletas). Las listas de versiones anteriores
-  // (promosHechas, promosGuardadas) solo bajaban el 1er archivo -- se olvidan
-  // para completar los que falten (los ya guardados se reconocen por nombre).
+  // (30 nov 2026) Se recuerdan solo las promociones con TODOS sus archivos
+  // guardados (promosCompletas). Las listas viejas (promosHechas,
+  // promosGuardadas) solo bajaban el 1er archivo -- se olvidan para completar
+  // lo que falte (lo ya guardado se reconoce por nombre, sin bajarlo otra vez).
   delete entry.promosHechas;
   delete entry.promosGuardadas;
   if (!Array.isArray(entry.promosCompletas)) entry.promosCompletas = [];
-  const r = { guardadas: 0, yaEstaban: 0, sinPromocion: 0, fallaron: 0, porTope: 0, detalles: [] };
-  const resumen = (extra) => console.log(`    ${numeroExpediente} promociones: ${r.guardadas} archivo(s) guardado(s), ${r.yaEstaban} promoción(es) ya completas, `
-    + `${r.sinPromocion} acuerdo(s) sin promoción, ${r.fallaron} fallaron, ${r.porTope} para otra corrida (tope)`
-    + (extra ? ` -- ${extra}` : '') + (r.detalles.length ? `. ${r.detalles.join(' ')}` : '.'));
+  const r = { guardadas: 0, yaEstaban: 0, revisadas: 0, sinPromocion: 0, fallaron: 0, porTope: 0, detalles: [] };
+  const resumen = (extra) => console.log(`    ${numeroExpediente} promociones: ${r.guardadas} archivo(s) guardado(s), `
+    + `${r.yaEstaban + r.revisadas} promoción(es) completas, ${r.sinPromocion} acuerdo(s) sin promoción, ${r.fallaron} fallaron, `
+    + `${r.porTope} para otra corrida (tope)` + (extra ? ` -- ${extra}` : '') + (r.detalles.length ? `. ${r.detalles.join(' ')}` : '.'));
 
   const tabla = page.locator('table').filter({ has: page.getByText('Fecha de Acuerdo') }).first();
   const hayTabla = await tabla.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
@@ -1113,6 +1116,8 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
   const encabezados = filas.length ? Object.keys(filas[0]) : [];
   const colPromo = encabezados.find((h) => /promoci/i.test(h));
   const colFecha = encabezados.find((h) => /presentaci/i.test(h));
+  // (30 nov 2026) Los amparos traen además una columna "Anexo" (captura del Lic.).
+  const colAnexo = encabezados.find((h) => /^anexo/i.test(h.trim()));
   if (!colPromo) { resumen(`AVISO: no se encontró la columna de promoción (columnas: ${encabezados.join(' | ') || 'ninguna'})`); return; }
   let celdaVaciaMostrada = false;
   const asegurarTabla = async () => {
@@ -1123,42 +1128,36 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
     }
   };
   const filaFresca = async (no) => (await leerTablaPorEncabezados(tabla)).find((f) => parseInt((f['No.'] || {}).texto || '', 10) === no);
+  const celdaConBoton = async (celda) => !!celda && (await celda.locator('button, a, [role="button"], i, img, svg').count().catch(() => 0)) > 0;
 
-  const nos = filas.map((f) => parseInt((f['No.'] || {}).texto || '', 10)).filter(Boolean);
-  for (const no of nos) {
-    if (entry.promosCompletas.includes(no)) { r.yaEstaban++; continue; }
-    const esVieja = no <= ultimoVisto;
-    if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; continue; }
+  // Baja todos los archivos de UNA celda (promoción o anexo). Regresa true si
+  // quedaron todos guardados. Juicio: la celda abre una ventanita con la
+  // lista de archivos. Amparo: la celda baja el PDF directo (confirmado por
+  // el Lic. 30-nov) -- si no hay lista, se baja directo como un solo archivo.
+  const bajarCelda = async (no, col, sufijo, fechaTxt, esVieja) => {
     let fila = await filaFresca(no);
-    if (!fila || !fila[colPromo]) { r.fallaron++; r.detalles.push(`[No. ${no}: no se volvió a encontrar la fila]`); continue; }
-    const tieneBoton = (await fila[colPromo].celda.locator('button, a, [role="button"], i, img, svg').count().catch(() => 0)) > 0;
-    if (!tieneBoton) {
-      // Acuerdo de oficio, sin promoción. NO se marca: revisar cuesta poco.
-      r.sinPromocion++;
-      if (!celdaVaciaMostrada) {
-        celdaVaciaMostrada = true;
-        const html = await fila[colPromo].celda.innerHTML().catch(() => '?');
-        r.detalles.push(`[No. ${no} sin botón; contenido de la celda: "${html.replace(/\s+/g, ' ').trim().slice(0, 150)}"]`);
-      }
-      continue;
-    }
-    const fechaTxt = colFecha ? (fila[colFecha] || {}).texto : '';
-    const total = await contarArchivosModal(page, fila[colPromo].celda);
+    if (!fila || !fila[col]) { r.fallaron++; r.detalles.push(`[No. ${no}${sufijo}: no se volvió a encontrar la fila]`); return false; }
+    let total = await contarArchivosModal(page, fila[col].celda);
     await asegurarTabla();
-    if (!total) { r.fallaron++; r.detalles.push(`[No. ${no}: no se pudo ver la lista de archivos del portal]`); continue; }
+    const directo = !total;
+    if (directo) total = 1;
     let completos = 0;
     for (let k = 1; k <= total; k++) {
-      const nombre = nombrePromocion(no, fechaTxt, numeroExpediente, esAmparo, k, total);
+      const nombre = nombrePromocion(no, fechaTxt, numeroExpediente, esAmparo, k, total, sufijo);
       if (PROMOCIONES_EXISTENTES.has(`${match.id}|${nombre}`)) { completos++; continue; }
-      if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; break; }
+      if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; return false; }
       if (esVieja) promocionesViejasEstaCorrida++;
       fila = await filaFresca(no);
-      if (!fila || !fila[colPromo]) { r.fallaron++; r.detalles.push(`[No. ${no} archivo ${k}: no se volvió a encontrar la fila]`); break; }
-      const pdf = await descargarPdfAcuerdoConReintentos(context, page, fila[colPromo].celda,
-        `promo_${sanitizarParaArchivo(normalizeExp(numeroExpediente))}_${no}_${k}`, esVieja ? 2 : 5, k - 1).catch(() => null);
+      if (!fila || !fila[col]) { r.fallaron++; r.detalles.push(`[No. ${no}${sufijo} archivo ${k}: no se volvió a encontrar la fila]`); return false; }
+      const pdf = await descargarPdfAcuerdoConReintentos(context, page, fila[col].celda,
+        `promo_${sanitizarParaArchivo(normalizeExp(numeroExpediente))}_${no}${sufijo}_${k}`, esVieja ? 2 : 5, k - 1).catch(() => null);
       await cerrarCualquierModalAbierto(page);
       await asegurarTabla();
-      if (!pdf) { r.fallaron++; r.detalles.push(`[No. ${no} archivo ${k} de ${total}: no se pudo bajar del portal]`); continue; }
+      if (!pdf) {
+        r.fallaron++;
+        r.detalles.push(`[No. ${no}${sufijo} archivo ${k} de ${total}: no se pudo bajar del portal${directo ? ' (ni con la lista ni directo)' : ''}]`);
+        continue;
+      }
       const mb = (pdf.length / 1024 / 1024).toFixed(1);
       // Hasta 3 intentos para guardarlo (el servidor ya no duplica si el
       // primero sí se guardó y solo se cortó la respuesta).
@@ -1174,13 +1173,40 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
         console.log(`    Promoción guardada en Documentos: ${nombre} (${mb} MB)${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
       } else {
         r.fallaron++;
-        r.detalles.push(`[No. ${no} archivo ${k}: se bajó (${mb} MB) pero no se pudo guardar en el sistema tras 3 intentos]`);
+        r.detalles.push(`[No. ${no}${sufijo} archivo ${k}: se bajó (${mb} MB) pero no se pudo guardar en el sistema tras 3 intentos]`);
       }
     }
-    if (completos === total) {
-      entry.promosCompletas.push(no);
-      if (total > 1) r.detalles.push(`[No. ${no}: ${total} archivos]`);
+    if (total > 1) r.detalles.push(`[No. ${no}${sufijo}: ${total} archivos]`);
+    // En el juicio, si no se pudo ver la lista, se baja el 1o pero NO se da
+    // por completa: en la siguiente corrida se vuelve a contar por si traía más.
+    if (directo && !esAmparo) return false;
+    return completos === total;
+  };
+
+  const nos = filas.map((f) => parseInt((f['No.'] || {}).texto || '', 10)).filter(Boolean);
+  for (const no of nos) {
+    if (entry.promosCompletas.includes(no)) { r.yaEstaban++; continue; }
+    const esVieja = no <= ultimoVisto;
+    if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; continue; }
+    const fila = await filaFresca(no);
+    if (!fila || !fila[colPromo]) { r.fallaron++; r.detalles.push(`[No. ${no}: no se volvió a encontrar la fila]`); continue; }
+    const tienePromo = await celdaConBoton(fila[colPromo].celda);
+    const tieneAnexo = colAnexo ? await celdaConBoton((fila[colAnexo] || {}).celda) : false;
+    if (!tienePromo && !tieneAnexo) {
+      // Acuerdo de oficio, sin promoción. NO se marca: revisar cuesta poco.
+      r.sinPromocion++;
+      if (!celdaVaciaMostrada) {
+        celdaVaciaMostrada = true;
+        const html = await fila[colPromo].celda.innerHTML().catch(() => '?');
+        r.detalles.push(`[No. ${no} sin botón; contenido de la celda: "${html.replace(/\s+/g, ' ').trim().slice(0, 150)}"]`);
+      }
+      continue;
     }
+    const fechaTxt = colFecha ? (fila[colFecha] || {}).texto : '';
+    let completa = true;
+    if (tienePromo) completa = (await bajarCelda(no, colPromo, '', fechaTxt, esVieja)) && completa;
+    if (tieneAnexo) completa = (await bajarCelda(no, colAnexo, '_anexo', fechaTxt, esVieja)) && completa;
+    if (completa) { entry.promosCompletas.push(no); r.revisadas++; }
   }
   resumen('');
 }
@@ -1190,7 +1216,17 @@ async function revisarCuenta(cuenta, porNumero, estado, browser) {
   let totalReportados = 0;
   for (const sesion of SESIONES) {
     try {
-      totalReportados += await revisarSesion(cuenta, sesion, porNumero, estado, browser);
+      // (30 nov 2026) ctl.reintentar: la sesión pide volver a iniciar (perfil
+      // equivocado, o el portal "perdió" la sesión a media corrida). Una sola
+      // vez, y saltando los expedientes que ya se revisaron bien.
+      const ctl = { reintentar: false, hechos: new Set() };
+      totalReportados += await revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl);
+      if (ctl.reintentar) {
+        console.log(`  Volviendo a iniciar sesión "${sesion.etiqueta}" para revisar lo que faltó (${ctl.hechos.size} expediente(s) ya revisados se saltan)...`);
+        ctl.reintentar = false;
+        totalReportados += await revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl);
+        if (ctl.reintentar) console.log(`  AVISO: tampoco funcionó al volver a iniciar sesión "${sesion.etiqueta}" -- se revisa en la siguiente corrida.`);
+      }
     } catch (e) {
       console.log(`  Error en la sesión "${sesion.etiqueta}" de la cuenta ${cuenta.pjf_usuario}: ${e.message}`);
     }
@@ -1198,7 +1234,7 @@ async function revisarCuenta(cuenta, porNumero, estado, browser) {
   return totalReportados;
 }
 
-async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
+async function revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl = { reintentar: false, hechos: new Set() }) {
   const etiquetaDebug = `${cuenta.pjf_usuario}_${sesion.etiqueta.replace(/[^a-z0-9]+/gi, '-')}`;
   console.log(`  Sesión "${sesion.etiqueta}" (EntidadExterna=${sesion.entidadExterna}, tipo=${sesion.tipo})...`);
   const jar = await loginPJF(cuenta.pjf_usuario, cuenta.pjf_password, sesion.entidadExterna, sesion.tipo);
@@ -1353,6 +1389,12 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
       const textoPagina = await page.locator('body').innerText().catch(() => '(no se pudo leer)');
       console.log(`  URL en ese momento: ${url}`);
       console.log(`  Texto visible en ese momento (primeros 500 caracteres): "${textoPagina.replace(/\s+/g, ' ').trim().slice(0, 500)}"`);
+      // (30 nov 2026) Confirmado por el Lic.: su cuenta no tiene asuntos
+      // registrados en el portal, así que este mensaje es normal ahí -- no se
+      // reintenta, solo se aclara en el log.
+      if (/no cuenta con asuntos autorizados/i.test(textoPagina)) {
+        console.log('  (Esta cuenta no tiene asuntos registrados en este perfil del portal -- es normal, no es error.)');
+      }
       return 0;
     }
     console.log(`  ${filas.length} expediente(s) visibles en el portal para esta cuenta.`);
@@ -1361,10 +1403,21 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
     // no -- el "continue" de abajo cuando no hay match es silencioso.
     console.log(`    Números vistos en esta página: ${filas.map(f => (f['Número de expediente'] || {}).texto || '?').join(', ') || '(ninguno)'}`);
 
+    let fallasSeguidas = 0;
     for (const fila of filas) {
       const numExp = (fila['Número de expediente'] || {}).texto || '';
       const match = porNumero.get(normalizeExp(numExp));
       if (!match) continue;
+      if (ctl.hechos.has(normalizeExp(numExp))) continue; // ya revisado antes de volver a iniciar sesión
+      // (30 nov 2026) 2 expedientes seguidos que no se pudieron abrir = el
+      // portal perdió la sesión (caso real: tras ponerse al día con las
+      // promociones del 114/2026 ya no encontró 242, 300, 296, 388, 463 ni
+      // 501). Se corta aquí y revisarCuenta() vuelve a iniciar sesión.
+      if (fallasSeguidas >= 2) {
+        console.log('    AVISO: 2 expedientes seguidos no se pudieron abrir -- el portal parece haber perdido la sesión.');
+        ctl.reintentar = true;
+        break;
+      }
 
       // Se vuelve a buscar esta fila EN VIVO en vez de reusar el locator
       // que trajo `filas` (ver el comentario de `buscarFilaPorExpediente()`
@@ -1373,6 +1426,7 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
       const filaViva = await buscarFilaPorExpediente(page, numExp).catch(() => null);
       if (!filaViva) {
         console.log(`    AVISO: no se volvió a encontrar el expediente ${numExp} en Vista Global al intentar abrirlo -- se omite esta vez.`);
+        fallasSeguidas++;
         continue;
       }
       const botonVer = (filaViva['Ver Expediente Electrónico'] || {}).celda;
@@ -1380,9 +1434,12 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
       const boton = botonVer.locator('button, a, [role="button"]').first();
       try {
         await boton.click();
+        EXPEDIENTE_ABRIO_OK = true;
         reportados += await procesarExpediente(context, page, numExp, match, estado, sesion.esAmparo);
+        if (EXPEDIENTE_ABRIO_OK) { fallasSeguidas = 0; ctl.hechos.add(normalizeExp(numExp)); } else { fallasSeguidas++; }
       } catch (e) {
         console.log(`    Error revisando el expediente ${numExp}: ${e.message}`);
+        fallasSeguidas++;
         await page.screenshot({ path: path.join(__dirname, `debug_error_${etiquetaDebug}_${sanitizarParaArchivo(normalizeExp(numExp))}.png`), fullPage: true, timeout: 90000 }).catch(() => {});
       }
 

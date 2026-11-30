@@ -297,7 +297,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   de copias ya sale vacía. **3a versión (30-nov, OK del
   Lic.):** candado en documentos_subir_robot.php (mismo expediente+nombre+tamaño → regresa el que ya estaba, `ya_existia`)
   y el robot baja TODOS los archivos del modal de promoción (`contarArchivosModal()`, renglones `tr.renglon`; archivo 1
-  conserva el nombre, los demás `_archivo_K_de_N_`); memoria `promosCompletas` (olvida promosHechas/promosGuardadas). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+  conserva el nombre, los demás `_archivo_K_de_N_`); memoria `promosCompletas` (olvida promosHechas/promosGuardadas).
+  Probado en vivo 30-nov: 114 No. 2 (2 archivos) y No. 4 (6) completadas. **4a versión (30-nov, OK del Lic.):** amparo baja
+  la promoción DIRECTO (sin lista; confirmado por el Lic.) y también la columna "Anexo" (`_anexo_` en el nombre); en el juicio,
+  si no se ve la lista, baja el 1o pero no la da por completa; si fallan 2 expedientes seguidos, vuelve a iniciar sesión UNA vez
+  y salta los ya revisados (`ctl.hechos`). La cuenta buerhend NO tiene asuntos en el portal (dicho por el Lic.): "no cuenta con
+  asuntos autorizados" ahí es normal, no se reintenta. Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
