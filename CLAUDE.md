@@ -293,7 +293,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   **Copias repetidas de acuerdos (30-nov):** causa = tarea vieja "Robot Federal Control de Expedientes" (6:01, `node
   federal.js` en ROBOTS\FEDERAL, sin log) que se enciman con la de 6:40 y se pisan `procesados_federal.json`. BORRADA
   30-nov (quedan: 6:40, 13:00, 19:20 y "Federal Multidespacho" 6:00 del otro sistema, carpeta FEDERAL-MULTIDESPACHO).
-  SQL de limpieza dado (deja MIN(id) por expediente+nombre+tamaño, re-apunta avisos_boletin). **3a versión (30-nov, OK del
+  SQL de limpieza dado (deja MIN(id) por expediente+nombre+tamaño, re-apunta avisos_boletin): CORRIDO 30-nov, la consulta
+  de copias ya sale vacía. **3a versión (30-nov, OK del
   Lic.):** candado en documentos_subir_robot.php (mismo expediente+nombre+tamaño → regresa el que ya estaba, `ya_existia`)
   y el robot baja TODOS los archivos del modal de promoción (`contarArchivosModal()`, renglones `tr.renglon`; archivo 1
   conserva el nombre, los demás `_archivo_K_de_N_`); memoria `promosCompletas` (olvida promosHechas/promosGuardadas). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
