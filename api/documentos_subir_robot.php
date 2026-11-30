@@ -39,6 +39,15 @@ $existeExpediente = $pdo->prepare('SELECT id FROM expedientes WHERE id = :id');
 $existeExpediente->execute([':id' => $expedienteId]);
 if (!$existeExpediente->fetch()) fail('El expediente no existe.', 404);
 
+// (30 nov 2026) Promociones: si ya existe una con el mismo nombre en este
+// expediente (otra cuenta del despacho ya la bajó), no se duplica.
+if ($categoria === 'promocion') {
+    $ya = $pdo->prepare("SELECT id FROM expediente_documentos WHERE expediente_id = :eid AND categoria = 'promocion' AND nombre_archivo = :n LIMIT 1");
+    $ya->execute([':eid' => $expedienteId, ':n' => $nombreOriginal]);
+    $idYa = $ya->fetchColumn();
+    if ($idYa) respond(['id' => (int)$idYa, 'ya_existia' => true]);
+}
+
 $nombreDisco = bin2hex(random_bytes(16)) . '.' . $ext;
 $destino = documentos_dir($expedienteId) . '/' . $nombreDisco;
 if (file_put_contents($destino, $contenido) === false) {

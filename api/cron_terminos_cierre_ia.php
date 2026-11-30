@@ -246,13 +246,24 @@ if ($hayIa) {
 
             // 2) Prueba en documentos, acuerdos posteriores y respuestas del abogado.
             $evid = []; $ultima = ''; $docsOrigen = [];
-            $q = $pdo->prepare("SELECT id, nombre_archivo, ia_resumen, DATE(creado_en) AS f, creado_en FROM expediente_documentos
+            $q = $pdo->prepare("SELECT id, nombre_archivo, categoria, ia_resumen, DATE(creado_en) AS f, creado_en FROM expediente_documentos
                                 WHERE expediente_id = :e AND DATE(creado_en) >= :d ORDER BY creado_en");
             $q->execute([':e' => $eid, ':d' => $desdeEvidencia]);
             foreach ($q->fetchAll() as $r) {
                 if ($r['nombre_archivo'] !== '' && mb_stripos($desc, mb_substr((string)$r['nombre_archivo'], 0, 100)) !== false) { $docsOrigen[] = (int)$r['id']; continue; }
+                $textoDoc = 'Archivo "' . $r['nombre_archivo'] . '". ' . trim((string)$r['ia_resumen']);
+                if ($r['categoria'] === 'promocion' && str_starts_with((string)$r['nombre_archivo'], 'Promocion')) {
+                    // (30 nov 2026) Promoción bajada por el robot: cuenta su fecha de PRESENTACIÓN, no la
+                    // de subida (el robot baja también las viejas). Una presentada antes del término no
+                    // prueba nada; sin resumen de la IA todavía, tampoco. (Una promoción que subió el
+                    // abogado a mano se trata como cualquier documento.)
+                    $pres = promocion_fecha_presentacion((string)$r['nombre_archivo']);
+                    if ($pres === null || $pres < $desdeEvidencia || trim((string)$r['ia_resumen']) === '') continue;
+                    $r['f'] = $pres;
+                    $textoDoc = 'Promoción presentada ante el Tribunal el ' . $pres . ' (según el Portal). ' . trim((string)$r['ia_resumen']);
+                }
                 $evid[] = ['id' => 'D' . $r['id'], 'fecha' => $r['f'], 'nombre' => $r['nombre_archivo'],
-                           'texto' => 'Archivo "' . $r['nombre_archivo'] . '". ' . trim((string)$r['ia_resumen'])];
+                           'texto' => $textoDoc];
                 $ultima = max($ultima, (string)$r['creado_en']);
             }
             $q = $pdo->prepare("SELECT id, documento_id, COALESCE(ia_resumen, resumen) AS txt, fecha_publicacion, creado_en FROM avisos_boletin

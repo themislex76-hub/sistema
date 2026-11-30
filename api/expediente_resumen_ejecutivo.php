@@ -57,7 +57,7 @@ $notasBitacora = $notasStmt->fetchAll();
 // (ej. un incidente de competencia levantado de oficio por el Tribunal) que
 // explican por qué el trámite no sigue la secuencia normal -- ver caso real
 // de Mir Castro Ma Claudia, Exp. 242/2026.
-$docsStmt = $pdo->prepare('SELECT nombre_archivo, categoria, ia_resumen FROM expediente_documentos WHERE expediente_id = :id ORDER BY creado_en DESC LIMIT 12');
+$docsStmt = $pdo->prepare('SELECT nombre_archivo, categoria, ia_resumen FROM expediente_documentos WHERE expediente_id = :id AND NOT (categoria = \'promocion\' AND nombre_archivo LIKE \'Promocion%\') ORDER BY creado_en DESC LIMIT 12');
 $docsStmt->execute([':id' => $id]);
 $documentosRecientes = $docsStmt->fetchAll();
 

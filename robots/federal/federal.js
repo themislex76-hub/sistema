@@ -113,6 +113,13 @@ async function reportarAviso(expedienteId, resumen, fecha, documentoId) {
 // [{no, resumen, fechaIso, esAmparo}]. Si el sistema no contesta, se sigue
 // con la memoria local de siempre.
 let PENDIENTES_SERVIDOR = new Map();
+// (30 nov 2026) Promociones ya guardadas en el sistema ("expedienteId|nombre"),
+// para no bajarlas otra vez con otra cuenta. Y tope de promociones VIEJAS por
+// corrida (las de acuerdos ya reportados antes de este cambio) para que la
+// corrida no tarde horas mientras se pone al día; las nuevas no tienen tope.
+let PROMOCIONES_EXISTENTES = new Set();
+const MAX_PROMOCIONES_VIEJAS_POR_CORRIDA = 30;
+let promocionesViejasEstaCorrida = 0;
 async function cargarPendientesDelServidor() {
   try {
     const res = await axios.get(`${config.sistema.apiBase}/robot_avisos_sin_pdf.php`, {
@@ -129,6 +136,8 @@ async function cargarPendientesDelServidor() {
       mapa.get(key).push({ no: parseInt(m[2], 10), resumen: p.resumen, fechaIso: p.fecha_publicacion || null, esAmparo: !!m[1] });
     }
     PENDIENTES_SERVIDOR = mapa;
+    PROMOCIONES_EXISTENTES = new Set(datos.promociones_existentes || []);
+    console.log(`Promociones que ya están en Documentos: ${PROMOCIONES_EXISTENTES.size}.`);
     const total = Array.from(mapa.values()).reduce((n, l) => n + l.length, 0);
     console.log(`Avisos sin PDF según el sistema: ${total} por reintentar`
       + (datos.pegados_ya_existentes ? ` (+${datos.pegados_ya_existentes} que ya estaban en Documentos y se pegaron solos).` : '.'));
@@ -1028,7 +1037,71 @@ async function procesarExpediente(context, page, numeroExpediente, match, estado
   }
   entry.maxNo = maxNo;
   estado[key] = entry;
+
+  // Paso 3 (30 nov 2026, pedido del Lic.): promociones de las partes --
+  // columna "Archivo Promoción" de la MISMA tabla (confirmado con capturas
+  // del Lic.: abre el mismo modal con iframe y flechita de descarga que
+  // "Documento Acuerdo"). Se guardan en Documentos como 'promocion'; nunca
+  // generan aviso de acuerdo. El sistema las lee con IA y avisa al celular
+  // solo si son de la contraparte y recientes.
+  try {
+    await procesarPromociones(context, page, numeroExpediente, match, entry, esAmparo, ultimoVisto);
+  } catch (e) {
+    console.log(`    (promociones del expediente ${numeroExpediente}: ${e.message} -- se reintenta en la siguiente corrida)`);
+  }
+  await cerrarCualquierModalAbierto(page);
+  estado[key] = entry;
   return reportados;
+}
+
+function nombrePromocion(no, fechaPresentacion, numeroExpediente, esAmparo) {
+  const f = (fechaPresentacion || '').trim().replace(/\//g, '-');
+  const fechaParte = /^\d{2}-\d{2}-\d{4}$/.test(f) ? `_presentada_${f}` : '';
+  return `Promocion${esAmparo ? '_amparo' : ''}_No_${no}${fechaParte}_Exp_${numeroExpediente.replace(/\//g, '-')}.pdf`;
+}
+
+async function procesarPromociones(context, page, numeroExpediente, match, entry, esAmparo, ultimoVisto) {
+  if (!Array.isArray(entry.promosHechas)) entry.promosHechas = [];
+  const tabla = page.locator('table').filter({ has: page.getByText('Fecha de Acuerdo') }).first();
+  const hayTabla = await tabla.isVisible({ timeout: 5000 }).catch(() => false);
+  if (!hayTabla) return;
+  // Se lee la tabla fresca (solo la página visible): los locators son por
+  // posición y una fila de otra página apuntaría a la fila equivocada. Lo
+  // que no se vea aquí se intenta en la siguiente corrida.
+  const filas = await leerTablaPorEncabezados(tabla);
+  const colPromo = filas.length ? Object.keys(filas[0]).find((h) => /promoci/i.test(h)) : null;
+  const colFecha = filas.length ? Object.keys(filas[0]).find((h) => /presentaci/i.test(h)) : null;
+  if (!colPromo) return;
+  const nos = filas.map((f) => parseInt((f['No.'] || {}).texto || '', 10)).filter(Boolean);
+  for (const no of nos) {
+    if (entry.promosHechas.includes(no)) continue;
+    const esVieja = no <= ultimoVisto;
+    if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) continue;
+    // Fila fresca justo antes del clic (la tabla pudo redibujarse tras el modal anterior).
+    const fila = (await leerTablaPorEncabezados(tabla)).find((f) => parseInt((f['No.'] || {}).texto || '', 10) === no);
+    if (!fila || !fila[colPromo]) continue;
+    const celda = fila[colPromo].celda;
+    const tieneBoton = (await celda.locator('button, a, [role="button"]').count().catch(() => 0)) > 0;
+    if (!tieneBoton) { entry.promosHechas.push(no); continue; } // acuerdo sin promoción (de oficio)
+    const nombre = nombrePromocion(no, colFecha ? (fila[colFecha] || {}).texto : '', numeroExpediente, esAmparo);
+    if (PROMOCIONES_EXISTENTES.has(`${match.id}|${nombre}`)) { entry.promosHechas.push(no); continue; }
+    if (esVieja) promocionesViejasEstaCorrida++;
+    const pdf = await descargarPdfAcuerdoConReintentos(context, page, celda,
+      `promo_${sanitizarParaArchivo(normalizeExp(numeroExpediente))}_${no}`, esVieja ? 2 : 5).catch(() => null);
+    await cerrarCualquierModalAbierto(page);
+    const siguetabla = await page.getByText('Fecha de Acuerdo', { exact: false }).first().isVisible({ timeout: 2000 }).catch(() => false);
+    if (!siguetabla) {
+      await page.goBack({ timeout: 10000 }).catch(() => {});
+      await page.getByText('Fecha de Acuerdo', { exact: false }).first().waitFor({ timeout: 10000 }).catch(() => {});
+    }
+    if (!pdf) { console.log(`    (promoción del acuerdo No. ${no} del expediente ${numeroExpediente}: no se pudo bajar, se reintenta en otra corrida)`); continue; }
+    const documentoId = await subirPdfAlSistema(pdf, match.id, nombre, 'promocion');
+    if (documentoId) {
+      entry.promosHechas.push(no);
+      PROMOCIONES_EXISTENTES.add(`${match.id}|${nombre}`);
+      console.log(`    Promoción guardada en Documentos: ${nombre}${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
+    }
+  }
 }
 
 async function revisarCuenta(cuenta, porNumero, estado, browser) {

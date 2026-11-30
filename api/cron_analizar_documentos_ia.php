@@ -123,6 +123,33 @@ foreach ($documentos as $doc) {
         continue; // se reintenta en la siguiente corrida (ia_analizado_en se queda NULL)
     }
 
+    // (30 nov 2026, pedido del Lic.) Promoción de una parte (robot Federal): solo resumen.
+    // Nunca llena etapas, agenda ni términos. Si es de la CONTRAPARTE y se presentó hace
+    // 15 días o menos (las viejas que se bajan para ponerse al día no avisan), push al
+    // abogado, abogado 2 y administradores.
+    if ($doc['categoria'] === 'promocion') {
+        $pdo->prepare('UPDATE expediente_documentos SET ia_resumen = :r, ia_aplicado = 0, ia_analizado_en = NOW() WHERE id = :id')
+            ->execute([':r' => $resultado['resumen'], ':id' => $doc['id']]);
+        $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $doc['expediente_id']]);
+        $nuestra = ($expediente['representamos'] ?? null) === 'demandada' ? 'demandada' : 'actora';
+        $promovente = $resultado['promovente'] ?? null;
+        $presentada = promocion_fecha_presentacion((string)$doc['nombre_archivo']);
+        $reciente = $presentada !== null && $presentada >= date('Y-m-d', strtotime('-15 days'));
+        if ($reciente && $promovente !== null && $promovente !== $nuestra) {
+            require_once __DIR__ . '/push_helpers.php';
+            $dest = array_filter([(int)($expediente['abogado_id'] ?? 0), (int)($expediente['abogado_id_2'] ?? 0)]);
+            foreach ($pdo->query("SELECT id FROM usuarios WHERE rol = 'administrador' AND activo = 1")->fetchAll(PDO::FETCH_COLUMN) as $adminId) {
+                $dest[] = (int)$adminId;
+            }
+            $titulo = 'Exp. ' . ($expediente['exp'] ?: $doc['expediente_id']) . ' -- ' . ($expediente['actor'] ?? '');
+            $cuerpo = 'PROMOCIÓN DE LA CONTRAPARTE (presentada el ' . date('d/m/Y', strtotime($presentada)) . '): '
+                . mb_substr((string)$resultado['resumen'], 0, 300) . ' Está en Documentos.';
+            foreach (array_unique($dest) as $uid) push_enviar_a_usuario($pdo, $uid, $titulo, $cuerpo, '/sistema/');
+            file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [promocion_contraparte] exp={$doc['expediente_id']} doc={$doc['id']} promovente=$promovente avisados=" . count(array_unique($dest)) . "\n", FILE_APPEND);
+        }
+        continue;
+    }
+
     // Un mismo documento puede confirmar VARIAS etapas a la vez (ej. una
     // constancia del Secretario que certifica tanto el emplazamiento como
     // la contestación, cada una con su propia fecha -- caso real 20 nov

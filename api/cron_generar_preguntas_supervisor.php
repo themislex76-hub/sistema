@@ -73,7 +73,7 @@ foreach ($atrasos as $atraso) {
     // Contexto adicional pedido por el usuario: que la IA revise lo que ya
     // hay en el sistema (documentos subidos, boletines ya leídos) antes de
     // redactar la pregunta, no solo la bitácora de etapas.
-    $docsStmt = $pdo->prepare('SELECT categoria, nombre_archivo, creado_en FROM expediente_documentos WHERE expediente_id = :id ORDER BY creado_en DESC LIMIT 8');
+    $docsStmt = $pdo->prepare('SELECT categoria, nombre_archivo, creado_en FROM expediente_documentos WHERE expediente_id = :id AND NOT (categoria = \'promocion\' AND nombre_archivo LIKE \'Promocion%\') ORDER BY creado_en DESC LIMIT 8');
     $docsStmt->execute([':id' => $atraso['expediente_id']]);
     $documentosRecientes = $docsStmt->fetchAll();
 

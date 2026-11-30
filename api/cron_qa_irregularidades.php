@@ -195,7 +195,7 @@ foreach ($filasHistorial as $h) {
     $expediente = $expStmt->fetch();
     if (!$expediente) continue;
 
-    $docsStmt = $pdo->prepare('SELECT nombre_archivo, categoria, ia_resumen FROM expediente_documentos WHERE expediente_id = :id ORDER BY creado_en DESC LIMIT 12');
+    $docsStmt = $pdo->prepare('SELECT nombre_archivo, categoria, ia_resumen FROM expediente_documentos WHERE expediente_id = :id AND NOT (categoria = \'promocion\' AND nombre_archivo LIKE \'Promocion%\') ORDER BY creado_en DESC LIMIT 12');
     $docsStmt->execute([':id' => $expedienteId]);
     $documentosRecientes = $docsStmt->fetchAll();
 

@@ -5098,7 +5098,7 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         'constancia_no_conciliacion' => 'Constancia de no conciliación',
         'demanda' => 'Demanda', 'contestacion' => 'Contestación', 'pruebas' => 'Pruebas',
         'actas' => 'Actas de audiencia', 'convenio' => 'Convenio', 'acuerdo' => 'Acuerdo (boletín)',
-        'acuerdo_amparo' => 'Acuerdo (amparo)',
+        'acuerdo_amparo' => 'Acuerdo (amparo)', 'promocion' => 'Promoción de una de las partes',
     ];
     $categoriasValidas = defined('CATEGORIA_DOCUMENTO_KEYS') ? array_diff(CATEGORIA_DOCUMENTO_KEYS, ['otro']) : array_keys($categoriaLabels);
     $vocabularioCategorias = implode(', ', array_map(fn($c) => "$c (" . ($categoriaLabels[$c] ?? $c) . ')', $categoriasValidas));
@@ -5197,6 +5197,28 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         . "línea por término; si no hay, una sola línea \"TERMINO: (ninguno)\")\n"
         . "FECHA_ACUERDO: [YYYY-MM-DD o (ninguna)]";
 
+    // (30 nov 2026, pedido del Lic.) PROMOCIÓN de una parte (la baja el robot Federal de la columna
+    // "Archivo Promoción"): es lo que PIDE una parte, no lo que resolvió el Tribunal. Nunca llena
+    // etapas, agenda ni términos: solo se resume y se dice quién la presentó (para avisar al abogado
+    // si es de la contraparte y para que el revisor de términos la use como prueba de lo presentado).
+    $esPromocion = ($categoria === 'promocion');
+    if ($esPromocion) {
+        $instrucciones = 'Eres el asistente jurídico interno de un despacho de derecho laboral en México. Te doy una '
+            . 'PROMOCIÓN: un escrito que presentó una de las partes del juicio (no es un acuerdo del Tribunal). '
+            . 'Responde dos cosas, sin inventar nada que no diga el escrito:'
+            . "\n\n"
+            . 'RESUMEN (1-2 líneas, español, directo): quién lo presenta (la parte actora o la parte demandada, '
+            . 'con el nombre que dé el escrito) y qué hace o pide en concreto. Si el escrito desahoga algo, dilo con '
+            . 'esas palabras (ej. "presenta su escrito de réplica", "contesta la demanda", "objeta pruebas", '
+            . '"ofrece pruebas", "promueve amparo directo", "desahoga la vista"). No digas que el Tribunal resolvió '
+            . 'algo: el escrito solo PIDE.'
+            . "\n\n"
+            . 'PROMOVENTE: actora, demandada, otro (un tercero, perito, autoridad) o (no se sabe), según quién firma '
+            . 'o presenta el escrito.'
+            . "\n\n"
+            . "Responde EXACTAMENTE en este formato:\n\nRESUMEN: [tu resumen aquí]\nPROMOVENTE: [actora, demandada, otro o (no se sabe)]";
+    }
+
     $contentBlocks = [];
     if ($esPdf) {
         $contentBlocks[] = [
@@ -5257,6 +5279,18 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
     }
     $texto = trim($texto);
     if ($texto === '') return null;
+
+    if ($esPromocion) {
+        if (!preg_match('/RESUMEN:\s*(.+?)(?:\n[A-Z]+:|$)/s', $texto, $m)) return null;
+        $promovente = null;
+        if (preg_match('/PROMOVENTE:\s*(actora|demandada|otro)/i', $texto, $mp)) $promovente = strtolower($mp[1]);
+        return [
+            'resumen' => trim($m[1]), 'promovente' => $promovente,
+            'etapa_sugerida' => null, 'fecha_mencionada' => null, 'cita' => null,
+            'eventos_adicionales' => [], 'eventos_rechazados' => [], 'categoria_sugerida' => null,
+            'audiencias' => [], 'terminos' => [], 'fecha_acuerdo' => null,
+        ];
+    }
 
     $resumen = null;
     $categoriaSugerida = null;

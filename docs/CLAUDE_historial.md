@@ -5021,3 +5021,21 @@ cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 sema
   cobrado, nota de bitácora; con audiencia/etapa agendada a futuro NO es atraso (el Lic.: "si hay audiencia en marzo 2027 no
   cuenta como atraso"). Botón extra de 30 días. Afecta también el panel del Tablero "sin movimiento 30+ días".
   Zip de 4 archivos (bootstrap, app.js v=171, index.html, sw.js v95) ENTREGADO; falta confirmar que lo subió.
+
+## Promociones de las partes en el robot Federal (30 nov 2026, rama claude/sweet-cori-fo5r4a)
+- Pedido del Lic.: los robots bajaban solo acuerdos, no las promociones que también están en los portales.
+  Empezamos por el Federal. Capturas del Lic.: en "Ver Expediente Electrónico" la tabla trae las columnas
+  No. | Fecha de Presentación | Archivo Promoción | Fecha de Acuerdo | Fecha de Publicación | Documento Acuerdo |
+  Constancias Notificaciones. "Archivo Promoción" abre un modal "Promoción" con la misma lista (Número de Orden,
+  Tipo de archivo, Nombre, flechita de descarga y ojito) que el del acuerdo. Hay acuerdos sin promoción (de oficio).
+- Decisiones del Lic.: todas las promociones (nuestras y de la contraparte), también las viejas, aviso al celular
+  si son de la contraparte. Propuesta aceptada: la promoción nunca llena etapas/agenda/términos; solo sirve de prueba.
+- Riesgo detectado y cuidado: las viejas se suben hoy (creado_en = hoy), así que el revisor de términos las habría
+  tomado como prueba reciente. Se usa la fecha de presentación del nombre del archivo y se descarta si es anterior
+  al inicio del término. También se sacaron de los contextos de auditoría/supervisor/QA/Informe (LIMIT 12 por
+  creado_en: 30 promociones viejas habrían tapado los acuerdos).
+- Archivos: robots/federal/federal.js (Paso 3 `procesarPromociones()`), api/ia_helpers.php (prompt corto si
+  categoría = promocion), api/cron_analizar_documentos_ia.php (rama promoción + push), api/cron_terminos_cierre_ia.php,
+  api/documentos_subir_robot.php, api/robot_avisos_sin_pdf.php, api/helpers.php, api/expediente_helpers.php,
+  4 crons/informe (excluir), assets/app.js (etiqueta), migración 080.
+

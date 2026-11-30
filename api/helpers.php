@@ -154,3 +154,13 @@ function expediente_visible_where(array $usuario): string
     $uid = (int)$usuario['id'];
     return "(e.abogado_id = $uid OR e.abogado_id_2 = $uid)";
 }
+
+// (30 nov 2026) Fecha de presentación de una promoción bajada por el robot
+// Federal, tomada del nombre del archivo ("..._presentada_15-08-2024_...").
+// Es la fecha que muestra el Portal en "Fecha de Presentación".
+function promocion_fecha_presentacion(string $nombreArchivo): ?string
+{
+    if (!preg_match('/presentada_(\d{2})-(\d{2})-(\d{4})/', $nombreArchivo, $m)) return null;
+    if (!checkdate((int)$m[2], (int)$m[1], (int)$m[3])) return null;
+    return "{$m[3]}-{$m[2]}-{$m[1]}";
+}

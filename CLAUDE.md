@@ -31,7 +31,8 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
-  Siguiente libre: 080.**
+  080 (`categoria` 'promocion' en expediente_documentos) DADA 30-nov, falta confirmar que se corrió.
+  Siguiente libre: 081.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (289 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -248,6 +249,14 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Edomex correo (Carbonio, sin IMAP): scroll completo de la bandeja en cada corrida, guarda todos los
   ids vistos, el PDF llega en `.zip` (`adm-zip`).
 - Un aviso sin documento se marca en rojo en la tarjeta para que el abogado suba el PDF a mano.
+- **Promociones (30-nov, decisión del Lic.):** el Federal también baja la columna "Archivo Promoción" (mismo modal
+  que el acuerdo) y la guarda en Documentos como `promocion`, nombre `Promocion[_amparo]_No_N_presentada_DD-MM-AAAA_Exp_X.pdf`
+  (la fecha de presentación sale del nombre: `promocion_fecha_presentacion()` en helpers.php). Viejas: máx. 30 por
+  corrida hasta ponerse al día. Sin copias (`promociones_existentes` en robot_avisos_sin_pdf.php + candado en
+  documentos_subir_robot.php). La IA solo resume y dice PROMOVENTE: nunca etapas, agenda ni términos. Push al abogado,
+  abogado 2 y admins si es de la contraparte y se presentó hace ≤15 días (`[promocion_contraparte]` en ia_debug.log).
+  El revisor de términos la usa como prueba con su fecha de PRESENTACIÓN (nunca una anterior al término). Auditoría,
+  supervisor, QA e Informe ejecutivo NO las ven (para que las viejas no tapen los acuerdos). CDMX y Edomex: pendiente.
 - **Avisos sin PDF (28-nov):** Federal, Buzón CDMX y Edomex correo piden al arrancar
   `api/robot_avisos_sin_pdf.php` (avisos `automatico` sin `documento_id`, no descartados) y los reintentan,
   incluidos los anteriores al arreglo del 24-nov. Ese endpoint también pega solo el PDF que ya estaba en
@@ -269,6 +278,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Promociones Federal (30-nov):** zip entregado + migración 080. Confirmar que se subió y que la 1a corrida dice
+  "Promociones que ya están en Documentos: N" y "Promoción guardada en Documentos: ...". Nunca probado en vivo: si
+  falla, pedir la consola y `debug_pdf_promo_*.png`. Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

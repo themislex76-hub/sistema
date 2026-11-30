@@ -2794,6 +2794,7 @@ const CATEGORIA_DOCUMENTO_LABEL = {
   convenio: 'Convenio',
   acuerdo: 'Acuerdo (boletín)',
   acuerdo_amparo: 'Acuerdo (amparo)',
+  promocion: 'Promoción (de las partes)',
   otro: 'Otro',
 };
 const CATEGORIA_DOCUMENTO_ORDEN = Object.keys(CATEGORIA_DOCUMENTO_LABEL);

@@ -80,4 +80,14 @@ foreach ($avisos as $a) {
     ];
 }
 
-respond(['pendientes' => $pendientes, 'pegados_ya_existentes' => $pegados]);
+// (30 nov 2026) Promociones de las partes que ya están en Documentos (las baja
+// el robot Federal): el robot las salta para no bajarlas otra vez con otra
+// cuenta que vea el mismo expediente. Lista de "expediente_id|nombre_archivo".
+$promociones = [];
+if ($fuente === 'federal_laboral') {
+    foreach ($pdo->query("SELECT expediente_id, nombre_archivo FROM expediente_documentos WHERE categoria = 'promocion' AND nombre_archivo LIKE 'Promocion%'") as $r) {
+        $promociones[] = $r['expediente_id'] . '|' . $r['nombre_archivo'];
+    }
+}
+
+respond(['pendientes' => $pendientes, 'pegados_ya_existentes' => $pegados, 'promociones_existentes' => $promociones]);
