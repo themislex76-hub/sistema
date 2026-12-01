@@ -20,6 +20,7 @@ robots/*/*.log
 entregas/
 api/cursos_regalo_accesos.php
 api/terminos_avisos_ultimo.txt
+api/acuerdos_dia_ultimo.txt
 robots/*/perfil_navegador/
 robots/*/sesion_guardada.json
 robots/*/debug_*.png

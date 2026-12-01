@@ -26,14 +26,14 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=172`, `sw.js ela-shell-v96`). Manda los 3 archivos.
+  (hoy `app.js?v=174`, `sw.js ela-shell-v98`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (323 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (329 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -43,7 +43,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 - Ramas: `claude/hola-i5mb6q` ("sistema y bot completo", rama por defecto), `claude/labor-advisory-bot-tiktok-wqsmim`
   ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov),
   `claude/happy-noether-f2agbg` ("revisión bot 30-nov", 1-dic), `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov), `claude/pensive-darwin-4v1l2a` ("búsqueda IA y sin movimiento",
-  29-nov; tiene fusionadas TODAS las ramas al 29-nov).
+  29-nov; tiene fusionadas TODAS las ramas al 29-nov). `claude/sweet-cori-fo5r4a` ("robots Edomex, acuerdos del día, rechazos IA", 1-dic).
   Una conversación nueva tendrá su propia rama.
 - Antes de empezar y **siempre antes de mandar `api/ia_helpers.php` o `assets/app.js`**:
   `git fetch origin` y fusiona las otras ramas (`git merge --no-commit --no-ff origin/<rama>`,
@@ -154,6 +154,9 @@ pagan ~50% de los que apartan. Apartados por día: 11-15 (10-13 nov), 1-7 (14-24
 El link de pago sí llegaba en casi todos (solo 1 caso sin link en 17 días). Causas probables abiertas:
 estimados más bajos (corrección de confianza), tono más cauteloso desde los criterios del 14-nov,
 cierre menos insistente. Documento $49 por semana: 11, 9, 3, 5 (2-26 nov).
+**Recuperación (revisado 1-dic):** apartaron/vieron $499 = 13.6% del 27-nov al 1-dic (vs 3.8% del 17 al 26-nov y 10% del 10 al 13-nov);
+1-dic: 13 apartados. El bot ofrece precio a 83% de los que escriben (antes ~48%). Lo que bajó es el TRÁFICO: 1-dic solo 13 nuevos
+(martes normal ~120; consulta a media tarde, confirmar día completo). Si siguen <50 nuevos/día = marketing (lives), no el bot.
 SQL de ventas por día:
 ```sql
 SELECT d.dia,
@@ -182,6 +185,13 @@ que el acto YA ocurrió; `ia_evento_cita_invalida()` rechaza sin cita, cita de o
 por una etapa que llenó la IA (`terminos_etapa_la_lleno_ia()`); busca prueba en documentos.
 **Auditoría integral** (`cron_auditoria_expediente_ia.php`, 29-nov): mismo candado; además la CITA debe estar literal en el
 contexto que recibió la IA y traer la fecha (`ia_auditoria_cita_invalida()`, `ia_cita_menciona_fecha()`).
+**Revisión de rechazos (1-dic, OK del Lic.):** de 36 rechazos, 3 tipos eran equivocados y se corrigieron en `ia_helpers.php`: RX_HECHO
+ahora acepta "se tiene a", "contestación" y "dictad(o/a)"; en `prevencion` el "para que… en el término de" no cuenta como orden si la cita
+dice "se previene". Siguen rechazados: constancias solo con número, fechas fuera de orden/futuras, 463 audiencia preliminar (agendada
+12-ene-2027) y 463 contrarréplica sin la palabra. Las etapas mal rechazadas (prevención 824/841/1056, contestación 501, sentencia 114)
+SUBIDO 1-dic; los 6 documentos se releyeron (ia_analizado_en=NULL): ya no hay rechazo falso. 841/1056 prevención,
+501 contestación y 114 sentencia ya tenían fecha. Pendiente del Lic.: 824 prevención vacía (acuerdo dictado 02-07-2026, capturar a
+mano si es ese) y 114 sentencia capturada 22-sep pero el acuerdo dice "veintiuno de septiembre".
 **Agenda y términos desde acuerdos (28-nov, decisión del Lic.):** la IA también lee lo que el acuerdo FIJA a
 futuro (PARTE 4 del prompt; `ia_parsear_agenda_y_terminos()`, `ia_aplicar_agenda_y_terminos()`). Audiencia de
 etapa con calendario → "Fecha agendada"; cualquier otra (ej. "conciliatoria" que fije el juez) → Pendiente de
@@ -218,6 +228,16 @@ Crons en Ferozo: `cron_terminos_cierre_ia.php` (6:50, nuevo 28-nov), `cron_termi
 `cron_recordatorio_abogado.php`, `cron_verificar_robots.php` (11:00). Cualquier cambio que agregue
 info nueva a un expediente debe bumpear `expedientes.actualizado_en` (así se regenera el Informe Ejecutivo).
 
+**Acuerdos del día (1-dic, decisiones del Lic.):** panel "📄 Acuerdos del ..." arriba del Tablero (botones Ayer/Hoy; clic abre Documentos
+del expediente) + push a las **8:00** con los acuerdos de AYER al socio (abogado 1 y 2, solo los suyos) y a los admins (todos); si no hubo,
+llega igual "No hubo acuerdos ese día" (pedido del Lic.). Cuenta la FECHA DE PUBLICACIÓN O DICTADO (no cuando el robot lo bajó, para que lo
+viejo que bajan los robots no salga): avisos_boletin no descartados con `fecha_publicacion` o `ia_fecha_acuerdo` = ese día + documentos
+`acuerdo` sin aviso con `ia_fecha_acuerdo` o `_dictado_DD-MM-AAAA_` (Edomex Tribunal; varios archivos = 1). `api/acuerdos_dia_helpers.php`,
+`acuerdos_dia_list.php`, `cron_acuerdos_del_dia.php` (`?forzar=1`, `?fecha=`). Pruebas: `php scripts/pruebas_acuerdos_dia.php` (23). **Candados para que nada se pase (1-dic, OK del Lic.):** `acuerdos_atrasados()` = lo que ENTRÓ
+en la ventana del resumen ($fecha 08:00 a $fecha+1 08:00) con fecha ANTERIOR (solo últimos 15 días, para no meter lo viejo que bajan los robots)
+→ "⚠️ LLEGÓ TARDE", o sin ninguna fecha → "⚠️ SIN FECHA"; van al principio del push (título con conteo) y en rojo arriba del panel. Que el
+aviso llegue TODOS los días (aunque vacío) es la alarma de que el cron corrió. 1-dic: 0 avisos sin fecha en la base. Zip SUBIDO 1-dic (app.js v=174).
+Zip SUBIDO y panel visto en el Tablero (1-dic). **Cron `0 8 * * *` CREADO en Ferozo 1-dic.** Prueba `?forzar=1` (1-dic): "Acuerdos del 2026-11-30: 0. Usuarios avisados: 3" y es correcto (último aviso en avisos_boletin creado 26-nov, acuerdos del 23-25 nov; el Lic. no ubica acuerdos del 26 al 30-nov). push_debug.log: 17:04 usuario 1 OK (FCM), usuario 2 OK (Apple x2), usuario 4 "sin suscripciones"; el Lic. dice que no lo vio aunque Google lo aceptó (la prueba de 17:06 sí le llegó; posible cambio de sw.js v97 en ese momento). Revisar mañana 8:00 que sí llegue. Push llega con RETRASO en Android (2a prueba llegó minutos después) -> `push_helpers.php` manda todos los avisos con urgency high y TTL 1 día (OK del Lic. 1-dic; SUBIDO y probado: llegó inmediato). Usuario 4 = probablemente Cristian (dicho por el Lic.); aún no entra al sistema: cuando entre, que active notificaciones en su celular. Ofrecido selector de fecha en el panel (sin respuesta).
 **Búsqueda con IA en Expedientes (29-nov, decisión del Lic.):** la IA recibe por expediente datos capturados + términos y
 audiencias (misma lista de Términos por desahogar; nunca calcula plazos) + otras fechas agendadas + acción sugerida y urgencia del
 Informe ejecutivo + resumen IA del último acuerdo (no descartado) + preguntas pendientes (`api/busqueda_helpers.php`). Nunca lee PDF.
@@ -279,9 +299,16 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Colaboraciones: `generar_colaboracion.js`. Fotos en `marketing/fotos/`.
   Nombre: "Mtro. Rubén Buerhend" (sin t final; desde el LIVE #18, confirmado 27-nov). Las #1-#16 ya
   subidas dicen "Lic.": redibujar una de esas ya no sale idéntica.
+- Gasto IA lectura de documentos (1-dic): 30-nov y 1-dic leyó 227 (203 promociones viejas, 238 MB) ≈ 130-220 pesos una sola vez;
+  normal ~3-14 pesos/día. Sin registro de tokens por documento (el Lic. no lo quiso, 1-dic).
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Revisar 2-dic (chat del 1-dic):** que a las 8:00 llegue el push de acuerdos (con el 628/2026 "LLEGÓ TARDE"); volver a correr el
+  SQL de "escribieron/nuevos" para ver el 1-dic completo (si <50 nuevos/día = tráfico/lives); del Lic.: 824 prevención a mano
+  (02-07-2026 si es ese acuerdo), 114 sentencia ¿21 o 22-sep?, 463 audiencia preliminar 12-ene-2027 10:00 en Agenda.
+  Temas ofrecidos sin empezar: caso Verónica (push + 30 min / transferencia), Edomex (avisos de promoción contraparte, quitar
+  cuenta Administrador), caso 1942, marcar 42 revisiones del bot atendidas.
 - **Bot, revisión del 30-nov (1-dic, OK del Lic., SUBIDO 1-dic con la 081 corrida):** zip con `api/ia_helpers.php`, `api/horas_extra_calculadora.php` (nuevo),
   `api/cron_recordatorio_pago_pendiente.php`, `api/cron_revisar_conversaciones_bot.php` + migración 081 (correrla ANTES de subir).
   (a) la revisión ya no marca "sin respuesta" a quien escribió fuera de horario (`ia_revision_quitar_sin_respuesta_fuera_horario()`);
@@ -439,6 +466,19 @@ y [red] (sin tokens) para ver si a mano carga el Árbol y qué peticiones hace. 
 abre cada expediente con esa dirección armada (`urlExpedienteLaboral()`), sin clics. **FUNCIONA (17:39Z): el Árbol ya carga** (1572: 1,
 1056: 4, 841: 5, 824: 2, 747: 6, 628: 9, 1734: 2, 1296: 1, 1132: 2, 780: 4 renglones) pero el clic al renglón fallaba (texto exacto, timeout)
 -> ahora clic al `.p-treenode-content` que contenga "[<número>-"; flechitas = `button.p-tree-toggler[aria-label="Expand"]` (solo cerradas).
+**Corrida 19:37Z: YA BAJA.** Promociones en Documentos 99→137 (la corrida anterior bajó las de Lindsay); flechitas abren todo (841: 5→15
+renglones); acuerdos/notificaciones que ya bajó el correo salen "Ya estaba (mismo archivo)" (sha256 funciona). Tope de 10 min de viejos
+alcanzado (lo demás en siguientes corridas). Fallas: 628 con 401 (permiso caducado a la media hora) -> ahora recarga y reintenta una vez;
+841 "46 fallaron" y 1056 "5" SIN línea de motivo -> ahora se anota si el sistema no confirma el guardado. 1734 no abrió el Árbol (suelto).
+**Causa (corrida 20:46Z):** `documentos_subir_robot.php` contestaba `{"id":0}` en archivos NUEVOS: `lastInsertId()` se leía DESPUÉS del
+`UPDATE expedientes` (que lo deja en 0). El archivo SÍ se guardaba; los robots lo contaban como falla (también explica las líneas
+"Promoción guardada" que faltaban en el Federal 30-nov). Arreglo: se toma el id antes del UPDATE; el robot Edomex acepta id 0 como guardado.
+Promociones en Documentos ya 181. **schtasks CREADAS 1-dic:** "Expertos Edomex Tribunal Manana" 10:00, "... Tarde" 15:30, "... Noche" 20:00 (run_diario.bat) +
+"... Mantener Sesion" cada 20 min. **FUNCIONA COMPLETO (corrida 21:27Z, php subido):** 32 archivos guardados, 0 fallas, "Guardado en Documentos" en todos (841: 27,
+incluida una promoción de 17 documentos; 824: 4; 628: acuerdo nuevo 23-11). Lo viejo que falta (747, 1734, 1296, 1132, 780, 628) se completa
+solo en las corridas programadas. Pendiente: vigilar el costo de IA por leer tantos PDF viejos (bitácora de gasto) y que llegue el push
+"Edomex: volver a entrar" cuando venza la sesión. Ideas ofrecidas al Lic. (1-dic, sin decidir): avisos de promoción de contraparte también para Edomex,
+quitar la cuenta Administrador del robot (sus 44 no están en el sistema), revisar gasto de IA y ventas del bot.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

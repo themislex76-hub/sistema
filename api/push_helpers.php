@@ -114,7 +114,10 @@ function push_enviar_a_usuario(PDO $pdo, int $usuarioId, string $titulo, string 
                     'endpoint' => $f['endpoint'],
                     'keys' => ['p256dh' => $f['p256dh'], 'auth' => $f['auth']],
                 ]),
-                $payload
+                $payload,
+                // (1 dic 2026) Urgencia ALTA: en Android, con el celular en reposo, los avisos de urgencia normal
+                // llegaban minutos tarde (prueba del Lic. con el resumen de acuerdos). TTL 1 día por si está apagado.
+                ['urgency' => 'high', 'TTL' => 86400]
             );
         }
 

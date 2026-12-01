@@ -5665,7 +5665,7 @@ const IA_EVENTO_TEMA = [
     'sentencia' => '/sentencia|laudo|resolucion/u',
     'amparo_directo' => '/amparo/u',
 ];
-const IA_EVENTO_RX_HECHO = '/(tiene por|tuvo por|se le tiene|se les tiene|tengase|tenganse|presento|presentad|presentaron|se recibe|recibid|acuse|sello|certific|hago constar|consta que|se agrega|exhib|compareci|celebr|se llevo a cabo|desahog|admite|admitid|admision|se radica|radicad|notifico|notificad|emplazad|emplazo|diligencia|surtio|previene|se previno|prevenid|dicta sentencia|se dicto|se emite|se resuelve|resolvio|condena|absuelve|convinieron|ratific|se aprueba|precluy|por perdido|contesto|contestad)/u';
+const IA_EVENTO_RX_HECHO = '/(tiene por|tuvo por|se le tiene|se les tiene|tengase|tenganse|presento|presentad|presentaron|se recibe|recibid|acuse|sello|certific|hago constar|consta que|se agrega|exhib|compareci|celebr|se llevo a cabo|desahog|admite|admitid|admision|se radica|radicad|notifico|notificad|emplazad|emplazo|diligencia|surtio|previene|se previno|prevenid|dicta sentencia|se dicto|se emite|se resuelve|resolvio|condena|absuelve|convinieron|ratific|se aprueba|precluy|por perdido|contesto|contestad|contestacion|se tiene a |se le tuvo|dictad)/u';
 const IA_EVENTO_RX_ORDEN = '/(da vista|dese vista|se da vista|dar vista|vista a la|vista al|vista por|se concede|concediendo|concedido|se otorga|otorgandole|para que|a fin de que|para efecto de que|debera|deberan|se ordena|ordenese|se apercibe|apercibid|se senala|senalandose|se fija|se cita|citese|por el termino de|por el plazo de|un termino de|un plazo de)/u';
 
 function ia_evento_cita_invalida(string $etapaKey, string $cita, ?string $textoLiteral = null): ?string
@@ -5680,7 +5680,9 @@ function ia_evento_cita_invalida(string $etapaKey, string $cita, ?string $textoL
     $tema = IA_EVENTO_TEMA[$etapaKey] ?? null;
     if ($tema && !preg_match($tema, $c)) return 'la cita no habla de esta etapa';
     if (!preg_match(IA_EVENTO_RX_HECHO, $c)) return 'la cita no dice que el acto ya ocurrió';
-    if (preg_match(IA_EVENTO_RX_ORDEN, $c)) return 'la cita es una orden o un plazo, no un hecho ya ocurrido';
+    // (1-dic) En la prevención el "para que… en el término de" siempre viene y la prevención en sí YA ocurrió (824, 841, 1056).
+    $esPrevencion = $etapaKey === 'prevencion' && preg_match('/previene|se previno|prevenid|prevencion/u', $c);
+    if (!$esPrevencion && preg_match(IA_EVENTO_RX_ORDEN, $c)) return 'la cita es una orden o un plazo, no un hecho ya ocurrido';
     if ($textoLiteral !== null && !str_contains($norm($textoLiteral), $c)) return 'la cita no aparece literal en el documento';
     return null;
 }
