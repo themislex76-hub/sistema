@@ -309,7 +309,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   de la memoria (463 No. 5 y 501 No. 2 se reintentaban 5 veces en cada corrida). Corrida 30-nov 23:31Z: 55 promociones; 300
   guardó 8 archivos más; el portal pierde la sesión cada ~8-10 min de descargas (tras 242 y tras 300) y el reinicio es solo UNA
   vez, así que 296/388/463/501 quedan para la siguiente corrida. Se avanza solo en cada corrida; si tarda, subir el número de
-  reinicios (propuesto; el Lic. cree que el portal estaba fallando ese día: se deja igual y se revisa en la próxima corrida). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+  reinicios (propuesto; el Lic. cree que el portal estaba fallando ese día: se deja igual y se revisa en la próxima corrida). **6a versión (1-dic, OK del Lic.: "que no se baje nada a mano"):** el portal a veces manda el archivo ENVUELTO en JSON
+(application/json, MB) → `extraerPdfDeJson()` saca el PDF de adentro (si no, log "campos: ..."); reintento directo espera 2 min
+(antes 15 s); promociones VIEJAS con tiempo máx. 5 min por sesión y 2 min por expediente, y si fallaron en una corrida
+"descansan" la siguiente (`promoViejasFallaron`) para que los acuerdos de 296/388/463/501 siempre se revisen. Revisar en el log
+"(PDF recuperado: venía envuelto en JSON" y que 242 No. 1/3 y 300 No. 4 se completen.
+Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

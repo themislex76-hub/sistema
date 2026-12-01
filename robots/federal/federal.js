@@ -121,6 +121,15 @@ let PENDIENTES_SERVIDOR_OK = false; // true solo si el sistema sí contestó la 
 let PROMOCIONES_EXISTENTES = new Set();
 const MAX_PROMOCIONES_VIEJAS_POR_CORRIDA = 30;
 let promocionesViejasEstaCorrida = 0;
+// (1 dic 2026) Acuerdos primero: el portal "tira" la sesión tras ~8-10 min de
+// descargas, y las promociones viejas que fallaban se comían ese tiempo -- los
+// acuerdos de los expedientes de abajo (296, 388, 463, 501) ya no se revisaban.
+// Ahora las promociones VIEJAS tienen un tiempo máximo por sesión y por
+// expediente; lo que no alcance se sigue intentando en la siguiente corrida
+// (nunca se rinde). Las promociones NUEVAS no tienen límite.
+const PROMO_VIEJAS_MS_POR_SESION = 5 * 60 * 1000;
+const PROMO_VIEJAS_MS_POR_EXPEDIENTE = 2 * 60 * 1000;
+let promoViejasMsSesion = 0;
 let EXPEDIENTE_ABRIO_OK = true; // lo pone en false procesarExpediente() si no cargó la tabla de acuerdos
 async function cargarPendientesDelServidor() {
   try {
@@ -202,13 +211,67 @@ function pdfEsValido(buf) {
   return !!buf && buf.length > 4 && buf.slice(0, 4).toString('latin1') === '%PDF';
 }
 
+// (1 dic 2026) Confirmado real en el log: a veces el portal manda el archivo
+// "envuelto" en JSON (content-type application/json, varios MB) en vez del PDF
+// directo -- casi seguro el PDF en base64 dentro de algún campo. Se busca en
+// todo el JSON un texto (o lista de bytes) que, decodificado, empiece con
+// "%PDF". Si no hay PDF adentro, regresa null.
+function extraerPdfDeJson(buf) {
+  if (!buf || buf.length < 50) return null;
+  const inicio = buf.slice(0, 1).toString('latin1');
+  if (inicio !== '{' && inicio !== '[' && inicio !== '"') return null;
+  let datos;
+  try { datos = JSON.parse(buf.toString('utf8')); } catch (e) { return null; }
+  const pendientes = [datos];
+  let vueltas = 0;
+  while (pendientes.length && vueltas++ < 5000) {
+    const v = pendientes.pop();
+    if (typeof v === 'string') {
+      if (v.length < 100) continue;
+      const limpio = v.replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+      if (!/^[A-Za-z0-9+/_-]+=*$/.test(limpio.slice(0, 200))) continue;
+      const b = Buffer.from(limpio.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+      if (pdfEsValido(b)) return b;
+    } else if (Array.isArray(v)) {
+      if (v.length > 100 && v.slice(0, 4).every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+        const b = Buffer.from(v);
+        if (pdfEsValido(b)) return b;
+      }
+      if (v.length <= 1000) for (const x of v) if (x && typeof x === 'object' || typeof x === 'string') pendientes.push(x);
+    } else if (v && typeof v === 'object') {
+      for (const x of Object.values(v)) pendientes.push(x);
+    }
+  }
+  return null;
+}
+
+// Regresa el PDF real: tal cual si ya es PDF, o desenvuelto si vino en JSON.
+function pdfNormalizado(buf) {
+  if (pdfEsValido(buf)) return buf;
+  return extraerPdfDeJson(buf);
+}
+
+// Para diagnóstico: qué trae un JSON que no tenía PDF adentro (solo nombres de
+// campos y tamaños, nunca el contenido).
+function describirJson(buf) {
+  try {
+    const d = JSON.parse(buf.toString('utf8'));
+    const desc = (v) => (typeof v === 'string' ? `texto(${v.length})` : Array.isArray(v) ? `lista(${v.length})` : typeof v);
+    if (d && typeof d === 'object' && !Array.isArray(d)) return Object.entries(d).slice(0, 15).map(([k, v]) => `${k}=${desc(v)}`).join(', ');
+    return desc(d);
+  } catch (e) { return `(no es JSON: ${buf.slice(0, 80).toString('utf8').replace(/\s+/g, ' ')})`; }
+}
+
 async function intentarCapturarPdf(context, page, disparador) {
   // No solo "pdf" en el content-type -- la mini app Angular de adentro del
   // iframe puede pedir el archivo con otro content-type (ej.
   // "octet-stream" es común para descargas binarias genéricas).
   const esPdf = (resp) => {
     const ct = (resp.headers()['content-type'] || '').toLowerCase();
-    return ct.includes('pdf') || ct.includes('octet-stream');
+    // (1 dic 2026) También la respuesta de la URL de descarga del portal
+    // aunque venga como JSON (el PDF puede venir envuelto adentro).
+    return ct.includes('pdf') || ct.includes('octet-stream')
+      || /wsFileManagerDownLoad\/api\/files\/Download\//i.test(resp.url());
   };
   // 15s, no 10s -- cuando el disparador es "esperar a que el iframe cargue
   // su propia mini app", esta necesita tiempo real para bootstrapear
@@ -243,7 +306,11 @@ async function intentarCapturarPdf(context, page, disparador) {
     return null;
   }
   if (respuesta) {
-    return await respuesta.body().catch(() => null);
+    const cuerpo = await respuesta.body().catch(() => null);
+    // Si es PDF (o PDF envuelto en JSON) se usa; si no, null para que se
+    // intente el camino directo.
+    if (/pdf|octet/i.test(respuesta.headers()['content-type'] || '')) return cuerpo;
+    return pdfNormalizado(cuerpo);
   }
   return null;
 }
@@ -366,7 +433,9 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug, indiceAr
           // contesta nada (en vez de abortarla, como hace el navegador),
           // `context.request.get()` esperaba indefinidamente. 15s y se
           // rinde, igual que el resto de los intentos de este archivo.
-          const r = await context.request.get(urlDescargaIntentada, { timeout: 15000 }).catch((e) => {
+          // (1 dic 2026) 2 minutos, no 15s: los archivos grandes (2-3 MB) sí
+          // empezaban a llegar ("200 OK") pero se cortaban a los 15s.
+          const r = await context.request.get(urlDescargaIntentada, { timeout: 120000 }).catch((e) => {
             console.log(`    (reintento directo también falló: ${e.message})`);
             return null;
           });
@@ -375,6 +444,11 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug, indiceAr
           if (pdfEsValido(cuerpo)) {
             pdf = cuerpo;
             console.log('    (PDF recuperado reintentando la URL de descarga directo, sin pasar por el JS del portal)');
+          } else if (cuerpo && extraerPdfDeJson(cuerpo)) {
+            pdf = extraerPdfDeJson(cuerpo);
+            console.log(`    (PDF recuperado: venía envuelto en JSON, se sacó de adentro -- ${pdf.length} bytes)`);
+          } else if (cuerpo && /json/i.test(r.headers()['content-type'] || '')) {
+            console.log(`    (el JSON no traía un PDF reconocible; campos: ${describirJson(cuerpo)})`);
           }
         }
       } else {
@@ -411,6 +485,10 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug, indiceAr
   // que de verdad empiece con la cabecera mágica de PDF ("%PDF") antes de
   // aceptarlo -- si no, se trata como si no se hubiera conseguido nada,
   // para no seguir subiendo basura al sistema.
+  if (pdf && !pdfEsValido(pdf) && extraerPdfDeJson(pdf)) {
+    pdf = extraerPdfDeJson(pdf);
+    console.log(`    (PDF recuperado: venía envuelto en JSON -- ${pdf.length} bytes)`);
+  }
   if (pdf && !pdfEsValido(pdf)) {
     console.log(`    AVISO: lo descargado no es un PDF real (no empieza con "%PDF", pesa ${pdf.length} bytes) -- se descarta.`);
     console.log(`    Contenido real de esos bytes (primeros 500 caracteres): ${pdf.toString('utf8').replace(/\s+/g, ' ').trim().slice(0, 500)}`);
@@ -1117,9 +1195,18 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
   delete entry.promosGuardadas;
   if (!Array.isArray(entry.promosCompletas)) entry.promosCompletas = [];
   const r = { guardadas: 0, yaEstaban: 0, revisadas: 0, sinPromocion: 0, fallaron: 0, porTope: 0, detalles: [] };
+  let promoViejasMsExpediente = 0;
+  // (1 dic 2026) Turnos: si en la corrida anterior las promociones viejas de
+  // este expediente fallaron, esta vez le toca a los demás expedientes y este
+  // se reintenta en la siguiente corrida (nunca se rinde).
+  const descansaViejas = !!entry.promoViejasFallaron;
+  delete entry.promoViejasFallaron;
+  const sinTiempoViejas = () => promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA
+    || promoViejasMsSesion >= PROMO_VIEJAS_MS_POR_SESION
+    || promoViejasMsExpediente >= PROMO_VIEJAS_MS_POR_EXPEDIENTE;
   const resumen = (extra) => console.log(`    ${numeroExpediente} promociones: ${r.guardadas} archivo(s) guardado(s), `
     + `${r.yaEstaban + r.revisadas} promoción(es) completas, ${r.sinPromocion} acuerdo(s) sin promoción, ${r.fallaron} fallaron, `
-    + `${r.porTope} para otra corrida (tope)` + (extra ? ` -- ${extra}` : '') + (r.detalles.length ? `. ${r.detalles.join(' ')}` : '.'));
+    + `${r.porTope} para otra corrida (tiempo/tope)` + (extra ? ` -- ${extra}` : '') + (r.detalles.length ? `. ${r.detalles.join(' ')}` : '.'));
 
   const tabla = page.locator('table').filter({ has: page.getByText('Fecha de Acuerdo') }).first();
   const hayTabla = await tabla.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
@@ -1159,14 +1246,16 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
     for (let k = 1; k <= total; k++) {
       const nombre = nombrePromocion(no, fechaTxt, numeroExpediente, esAmparo, k, total, sufijo);
       if (PROMOCIONES_EXISTENTES.has(`${match.id}|${nombre}`)) { completos++; continue; }
-      if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; return false; }
+      if (esVieja && sinTiempoViejas()) { r.porTope++; return false; }
       if (esVieja) promocionesViejasEstaCorrida++;
+      const t0 = Date.now();
       fila = await filaFresca(no);
       if (!fila || !fila[col]) { r.fallaron++; r.detalles.push(`[No. ${no}${sufijo} archivo ${k}: no se volvió a encontrar la fila]`); return false; }
       const pdf = await descargarPdfAcuerdoConReintentos(context, page, fila[col].celda,
         `promo_${sanitizarParaArchivo(normalizeExp(numeroExpediente))}_${no}${sufijo}_${k}`, esVieja ? 2 : 5, k - 1).catch(() => null);
       await cerrarCualquierModalAbierto(page);
       await asegurarTabla();
+      if (esVieja) { const dt = Date.now() - t0; promoViejasMsSesion += dt; promoViejasMsExpediente += dt; }
       if (!pdf) {
         r.fallaron++;
         r.detalles.push(`[No. ${no}${sufijo} archivo ${k} de ${total}: no se pudo bajar del portal${directo ? ' (ni con la lista ni directo)' : ''}]`);
@@ -1206,7 +1295,7 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
   for (const no of nos) {
     if (entry.promosCompletas.includes(no)) { r.yaEstaban++; continue; }
     const esVieja = no <= ultimoVisto;
-    if (esVieja && promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA) { r.porTope++; continue; }
+    if (esVieja && (descansaViejas || sinTiempoViejas())) { r.porTope++; continue; }
     const fila = await filaFresca(no);
     if (!fila || !fila[colPromo]) { r.fallaron++; r.detalles.push(`[No. ${no}: no se volvió a encontrar la fila]`); continue; }
     const tienePromo = await celdaConBoton(fila[colPromo].celda);
@@ -1226,8 +1315,9 @@ async function procesarPromociones(context, page, numeroExpediente, match, entry
     if (tienePromo) completa = (await bajarCelda(no, colPromo, '', fechaTxt, esVieja)) && completa;
     if (tieneAnexo) completa = (await bajarCelda(no, colAnexo, '_anexo', fechaTxt, esVieja)) && completa;
     if (completa) { entry.promosCompletas.push(no); r.revisadas++; }
+    else if (esVieja && r.fallaron > 0) entry.promoViejasFallaron = true;
   }
-  resumen('');
+  resumen(descansaViejas ? 'las viejas que fallaron la vez pasada descansan esta corrida y se reintentan en la siguiente' : '');
 }
 
 async function revisarCuenta(cuenta, porNumero, estado, browser) {
@@ -1239,6 +1329,7 @@ async function revisarCuenta(cuenta, porNumero, estado, browser) {
       // equivocado, o el portal "perdió" la sesión a media corrida). Una sola
       // vez, y saltando los expedientes que ya se revisaron bien.
       const ctl = { reintentar: false, hechos: new Set() };
+      promoViejasMsSesion = 0; // tiempo de promociones viejas: se cuenta por sesión (no se reinicia al volver a entrar)
       totalReportados += await revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl);
       if (ctl.reintentar) {
         console.log(`  Volviendo a iniciar sesión "${sesion.etiqueta}" para revisar lo que faltó (${ctl.hechos.size} expediente(s) ya revisados se saltan)...`);

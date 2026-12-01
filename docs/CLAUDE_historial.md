@@ -5039,3 +5039,11 @@ cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 sema
   api/documentos_subir_robot.php, api/robot_avisos_sin_pdf.php, api/helpers.php, api/expediente_helpers.php,
   4 crons/informe (excluir), assets/app.js (etiqueta), migración 080.
 
+
+## 1-dic-2026 — federal.js 6a versión (promociones que fallaban siempre)
+Log de la corrida 00:18Z: "reintento directo respondió: status=200, 2824742 bytes, content-type=application/json" (242 No. 3
+archivo 7) y antes 463 acuerdo 5 (888424 bytes json); otras veces "apiRequestContext.get: Timeout 15000ms exceeded" tras
+"200 OK chunked". El robot tiraba el archivo por no empezar con %PDF. Además las fallas se comían el tiempo y el portal tiraba
+la sesión antes de revisar acuerdos de 296/388/463/501. El Lic. rechazó la lista "bajar a mano". Arreglo: desenvolver JSON
+(base64, data:, lista de bytes), timeout 120 s, tiempo máx. de promociones viejas (5 min sesión / 2 min expediente) y turnos
+(las viejas que fallaron descansan una corrida). Probado el desenvolver con 5 formatos simulados.
