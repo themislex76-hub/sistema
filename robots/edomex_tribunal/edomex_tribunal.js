@@ -461,15 +461,54 @@ async function prepararRutaMateria(page) {
       }
     } catch (e) { /* nada */ }
   });
-  await page.route(/\/api\/expedientes-autorizados/i, (route) => {
+  // (1 dic 2026, 1a corrida con clave 8) La lista ya sale, pero el Árbol de cada expediente salía "Sin registros":
+  // probablemente la página también pide el Árbol con la materia 1 (CIVIL). Ahora se corrige CUALQUIER petición al
+  // servidor del portal que lleve cveMateria=1 (en la dirección o en los datos JSON), no solo la de la lista.
+  await page.route(/\/api\//i, (route) => {
     try {
-      if (!CTL_MATERIA.forzar) return route.continue();
-      const u = new URL(route.request().url());
-      const otros = [...u.searchParams.entries()].filter(([k]) => !/^cveMateria/i.test(k));
-      const nueva = new URL(u.origin + u.pathname);
-      for (const [k, v] of otros) nueva.searchParams.append(k, v);
-      nueva.searchParams.append('cveMateria[]', CTL_MATERIA.forzar);
-      return route.continue({ url: nueva.toString() });
+      const f = CTL_MATERIA.forzar;
+      const rq = route.request();
+      if (!f) return route.continue();
+      const u = new URL(rq.url());
+      const esLista = /expedientes-autorizados/i.test(u.pathname);
+      const cambios = {};
+      const claves = [...u.searchParams.keys()].filter((k) => /^cveMateria/i.test(k));
+      if (claves.length && (esLista || claves.some((k) => u.searchParams.getAll(k).includes('1')))) {
+        const nueva = new URL(u.origin + u.pathname);
+        for (const [k, v] of u.searchParams.entries()) {
+          if (/^cveMateria/i.test(k)) { if (esLista || v === '1') nueva.searchParams.append(k, esLista ? f : f); else nueva.searchParams.append(k, v); }
+          else nueva.searchParams.append(k, v);
+        }
+        if (esLista) { // en la lista: una sola materia, LABORAL
+          const solo = new URL(u.origin + u.pathname);
+          for (const [k, v] of u.searchParams.entries()) if (!/^cveMateria/i.test(k)) solo.searchParams.append(k, v);
+          solo.searchParams.append('cveMateria[]', f);
+          cambios.url = solo.toString();
+        } else cambios.url = nueva.toString();
+      }
+      const cuerpo = rq.postData();
+      if (cuerpo && /cveMateria/i.test(cuerpo)) {
+        try {
+          const j = JSON.parse(cuerpo);
+          let toco = false;
+          const recorrer = (o) => {
+            if (!o || typeof o !== 'object') return;
+            for (const k of Object.keys(o)) {
+              if (/^cveMateria$/i.test(k)) {
+                if (String(o[k]) === '1') { o[k] = typeof o[k] === 'number' ? Number(f) : f; toco = true; }
+                else if (Array.isArray(o[k]) && o[k].map(String).includes('1')) { o[k] = o[k].map((x) => (String(x) === '1' ? (typeof x === 'number' ? Number(f) : f) : x)); toco = true; }
+              } else recorrer(o[k]);
+            }
+          };
+          recorrer(j);
+          if (toco) cambios.postData = JSON.stringify(j);
+        } catch (e) { /* no es JSON */ }
+      }
+      if (!esLista && (cambios.url || cambios.postData) && !CTL_MATERIA.avisado) {
+        CTL_MATERIA.avisado = true;
+        console.log(`  (también se corrige la materia en: ${u.pathname.slice(-60)})`);
+      }
+      return route.continue(cambios);
     } catch (e) { return route.continue(); }
   });
 }
@@ -585,8 +624,11 @@ async function abrirListaLaboral(page) {
   page.on('response', verPeticion);
   let respuesta = '';
   const estadoArchivo = cargarJson(ESTADO_FILE, {});
-  const candidatas = [...new Set([estadoArchivo.cveLaboral, CTL_MATERIA.catalogo, ...Array.from({ length: 19 }, (_, k) => String(k + 2))]
-    .filter(Boolean).map(String))];
+  // Con la clave ya conocida (8 en vivo, 1-dic) solo se usa esa, con 3 intentos: en vivo, cuando el permiso del
+  // portal caducó a la media hora (lo renueva solo), el robot pasó a probar otras claves y se perdió la lista.
+  const conocida = estadoArchivo.cveLaboral || CTL_MATERIA.catalogo;
+  const candidatas = conocida ? [String(conocida), String(conocida), String(conocida)]
+    : [...new Set(Array.from({ length: 19 }, (_, k) => String(k + 2)))];
   await escogerTodas();
   for (const cand of candidatas) {
     CTL_MATERIA.forzar = cand;
@@ -595,8 +637,9 @@ async function abrirListaLaboral(page) {
     const boton = page.getByRole('button', { name: /buscar/i }).first();
     const bb = await boton.boundingBox().catch(() => null);
     if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); else await clicSeguro(page, boton);
-    await page.waitForTimeout(3000);
-    if (await page.getByText(/TRIBUNAL LABORAL/i).first().isVisible().catch(() => false)) {
+    const salio = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: conocida ? 12000 : 3000 })
+      .then(() => true).catch(() => false);
+    if (salio) {
       pasos.push(`BUSCAR con clave de materia ${cand}: salió la lista`);
       if (estadoArchivo.cveLaboral !== cand) {
         const e2 = cargarJson(ESTADO_FILE, {}); e2.cveLaboral = cand; guardarJson(ESTADO_FILE, e2);
@@ -611,9 +654,9 @@ async function abrirListaLaboral(page) {
     }
   }
   page.off('response', verPeticion);
-  if (red.length) console.log(`  [diagnóstico red al BUSCAR] ${red.slice(0, 12).join(' || ')}`);
   const hayLista = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
   if (!hayLista) {
+    if (red.length) console.log(`  [diagnóstico red al BUSCAR] ${red.slice(-8).join(' || ')}`);
     console.log(`  AVISO: no apareció la lista de Tribunales laborales. Pasos: ${pasos.join(' | ')} -- revisa debug_edomex_lista.png.`);
     await captura(page, 'lista');
   }
@@ -789,7 +832,7 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
     }).catch(() => '');
     console.log(`    (diagnóstico del Árbol: ${muestra})`);
     await captura(page, `arbol_${sanitizar(numero)}`);
-    if (!lista.length) return;
+    if (!lista.length) return 'vacio';
   }
   const r = { guardados: 0, yaEstaban: 0, fallaron: 0, porTiempo: 0 };
   for (const ren of lista) {
@@ -883,11 +926,25 @@ async function revisarPromociones(context, page, estado, cuenta) {
     if (!(await abrirListaLaboral(page))) break;
     const numeros = await expedientesDeTribunal(page, tribunal);
     const nuestros = numeros.filter((n) => buscarEnSistema(porNumero, n, tribunal));
-    console.log(`  ${tribunal}: ${numeros.length} expediente(s) en el portal, ${nuestros.length} en el sistema.`);
+    const ajenos = numeros.filter((n) => !nuestros.includes(n));
+    console.log(`  ${tribunal}: ${numeros.length} expediente(s) en el portal, ${nuestros.length} en el sistema.`
+      + (ajenos.length ? ` No están en el sistema: ${ajenos.slice(0, 25).join(', ')}${ajenos.length > 25 ? '…' : ''}.` : ''));
     for (const numero of nuestros) {
       const match = buscarEnSistema(porNumero, numero, tribunal);
       if (!(await abrirListaLaboral(page))) break;
       await expedientesDeTribunal(page, tribunal);
+      // Diagnóstico: qué le pide la página a su servidor al abrir el expediente (sin cookies ni token).
+      const redArbol = [];
+      const verArbol = async (resp) => {
+        try {
+          const rq = resp.request();
+          if (!['xhr', 'fetch'].includes(rq.resourceType()) || /expedientes-autorizados/i.test(rq.url())) return;
+          const cuerpo = (await resp.text().catch(() => '')).replace(/\s+/g, ' ').replace(/"(access_token|token)":"[^"]+"/g, '"$1":"…"').slice(0, 260);
+          redArbol.push(`${rq.method()} ${rq.url().slice(0, 170)} datos=${(rq.postData() || '').slice(0, 200)} → ${resp.status()} ${cuerpo}`);
+        } catch (e) { /* nada */ }
+      };
+      page.on('response', verArbol);
+      setTimeout(() => page.off('response', verArbol), 90000);
       const ok = await page.getByText(new RegExp(`EXPEDIENTE:\\s*0*${numero.replace('/', '\\/')}`, 'i')).first()
         .click({ timeout: 10000 }).then(() => true).catch(() => false);
       // El expediente está abierto si se ve "Árbol" o cualquier renglón "fecha -- [N/AAAA-...]".
@@ -898,8 +955,20 @@ async function revisarPromociones(context, page, estado, cuenta) {
         await captura(page, `abrir_${sanitizar(numero)}`);
         continue;
       }
-      await page.waitForTimeout(2000);
-      await procesarExpediente(context, page, match, numero, tribunal, estado, existentes, reloj);
+      // En vivo (1-dic) el Árbol se leía cuando aún decía "Cargando . . ." y "Sin registros": esperar hasta 40 s a que
+      // aparezca algún renglón o a que deje de cargar.
+      for (let i = 0; i < 40; i++) {
+        if (await contarRenglones(page)) break;
+        const cargando = await page.getByText(/Cargando/i).first().isVisible().catch(() => false);
+        if (!cargando && i >= 8) break;
+        await page.waitForTimeout(1000);
+      }
+      await page.waitForTimeout(1500);
+      const rr = await procesarExpediente(context, page, match, numero, tribunal, estado, existentes, reloj);
+      if (rr === 'vacio' && redArbol.length && !estado.redArbolMostrada) {
+        estado.redArbolMostrada = true;
+        console.log(`    [diagnóstico red al abrir ${numero}] ${redArbol.slice(-10).join(' || ')}`);
+      }
       revisados++;
     }
   }

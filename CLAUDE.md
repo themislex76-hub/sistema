@@ -395,7 +395,12 @@ carátula; el Árbol anida 3 niveles (audiencia → ACTA MÍNIMA → NOTIFICACI�
 **Causa encontrada (1-dic):** la página pide `api/expedientes-autorizados?cveMateria[]=1` (1 = CIVIL) aunque muestre LABORAL, y el
 servidor contesta vacío. Arreglo: el robot reescribe esa petición al vuelo (`prepararRutaMateria()`, `page.route`) con la clave de
 LABORAL (del catálogo del portal si lo ve; si no, prueba 2..20) y la guarda en `cveLaboral` de procesados_edomex_tribunal.json.
-Probado con portal simulado (con y sin catálogo). Falta: corrida en vivo (buscar "clave de LABORAL" en el log).
+Probado con portal simulado (con y sin catálogo). **1a corrida en vivo (1-dic 07:58Z): clave LABORAL = 8**, ya salen los Tribunales
+(incluye TERCER Tribunal Tlalnepantla en Cuautitlán Izcalli). Cuenta Administrador: 44 en el portal y 0 cruzan con el sistema (¿asuntos
+de otro despacho? preguntar al Lic.; ahora el log lista los números que no están). Lindsay: 10 cruzan, pero el Árbol salía "Sin registros"
+con "Cargando" (se leía antes de cargar y quizá la página pide el Árbol con materia 1). Arreglo: se corrige cveMateria=1 en CUALQUIER
+petición /api/ (dirección o JSON), espera hasta 40 s a que cargue el Árbol, con clave conocida solo usa esa (3 intentos; el permiso del
+portal caduca cada 30 min y lo renueva solo), diagnóstico de red solo si falla.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
