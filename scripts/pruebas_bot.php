@@ -736,5 +736,64 @@ caso('1817: Art. 37 para "termina en la fecha pactada" se corrige', $e37 !== nul
 caso('Art. 53 fracc. III con el 37 citado NO se corrige', ia_texto_error_fijo('Termina por vencimiento del término (Art. 53 fracc. III, en relación con el Art. 37).') === null);
 caso('revisor: no pedir más cautela de tono', strpos($srcIa, 'Tono DIRECTO al describir el caso') !== false);
 
+// ---- Revisión del 30-nov-2026 (1-dic, OK del Lic.) ----
+require_once $base . '/api/horas_extra_calculadora.php';
+$he = calcular_horas_extra(400, 72, 'diurna', '2026-01-05', '2026-11-29');
+caso('1873: 72 h/sem, $400 diarios -> hora $50, 24 extra, 9 doble y 15 triple, $3,150/sem', $he !== null && $he['valor_hora'] == 50 && $he['horas_al_doble_semana'] == 9 && $he['horas_al_triple_semana'] == 15 && $he['pago_por_semana'] == 3150, json_encode($he));
+caso('horas extra: máximo el último año (52 semanas)', calcular_horas_extra(400, 60, 'diurna', '2020-01-01', '2026-11-29')['semanas_contadas'] === 52);
+caso('horas extra: 48 h/sem en 2026 no da horas extra', calcular_horas_extra(400, 48, 'diurna', null, '2026-11-29')['total_estimado'] == 0);
+caso('horas extra: nocturna, hora = salario ÷ 7', calcular_horas_extra(350, 50, 'nocturna', null, '2026-11-29')['valor_hora'] == 50);
+caso('horas extra: 2027 usa 46 h', calcular_horas_extra(400, 50, 'diurna', '2027-01-04', '2027-02-01')['jornada_maxima_semanal'] === 46);
+caso('1975: 8 extra a $56.25 -> $900/sem', calcular_horas_extra(450, 56, 'diurna', null, '2026-11-29')['pago_por_semana'] == 900);
+caso('herramienta calcular_horas_extra registrada', in_array('calcular_horas_extra', array_column(IA_TOOLS, 'name'), true) && in_array('programar_recordatorio_pago', array_column(IA_TOOLS, 'name'), true));
+
+$pdoR = pdo_nuevo();
+$pdoR->exec("CREATE TABLE recordatorios_pago_cliente (id INTEGER PRIMARY KEY AUTOINCREMENT, telefono TEXT, enviar_en TEXT, motivo TEXT, estado TEXT DEFAULT 'pendiente', nota TEXT, creado_en TEXT, atendido_en TEXT)");
+$r1 = json_decode(ia_resultado_programar_recordatorio_pago($pdoR, '5215529950567', ['fecha' => '2026-12-02', 'hora' => '16:00'], '2026-12-01 12:00:00'), true);
+caso('1866: "mañana a las 4" se programa 2-dic 16:00', ($r1['se_le_escribe'] ?? '') === '2026-12-02 16:00', json_encode($r1));
+$r2 = json_decode(ia_resultado_programar_recordatorio_pago($pdoR, '5215529950567', ['fecha' => '2026-12-04'], '2026-12-01 12:00:00'), true);
+$pend = $pdoR->query("SELECT COUNT(*) FROM recordatorios_pago_cliente WHERE estado = 'pendiente'")->fetchColumn();
+caso('sin hora -> 11:00 y reemplaza el anterior', ($r2['se_le_escribe'] ?? '') === '2026-12-04 11:00' && (int)$pend === 1);
+caso('hora de noche se recorre a 18:30', (json_decode(ia_resultado_programar_recordatorio_pago($pdoR, '1', ['fecha' => '2026-12-03', 'hora' => '22:00'], '2026-12-01 12:00:00'), true)['se_le_escribe'] ?? '') === '2026-12-03 18:30');
+caso('fecha pasada -> error', isset(json_decode(ia_resultado_programar_recordatorio_pago($pdoR, '1', ['fecha' => '2026-11-20'], '2026-12-01 12:00:00'), true)['error']));
+caso('el recordatorio no se toma como respuesta del bot', ia_es_mensaje_automatico("Hola, me comentaste que para hoy ya tendrías lo de tu asesoría con el Lic. Rubén Buerhend (\$499)."));
+
+caso('1965: "No tengo dinero en cuanto consiga" = sin dinero', ia_cliente_dijo_sin_dinero('No tengo dinero en cuanto consiga le digo la cita gracias'));
+caso('1959: "no cuento con el efectivo" = sin dinero', ia_cliente_dijo_sin_dinero('Ok yo creo que en un ratito le confirmo ya que no cuento con el efectivo por la misma situación'));
+caso('"sí me interesa" NO es sin dinero', !ia_cliente_dijo_sin_dinero('sí me interesa, ¿qué horarios hay?'));
+caso('"¿Qué día te pagan?" sí pregunta cuándo', ia_texto_pregunta_cuando_tendra('Entiendo. ¿Qué día te pagan? Así te aparto un horario de ese día.'));
+caso('1958: "seguimos en contacto" = pospone', ia_cliente_pospone('Ok seguimos en contacto, te confirmo la hora'));
+caso('1948: "ya tienes la llamada agendada" se detecta', ia_texto_dice_cita_apartada('Perfecto, ya tienes la llamada agendada para el 11 de diciembre.'));
+caso('1874: "tienen 2 meses" se detecta', ia_texto_plazo_en_meses('Ojo: tienen 2 meses desde el cierre para demandar (Art. 518 LFT).'));
+caso('"el plazo de 2 meses se pausa" NO se detecta', !ia_texto_plazo_en_meses('La solicitud de conciliación pausa el plazo de 2 meses.'));
+caso('candados de venta en el ciclo', strpos($srcIa = file_get_contents($base . '/api/ia_helpers.php'), '[$claveVenta2]') !== false && strpos($srcIa, "'sin_dinero_sin_fecha'") !== false);
+
+$ef = fn($t) => (ia_texto_error_fijo($t)['clave'] ?? null);
+caso('1952: renuncia "voluntariamente" (Art. 53 fracción I) se corrige', $ef('el documento dice que renuncias "voluntariamente" (Art. 53 fracción I)') === 'art53_renuncia');
+caso('Art. 53 fracc. I como mutuo consentimiento NO se corrige', $ef('Es terminación por mutuo consentimiento (Art. 53 fracc. I).') === null);
+caso('Art. 53 fracc. III con renuncia NO se confunde', $ef('No es renuncia: es vencimiento del término (Art. 53 fracc. III).') === null);
+caso('1958: "solo aplica a trabajadores de confianza" se corrige', $ef('Esos solo entran en juego si el patrón decide eximirse de reinstalarte (lo cual solo aplica a trabajadores de confianza).') === 'art49_solo_confianza');
+caso('1962: "este sería un despido justificado" se corrige', $ef('Como mencionas que tienes faltas injustificadas, este sería un *despido justificado*.') === 'despido_justificado_afirmado');
+caso('"si son más de 3 faltas... podría alegar despido justificado" NO se corrige', $ef('Si son más de 3 faltas en 30 días, el patrón podría alegar que es un despido justificado.') === null);
+caso('"no es un despido justificado" NO se corrige', $ef('Una sola falta no es un despido justificado.') === null);
+caso('1951: "no existe un escenario" con pensión se corrige', $ef('No, inconformarte no pone en riesgo la pensión que ya te otorgaron; no existe un escenario donde te deje sin nada.') === 'imss_absoluto');
+caso('1869: "Si quieres, te aparto" se corrige', $ef('Si quieres, te aparto de nuevo un horario para el lunes a las 3:00 pm.') === 'si_quieres_aparto');
+caso('"¿Te lo aparto?" NO se corrige', $ef('Te recomiendo el lunes a las 3:00 pm. ¿Te lo aparto y te mando el link?') === null);
+
+$resRev = ['veredicto' => 'revisar', 'gravedad' => 'alta', 'resumen' => 'x', 'hallazgos' => [['tipo' => 'venta', 'cita' => '(sin respuesta del bot)', 'problema' => 'no hubo respuesta', 'correccion' => 'contestar']]];
+$msgsNoche = [
+    ['direccion' => 'entrante', 'texto' => 'hola', 'respondido_por' => null, 'creado_en' => '2026-11-30 12:00:00'],
+    ['direccion' => 'saliente', 'texto' => 'Hola, ¿en qué te ayudo?', 'respondido_por' => 'ia', 'creado_en' => '2026-11-30 12:01:00'],
+    ['direccion' => 'entrante', 'texto' => 'me corrieron', 'respondido_por' => null, 'creado_en' => '2026-11-30 21:28:00'],
+    ['direccion' => 'saliente', 'texto' => 'Gracias por escribir a Expertos Laborales Abogados. Te recordamos que nuestro horario de atención es de 8:00 am a 7:00 pm', 'respondido_por' => 'ia', 'creado_en' => '2026-11-30 21:28:30'],
+];
+$f1 = ia_revision_quitar_sin_respuesta_fuera_horario($resRev, $msgsNoche);
+caso('(a) 1922: escribió 21:28 -> ya no se marca "sin respuesta"', $f1['veredicto'] === 'ok' && !$f1['hallazgos']);
+$msgsDia = $msgsNoche; $msgsDia[2]['creado_en'] = '2026-11-30 15:00:00';
+$f2 = ia_revision_quitar_sin_respuesta_fuera_horario($resRev, $msgsDia);
+caso('(a) escribió a las 15:00 sin respuesta -> SÍ se marca', $f2['veredicto'] === 'revisar');
+$resMixto = $resRev; $resMixto['hallazgos'][] = ['tipo' => 'legal', 'cita' => 'Art. 53 fracc. I', 'problema' => 'cita mal', 'correccion' => 'mutuo consentimiento'];
+caso('(a) otros hallazgos del mismo día se quedan', count(ia_revision_quitar_sin_respuesta_fuera_horario($resMixto, $msgsNoche)['hallazgos']) === 1);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

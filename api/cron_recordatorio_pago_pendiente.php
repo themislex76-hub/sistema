@@ -153,3 +153,100 @@ foreach ($liberadas as $cita) {
     }
 }
 echo count($liberadas) . " horario(s) liberado(s) sin pago, $libEnviados aviso(s) enviado(s), $libOmitidos omitido(s).\n";
+
+// ---------------------------------------------------------------------
+// (1-dic-2026, revisión del bot 1866/1965/1968, OK del Lic.) "El viernes
+// tengo el dinero": el bot lo anota con programar_recordatorio_pago
+// (tabla recordatorios_pago_cliente, migración 081) y aquí se le escribe
+// ese día. Mismo cron (cada 10 min): no hay que dar de alta nada nuevo.
+// No se manda si: ya pagó o apartó horario después de anotarlo, el bot
+// está pausado, dijo que no, o es fuera de horario (se espera a las 8).
+// Fuera de la ventana de 24 h de WhatsApp se usa la plantilla aprobada
+// despues_de_24_h (pide el monto del último cálculo); sin cálculo, se omite.
+// ---------------------------------------------------------------------
+$recEnviados = 0; $recOmitidos = 0; $recFallidos = 0;
+try {
+    $stmtRec = $pdo->query(
+        "SELECT * FROM recordatorios_pago_cliente
+         WHERE estado = 'pendiente' AND enviar_en <= NOW()
+         ORDER BY enviar_en LIMIT 30"
+    );
+    $recordatorios = $stmtRec->fetchAll();
+} catch (Throwable $e) {
+    $recordatorios = [];
+    echo "Recordatorios de 'el día que tenga el dinero': falta la migración 081 (" . $e->getMessage() . ").\n";
+}
+if ($recordatorios && !dentro_de_horario_atencion()) {
+    echo count($recordatorios) . " recordatorio(s) de pago esperando el horario de atención.\n";
+    $recordatorios = [];
+}
+$marcarRec = $pdo->prepare("UPDATE recordatorios_pago_cliente SET estado = :e, nota = :n, atendido_en = NOW() WHERE id = :id");
+$stmtCitaDespues = $pdo->prepare(
+    "SELECT COUNT(*) FROM citas_asesoria WHERE telefono = :t
+       AND (estado = 'confirmada' AND (pagado_en >= :c OR fecha >= CURDATE())
+            OR estado = 'pendiente_pago' AND creado_en >= :c2)"
+);
+$stmtUltimoEntrante = $pdo->prepare(
+    "SELECT texto FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'entrante' ORDER BY id DESC LIMIT 1"
+);
+$stmtMonto = $pdo->prepare("SELECT monto_total FROM calculos_liquidacion WHERE telefono = :t ORDER BY id DESC LIMIT 1");
+foreach ($recordatorios as $r) {
+    $tel = (string)$r['telefono'];
+    // Se atrasó más de un día (cron caído): ya no tiene sentido.
+    if (strtotime((string)$r['enviar_en']) < time() - 26 * 3600) {
+        $marcarRec->execute([':e' => 'omitido', ':n' => 'se pasó la fecha', ':id' => $r['id']]);
+        $recOmitidos++;
+        continue;
+    }
+    $stmtCitaDespues->execute([':t' => $tel, ':c' => $r['creado_en'], ':c2' => $r['creado_en']]);
+    if ((int)$stmtCitaDespues->fetchColumn() > 0) {
+        $marcarRec->execute([':e' => 'omitido', ':n' => 'ya apartó o pagó', ':id' => $r['id']]);
+        $recOmitidos++;
+        continue;
+    }
+    $stmtPausado->execute([':t' => $tel]);
+    $prospecto = $stmtPausado->fetch();
+    if ($prospecto && (int)$prospecto['pausado_bot'] === 1) {
+        $marcarRec->execute([':e' => 'omitido', ':n' => 'bot pausado (humano enterado)', ':id' => $r['id']]);
+        $recOmitidos++;
+        continue;
+    }
+    $stmtUltimoEntrante->execute([':t' => $tel]);
+    $ultimoTexto = (string)($stmtUltimoEntrante->fetchColumn() ?: '');
+    if ($ultimoTexto !== '' && whatsapp_texto_parece_declinar($ultimoTexto)) {
+        $marcarRec->execute([':e' => 'omitido', ':n' => 'dijo que no', ':id' => $r['id']]);
+        $recOmitidos++;
+        continue;
+    }
+
+    if (whatsapp_dentro_ventana_24h($pdo, $tel)) {
+        $mensaje = "Hola, me comentaste que para hoy ya tendrías lo de tu asesoría con el Lic. Rubén Buerhend ($499). "
+            . "¿Te aparto un horario? Contéstame y te paso los que tiene libres.";
+        $ok = whatsapp_enviar($tel, $mensaje);
+        if ($ok) {
+            $pdo->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'ia')")
+                ->execute([':t' => $tel, ':texto' => $mensaje]);
+        }
+    } else {
+        $stmtMonto->execute([':t' => $tel]);
+        $monto = $stmtMonto->fetchColumn();
+        if ($monto === false || (float)$monto <= 0) {
+            $marcarRec->execute([':e' => 'omitido', ':n' => 'fuera de 24 h y sin cálculo para la plantilla', ':id' => $r['id']]);
+            $recOmitidos++;
+            continue;
+        }
+        $ok = whatsapp_enviar_plantilla($tel, 'despues_de_24_h', [number_format((float)$monto, 0, '.', ',')]);
+        if ($ok) {
+            $pdo->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'ia')")
+                ->execute([':t' => $tel, ':texto' => 'Hola, ¿cómo estás? Quería darte seguimiento a tu caso laboral -- según lo que platicamos, tu estimado ronda los $' . number_format((float)$monto, 0, '.', ',') . '. (plantilla despues_de_24_h, recordatorio del día en que tendría el dinero)']);
+        }
+    }
+    if ($ok) {
+        $marcarRec->execute([':e' => 'enviado', ':n' => null, ':id' => $r['id']]);
+        $recEnviados++;
+    } else {
+        $marcarRec->execute([':e' => 'omitido', ':n' => 'falló el envío', ':id' => $r['id']]);
+        $recFallidos++;
+    }
+}
+echo "Recordatorios 'el día que tenga el dinero': $recEnviados enviado(s), $recOmitidos omitido(s), $recFallidos fallido(s).\n";
