@@ -147,11 +147,37 @@ async function estaEnLogin(page) {
   return (await page.locator('input[type="password"]').count().catch(() => 0)) > 0;
 }
 
+async function llenarCredenciales(page) {
+  try {
+    const cuentas = (await axios.get(api('edomex_correo_credenciales_listar.php'), hdr)).data.data.cuentas || [];
+    const buscado = sinAcentos(config.tribunalCuenta || 'Lindsay');
+    const cuenta = cuentas.find((c) => sinAcentos(c.nombre).includes(buscado)) || (cuentas.length === 1 ? cuentas[0] : null);
+    if (!cuenta) {
+      console.log(`(No se encontró en el sistema la cuenta de "${config.tribunalCuenta || 'Lindsay'}" -- escriba usuario y contraseña a mano.)`);
+      return;
+    }
+    const campoUsuario = page.locator('input[type="text"], input[type="email"], input[formcontrolname*="usu" i], input[name*="usu" i]').first();
+    const campoPassword = page.locator('input[type="password"]').first();
+    await campoUsuario.waitFor({ state: 'visible', timeout: 30000 });
+    await campoUsuario.fill(cuenta.edomex_correo_usuario);
+    await campoPassword.fill(cuenta.edomex_correo_password);
+    console.log(`Usuario y contraseña de ${cuenta.nombre} llenados. Falta: palomear "No soy un robot" y dar clic en INICIAR SESIÓN.`);
+  } catch (e) {
+    console.log(`(No se pudieron llenar usuario y contraseña solos: ${e.message.split('\n')[0]} -- escríbalos a mano.)`);
+  }
+}
+
 async function modoEntrar() {
   console.log(new Date().toISOString(), 'ENTRAR: se abre la ventana del portal. Entre con usuario, contraseña y "No soy un robot".');
   const context = await abrirNavegador(true);
   const page = context.pages()[0] || await context.newPage();
   await page.goto(`${BASE}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+  // (1 dic 2026, pedido del Lic.) Usuario y contraseña se llenan solos con la cuenta guardada en el
+  // sistema ("Correo Edomex" en Mi cuenta: es el MISMO usuario y contraseña del Tribunal Electrónico,
+  // confirmado por el Lic.). Por defecto la de la Lic. Lindsay (es la que ve los acuerdos); se puede
+  // cambiar con `tribunalCuenta: 'Nombre'` en config.js. El "No soy un robot" y "Iniciar sesión" los
+  // da la persona: eso NO lo hace el robot.
+  await llenarCredenciales(page);
   console.log('Esperando a que entre (hasta 10 minutos)...');
   let entro = false;
   for (let i = 0; i < 600 && !entro; i++) {

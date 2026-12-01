@@ -358,7 +358,10 @@ audiencias (hora en vez de número) se saltan. Memoria `completos` ("TIPO|númer
 **Sin copias por contenido:** `documentos_subir_robot.php` ahora también regresa `ya_existia` si en el expediente hay un archivo del
 mismo tamaño y sha256 (con cualquier nombre) -> el acuerdo que ya bajó el correo no se duplica ni se relee con IA (vale para todos
 los robots). Si el portal y el correo entregan PDF distintos (sello), habrá copias: entonces comparar por número de acuerdo.
-Probado con Árbol simulado (flechitas cerradas, 4 tipos, 1 duplicado por contenido, 2a corrida sin repetir).
+Probado con Árbol simulado (flechitas cerradas, 4 tipos, 1 duplicado por contenido, 2a corrida sin repetir). **entrar.bat llena usuario y contraseña solos** (1-dic,
+el Lic. confirmó que el Tribunal Electrónico usa el MISMO usuario/contraseña que "Correo Edomex"): toma de
+`edomex_correo_credenciales_listar.php` la cuenta de la Lic. Lindsay (`config.tribunalCuenta`, por defecto 'Lindsay'; es la que ve los
+acuerdos); la persona solo palomea el captcha e Iniciar sesión.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
