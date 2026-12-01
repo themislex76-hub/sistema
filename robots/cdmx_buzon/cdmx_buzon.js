@@ -172,17 +172,45 @@ function tipoArchivo(buf) {
 // todas las formas (descarga, pestaña nueva con el archivo, pestaña con un VISOR
 // que trae el archivo adentro, o cualquier respuesta PDF/imagen que llegue tras
 // el clic) y se anota en el log qué se recibió, para ajustar sin adivinar.
+// (1 dic 2026, 3a versión) Busca un PDF/imagen en base64 dentro de un texto
+// (respuesta JSON del portal o HTML de la pestaña: "data:application/pdf;base64,JVBERi0...").
+function extraerArchivoBase64(texto) {
+  if (!texto || texto.length < 1000) return null;
+  const limpio = texto.replace(/\\\//g, '/');
+  const rx = /(JVBERi0|\/9j\/|iVBORw0KGgo)[A-Za-z0-9+/=\\\r\n]{800,}/g;
+  let m;
+  while ((m = rx.exec(limpio)) !== null) {
+    const b = Buffer.from(m[0].replace(/\\[rn]|[\r\n\\]/g, ''), 'base64');
+    if (tipoArchivo(b)) return b;
+  }
+  return null;
+}
+
 async function descargarAdjunto(context, page, link, etiqueta, mostrarDiagnostico = true) {
   const candidatos = []; // respuestas PDF/imagen vistas tras el clic
+  const vistas = [];     // (3a versión) TODAS las respuestas tras el clic, para el diagnóstico
   const verRespuesta = async (resp) => {
     try {
-      const ct = (resp.headers()['content-type'] || '').toLowerCase();
-      if (!/pdf|octet-stream|image\/(jpeg|jpg|png)/.test(ct)) return;
+      const h = resp.headers();
+      const ct = (h['content-type'] || '').toLowerCase();
+      const tipoRecurso = resp.request().resourceType();
+      if (['stylesheet', 'script', 'font'].includes(tipoRecurso)) return;
       const buf = await resp.body().catch(() => null);
-      if (buf && tipoArchivo(buf) && (tipoArchivo(buf) === 'pdf' || buf.length > 30000)) candidatos.push({ buf, url: resp.url(), ct });
+      vistas.push(`${resp.status()} ${tipoRecurso} ${ct || '?'} ${buf ? buf.length : '?'}b ${h['content-disposition'] ? '[adjunto] ' : ''}${resp.url().slice(0, 120)}`);
+      if (!buf) return;
+      let archivo = tipoArchivo(buf) ? buf : null;
+      // (3a versión) El archivo puede venir envuelto en JSON/texto (base64), como en el Federal.
+      if (!archivo && buf.length > 1000 && !/image|pdf|octet/.test(ct)) archivo = extraerArchivoBase64(buf.toString('utf8'));
+      if (archivo && (tipoArchivo(archivo) === 'pdf' || archivo.length > 30000)) candidatos.push({ buf: archivo, url: resp.url(), ct });
     } catch (e) { /* nada */ }
   };
   context.on('response', verRespuesta);
+  // (3a versión) Confirmado en vivo: el link es "javascript:void(0)" y abre una pestaña
+  // en blanco (about:blank). Lo más probable: el portal manda ahí el archivo y Chromium lo
+  // trata como DESCARGA de esa pestaña nueva (no de la página principal) -- se escucha.
+  const descargasPopup = [];
+  const alAbrirPestana = (p) => p.on('download', (d) => descargasPopup.push(d));
+  context.on('page', alAbrirPestana);
   const nuevaPaginaP = context.waitForEvent('page', { timeout: 20000 }).catch(() => null);
   const descargaP = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
   const href = await link.getAttribute('href').catch(() => null);
@@ -199,6 +227,26 @@ async function descargarAdjunto(context, page, link, etiqueta, mostrarDiagnostic
     }
     if (!resultado && nuevaPagina) {
       await nuevaPagina.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
+      // (3a versión) Esperar hasta 30 s a que la pestaña en blanco se llene (url real,
+      // descarga, o algo adentro) -- antes se revisaba cuando todavía estaba vacía.
+      for (let i = 0; i < 30; i++) {
+        if (descargasPopup.length || candidatos.length) break;
+        if (nuevaPagina.isClosed() || nuevaPagina.url() !== 'about:blank') break;
+        const hayAlgo = await nuevaPagina.evaluate(() => !!document.querySelector('embed, iframe, object, img, a[href]')
+          || (document.body && document.body.innerText.trim().length > 0)).catch(() => false);
+        if (hayAlgo) break;
+        await page.waitForTimeout(1000);
+      }
+      await nuevaPagina.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+      if (descargasPopup.length) {
+        const d = descargasPopup[0];
+        const ruta = await d.path().catch(() => null);
+        const buf = ruta ? fs.readFileSync(ruta) : null;
+        diag.push(`descarga desde la pestaña nueva ${buf ? buf.length : 0} bytes, nombre=${d.suggestedFilename()}`);
+        if (tipoArchivo(buf)) resultado = buf;
+      }
+    }
+    if (!resultado && nuevaPagina && !nuevaPagina.isClosed()) {
       const url = nuevaPagina.url();
       diag.push(`pestaña nueva url=${url.slice(0, 200)}`);
       if (url.startsWith('blob:') || url.startsWith('data:')) {
@@ -217,6 +265,12 @@ async function descargarAdjunto(context, page, link, etiqueta, mostrarDiagnostic
         if (r) diag.push(`la url respondió status=${r.status()} ${buf ? buf.length : 0} bytes content-type=${r.headers()['content-type'] || '?'}`);
         if (tipoArchivo(buf)) resultado = buf;
         else if (buf) diag.push(`inicio: "${buf.slice(0, 200).toString('utf8').replace(/\s+/g, ' ')}"`);
+      }
+      if (!resultado) {
+        const html = await nuevaPagina.content().catch(() => '');
+        const enHtml = extraerArchivoBase64(html);
+        if (enHtml) { resultado = enHtml; diag.push('archivo encontrado en base64 dentro de la pestaña'); }
+        else diag.push(`html de la pestaña (${html.length} car.): "${html.replace(/\s+/g, ' ').slice(0, 300)}"`);
       }
       if (!resultado) {
         // Visor: se busca adentro el archivo real (embed/iframe/object/img o un link de descarga).
@@ -266,6 +320,13 @@ async function descargarAdjunto(context, page, link, etiqueta, mostrarDiagnostic
     }
   } finally {
     context.off('response', verRespuesta);
+    context.off('page', alAbrirPestana);
+    if (nuevaPagina && !nuevaPagina.isClosed()) await nuevaPagina.close().catch(() => {});
+  }
+  if (!resultado && mostrarDiagnostico) {
+    const onclick = await link.evaluate((el) => (el.getAttribute('onclick') || '') + ' ' + el.outerHTML).catch(() => '');
+    diag.push(`link: ${onclick.replace(/\s+/g, ' ').slice(0, 300)}`);
+    diag.push(`respuestas tras el clic (${vistas.length}): ${vistas.slice(0, 10).join(' | ') || 'ninguna'}`);
   }
   if (!resultado && mostrarDiagnostico) {
     console.log(`      [diagnóstico adjunto ${etiqueta}] ${diag.join(' ; ')}`);

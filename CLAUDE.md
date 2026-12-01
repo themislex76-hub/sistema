@@ -326,7 +326,12 @@ los 3 adjuntos del 1139/2026-1 pero NO bajó ninguno (el camino de "Ver acuerdo"
 del Lic.):** `descargarAdjunto()` prueba descarga, pestaña nueva (url http/blob), VISOR con embed/iframe/img adentro y cualquier
 respuesta PDF/imagen tras el clic; acepta PDF, JPG y PNG (`tipoArchivo()`, se guarda con su extensión); 5 intentos también para
 viejas; si falla, log "[diagnóstico adjunto ...]" (url, content-type, inicio del HTML, qué hay adentro) + `debug_adjunto_*.png`.
-Probado con servidor local (imagen, visor, descarga OK; vacío da diagnóstico). Falta corrida en vivo.
+Probado con servidor local (imagen, visor, descarga OK; vacío da diagnóstico). 2a corrida en vivo (02:14Z): el
+link es `javascript:void(0)` y abre pestaña `about:blank` vacía. **3a versión (1-dic, OK del Lic.):** escucha DESCARGAS de la
+pestaña nueva (lo más probable: POST a la ventana y Chromium lo baja), espera hasta 30 s a que se llene, busca base64
+(`extraerArchivoBase64()`: JVBERi0 / 9j / iVBOR) en el HTML de la pestaña y en TODAS las respuestas tras el clic (JSON envuelto);
+diagnóstico con onclick del link y lista de respuestas. Probado con 6 casos simulados (POST a ventana, document.write con
+data:, JSON base64, imagen, visor, descarga): 6/6. Falta corrida en vivo.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
