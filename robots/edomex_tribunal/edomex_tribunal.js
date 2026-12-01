@@ -118,7 +118,10 @@ function soltarCandado() { try { fs.unlinkSync(CANDADO_FILE); } catch (e) { /* n
 // tiene su propia sesión guardada en cuentas/<id>/ (el captcha se da por cuenta).
 async function obtenerCuentas() {
   const cuentas = (await axios.get(api('edomex_correo_credenciales_listar.php'), hdr)).data.data.cuentas || [];
-  return cuentas.map((c) => ({ id: String(c.usuario_id), nombre: c.nombre, usuario: c.edomex_correo_usuario, password: c.edomex_correo_password }));
+  // (1 dic 2026, visto en vivo) En "Mi cuenta" el usuario está guardado como correo ("4455282@..."), pero el
+  // Tribunal Electrónico lo pide SOLO con la parte de antes de la "@" (si no: "credenciales incorrectas").
+  return cuentas.map((c) => ({ id: String(c.usuario_id), nombre: c.nombre,
+    usuario: String(c.edomex_correo_usuario || '').split('@')[0].trim(), password: c.edomex_correo_password }));
 }
 function dirCuenta(cuenta) {
   const d = path.join(__dirname, 'cuentas', cuenta.id);
