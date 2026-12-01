@@ -287,6 +287,14 @@ async function revisarSesion(estado, cuenta, { sinAviso = false } = {}) {
     await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(2000);
   }
+  // (1 dic 2026, visto en vivo) Falsa alarma: a las 07:11 marcó las 2 sesiones como vencidas y a las 07:12 estaban
+  // vivas. El portal a veces pasa un instante por la pantalla de entrada. Antes de declarar "vencida" se espera y
+  // se vuelve a revisar 2 veces.
+  for (let k = 0; k < 2 && (await estaEnLogin(page)); k++) {
+    await page.waitForTimeout(5000);
+    await page.goto(`${BASE}/dashboard/inicio`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(4000);
+  }
   if (await estaEnLogin(page)) {
     const dur = ses.inicio && ses.ultimaVezViva ? horas(new Date(ses.ultimaVezViva) - new Date(ses.inicio)) : '?';
     if (!sinAviso) {
@@ -306,6 +314,7 @@ async function revisarSesion(estado, cuenta, { sinAviso = false } = {}) {
     return { vencida: true, dur };
   }
   ses.ultimaVezViva = new Date().toISOString();
+  if (ses.avisadoVencida) { ses.avisadoVencida = false; console.log(`  ${cuenta.nombre}: estaba marcada como vencida pero sigue viva (falsa alarma); se corrige.`); }
   guardarJson(ESTADO_FILE, estado);
   await guardarSesion(context, page, cuenta);
   const dur = horas(Date.now() - new Date(ses.inicio));

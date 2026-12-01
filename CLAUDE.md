@@ -377,7 +377,9 @@ ya tomaba `#cveMateria-multiselect` pero los clics no surtían efecto (CIVIL se 
 `esperarYCerrarAdvertencias()` (hasta 2 s quieto), `clicSeguro()` (normal → force → dispatchEvent), verifica fichas tras cada paso
 y deja en el log "Pasos: al entrar [..] | tras quitar [..] | menú abierto | opciones [..] | al final [..]". 3a corrida en vivo:
 CIVIL YA se quita ("tras quitar: []") pero el menú no abría. Ahora abre con clic REAL de mouse en el centro del campo
-(page.mouse.click), luego flechita, label, Enter, Alt+Abajo; busca `li:visible` LABORAL en toda la página; si no abre, log de overlays.
+(page.mouse.click), luego flechita, label, Enter, Alt+Abajo; busca `li:visible` LABORAL en toda la página; si no abre, log de overlays. Falsa "sesión
+vencida" en vivo (07:11 vencida, 07:12 viva): ahora revisa 2 veces más (5 s) antes de declarar vencida y, si está viva, quita
+`avisadoVencida`.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
