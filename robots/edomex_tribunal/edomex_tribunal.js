@@ -331,9 +331,9 @@ async function opcionesDocumento(page) {
 }
 
 function nombrePromocion(promo, numeroExp, k, total, ext) {
-  // Fecha del Árbol: pendiente que el Lic. confirme si es la de PRESENTACIÓN. Mientras, va
-  // como "_arbol_" (el sistema NO la usa todavía para términos ni avisos al celular).
-  return `Promocion_EDOMEX_${sanitizar(promo.numero)}_arbol_${promo.fecha}_doc_${k}_de_${total}_Exp_${sanitizar(numeroExp)}.${ext}`;
+  // Fecha del Árbol = fecha de PRESENTACIÓN de la promoción (confirmado por el Lic. 1-dic). El
+  // sistema la lee del nombre ("_presentada_") para términos y aviso de contraparte, como el Federal.
+  return `Promocion_EDOMEX_${sanitizar(promo.numero)}_presentada_${promo.fecha}_doc_${k}_de_${total}_Exp_${sanitizar(numeroExp)}.${ext}`;
 }
 
 async function procesarExpediente(context, page, match, numero, tribunal, estado, existentes, reloj) {
