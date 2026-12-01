@@ -487,19 +487,32 @@ async function abrirListaLaboral(page) {
   }
   const fichasFinal = await fichasMateria(materia);
   pasos.push(`al final: [${fichasFinal.join(',')}]`);
-  // 3) Región: si quedó vacía, TODAS.
+  // 3) Región: si no dice TODAS (al cambiar la materia el portal puede vaciarla), poner TODAS.
   const region = page.locator('.p-dropdown').first();
-  if ((await region.count().catch(() => 0)) && !(await textoDe(region)).replace(/[×✕⊗]/g, '').trim()) {
-    await clicSeguro(page, region.locator('.p-dropdown-trigger').first());
-    await page.waitForTimeout(700);
-    const todas = await panelOpcion(page, 'TODAS');
-    if (await todas.isVisible().catch(() => false)) await clicSeguro(page, todas);
+  const txtRegion = async () => (await textoDe(region)).replace(/[×✕⊗]/g, '').trim();
+  pasos.push(`región: "${await txtRegion()}"`);
+  if ((await region.count().catch(() => 0)) && !/TODAS/i.test(await txtRegion())) {
+    const c = await region.boundingBox().catch(() => null);
+    if (c) await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2); else await clicSeguro(page, region);
+    await page.waitForTimeout(1000);
+    const todas = page.locator('.p-dropdown-panel li, .p-dropdown-items li, [role="option"]').filter({ hasText: /TODAS/i }).first();
+    if (await todas.count().catch(() => 0)) {
+      const t = await todas.boundingBox().catch(() => null);
+      if (t) await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2); else await clicSeguro(page, todas);
+    }
+    await page.waitForTimeout(800);
     await page.keyboard.press('Escape').catch(() => {});
+    pasos.push(`región después: "${await txtRegion()}"`);
   }
-  // 4) Buscar (solo si ya está LABORAL; con CIVIL solo sale la Advertencia).
+  // 4) Buscar (solo si ya está LABORAL; con CIVIL solo sale la Advertencia). Clic real de mouse en el botón.
   if (fichasFinal.includes('LABORAL')) {
-    await clicSeguro(page, page.getByRole('button', { name: /buscar/i }).first());
-    await page.waitForTimeout(1500);
+    const boton = page.getByRole('button', { name: /buscar/i }).first();
+    const bb = await boton.boundingBox().catch(() => null);
+    if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); else await clicSeguro(page, boton);
+    pasos.push(`BUSCAR: ${bb ? 'clic' : 'botón no encontrado'}${(await boton.isDisabled().catch(() => false)) ? ' (botón deshabilitado)' : ''}`);
+    await page.waitForTimeout(2500);
+    const adv = await page.locator('.p-dialog, .swal2-popup, [role="dialog"]').filter({ hasText: /advertencia|error|aviso/i }).first().innerText().catch(() => '');
+    if (adv) pasos.push(`respuesta del portal: "${adv.replace(/\s+/g, ' ').slice(0, 160)}"`);
     await esperarYCerrarAdvertencias(page);
   }
   const hayLista = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
