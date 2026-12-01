@@ -149,6 +149,10 @@ contra la LFT y los criterios; desde el 28-nov también marca **ventas perdidas*
 Panel en Equipo; lista JSON en `api/bot_revisiones_list.php` (el usuario la pega). Acordado bajar a
 muestra (solo hora 1) tras ~2 semanas.
 
+**Ventas 15 días (análisis 1-dic):** apartan/vieron $499 subió de 3-6% (16-26 nov) a 9% (27-28) y 17-23% (29-30) con las reglas de
+cierre; los pagos siguen ~2/día (12 y 13 por semana) y solo pagan ~3 de cada 10 que apartan (antes 5). Errores legales por cada 100
+conversaciones: 23 (27-nov), 32 (28), 13 (29), 12 (30). Escribieron por día: 225-349 (24-27 nov) → 148, 73, 121, 79 (28-nov a 1-dic):
+llega la mitad de gente (tema de marketing, no del bot).
 **Ventas (para comparar):** apartaron / vieron $499 ≈ 10% del 10 al 14-nov; 3-5% del 17 al 26-nov;
 pagan ~50% de los que apartan. Apartados por día: 11-15 (10-13 nov), 1-7 (14-24 nov), 8/4/6 (25-27 nov).
 El link de pago sí llegaba en casi todos (solo 1 caso sin link en 17 días). Causas probables abiertas:
@@ -321,7 +325,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   fue: ¿rescisión o finiquito como base?). Las 30 revisiones del 30-nov y las 12 del 29-nov siguen "pendiente" en el panel
   (marcarlas atendidas con SQL cuando el Lic. lo pida). Revisar en 2-3 días esas etiquetas en ia_debug.log y la tabla
   `recordatorios_pago_cliente`.
-- Caso 5217224092592 (Verónica López, Santander, 30-nov): el link le pedía un código y casi se libera el horario; pagó a las 10:52 (cita 1277, 2 pm). Propuesto y SIN OK aún: push urgente al abogado + 30 min más de apartado cuando alguien ya apartó y no puede pagar; y si se acepta transferencia (hoy solo MP). Tiene compañeros del banco en la misma situación.
+- Caso 5217224092592 (Verónica López, Santander, 30-nov): el link le pedía un código y casi se libera el horario; pagó a las 10:52 (cita 1277, 2 pm). Propuesto: push urgente al abogado + 30 min más de apartado cuando alguien ya apartó y no puede pagar; y si se acepta transferencia (hoy solo MP). **1-dic: el Lic. dijo "por el momento no"** (no volver a proponer hasta que lo pida). Tiene compañeros del banco en la misma situación.
 - **Promociones Federal (30-nov):** zip SUBIDO + migración 080 corrida (el Lic.: "ya quedó todo"). Falta ver que la 1a corrida dice
   "Promociones que ya están en Documentos: N" y "Promoción guardada en Documentos: ...". 1a corrida (30-nov): el portal
   no respondió (ERR_CONNECTION_TIMED_OUT en serviciossige.oaj.gob.mx, modal en blanco) y una se bajó pero falló al
