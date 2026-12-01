@@ -392,6 +392,10 @@ su búsqueda a mano (antes y después de Buscar). Videos del Lic. (1-dic): a man
 → BUSCAR → Total 45 (Ecatepec 3, Tlalnepantla 22, Naucalpan 20) y contadores 4/41/0; idéntico a lo que ya hace el robot, así que la
 diferencia está en la petición al servidor. Tribunal se despliega con la flechita de la derecha; al abrir expediente sale primero la
 carátula; el Árbol anida 3 niveles (audiencia → ACTA MÍNIMA → NOTIFICACIÓN / OFICIO).
+**Causa encontrada (1-dic):** la página pide `api/expedientes-autorizados?cveMateria[]=1` (1 = CIVIL) aunque muestre LABORAL, y el
+servidor contesta vacío. Arreglo: el robot reescribe esa petición al vuelo (`prepararRutaMateria()`, `page.route`) con la clave de
+LABORAL (del catálogo del portal si lo ve; si no, prueba 2..20) y la guarda en `cveLaboral` de procesados_edomex_tribunal.json.
+Probado con portal simulado (con y sin catálogo). Falta: corrida en vivo (buscar "clave de LABORAL" en el log).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

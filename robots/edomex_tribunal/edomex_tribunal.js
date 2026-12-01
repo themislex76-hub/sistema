@@ -417,7 +417,65 @@ async function esperarYCerrarAdvertencias(page) {
     await page.waitForTimeout(500);
   }
 }
+// (1 dic 2026, CAUSA ENCONTRADA con el diagnóstico de red) Aunque en pantalla queda "LABORAL", la página le sigue
+// pidiendo al servidor la materia 1 (CIVIL): GET tribunalelectronicobk.../api/expedientes-autorizados?cveMateria[]=1
+// → data: []. Arreglo: el robot corrige esa petición al vuelo y pide la clave de LABORAL. La clave se toma de la
+// lista de materias que manda el portal al cargar; si no se ve, se prueban claves hasta que salen Tribunales
+// laborales, y se guarda en procesados_edomex_tribunal.json (cveLaboral) para las siguientes veces.
+const CTL_MATERIA = { forzar: null, catalogo: null, ultimaRespuesta: null };
+const PAGINAS_CON_RUTA = new WeakSet();
+function buscarClaveLaboral(obj) {
+  const pila = [obj];
+  while (pila.length) {
+    const v = pila.pop();
+    if (Array.isArray(v)) { pila.push(...v); continue; }
+    if (v && typeof v === 'object') {
+      const vals = Object.entries(v);
+      if (vals.some(([, x]) => typeof x === 'string' && /^\s*LABORAL\s*$/i.test(x))) {
+        const clave = vals.find(([k, x]) => /cve|^id|clave/i.test(k) && (typeof x === 'number' || /^\d+$/.test(String(x))));
+        if (clave) return String(clave[1]);
+      }
+      pila.push(...Object.values(v));
+    }
+  }
+  return null;
+}
+async function prepararRutaMateria(page) {
+  if (PAGINAS_CON_RUTA.has(page)) return;
+  PAGINAS_CON_RUTA.add(page);
+  page.on('response', async (resp) => {
+    try {
+      const url = resp.url();
+      if (!/\/api\//i.test(url)) return;
+      const ct = resp.headers()['content-type'] || '';
+      if (!/json/i.test(ct)) return;
+      const datos = await resp.json().catch(() => null);
+      if (!datos) return;
+      if (/expedientes-autorizados/i.test(url)) {
+        CTL_MATERIA.ultimaRespuesta = { url: url.slice(0, 200), n: Array.isArray(datos.data) ? datos.data.length : '?' };
+        return;
+      }
+      if (!CTL_MATERIA.catalogo) {
+        const c = buscarClaveLaboral(datos);
+        if (c) { CTL_MATERIA.catalogo = c; console.log(`  (clave de LABORAL según el catálogo del portal: ${c}, de ${url.replace(/\?.*$/, '').slice(-80)})`); }
+      }
+    } catch (e) { /* nada */ }
+  });
+  await page.route(/\/api\/expedientes-autorizados/i, (route) => {
+    try {
+      if (!CTL_MATERIA.forzar) return route.continue();
+      const u = new URL(route.request().url());
+      const otros = [...u.searchParams.entries()].filter(([k]) => !/^cveMateria/i.test(k));
+      const nueva = new URL(u.origin + u.pathname);
+      for (const [k, v] of otros) nueva.searchParams.append(k, v);
+      nueva.searchParams.append('cveMateria[]', CTL_MATERIA.forzar);
+      return route.continue({ url: nueva.toString() });
+    } catch (e) { return route.continue(); }
+  });
+}
+
 async function abrirListaLaboral(page) {
+  await prepararRutaMateria(page);
   await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
   await esperarYCerrarAdvertencias(page);
   const pasos = [];
@@ -526,16 +584,31 @@ async function abrirListaLaboral(page) {
   };
   page.on('response', verPeticion);
   let respuesta = '';
-  for (let vuelta = 1; vuelta <= 2 && fichasFinal.includes('LABORAL'); vuelta++) {
-    pasos.push(`vuelta ${vuelta}: ${await escogerTodas()}`);
+  const estadoArchivo = cargarJson(ESTADO_FILE, {});
+  const candidatas = [...new Set([estadoArchivo.cveLaboral, CTL_MATERIA.catalogo, ...Array.from({ length: 19 }, (_, k) => String(k + 2))]
+    .filter(Boolean).map(String))];
+  await escogerTodas();
+  for (const cand of candidatas) {
+    CTL_MATERIA.forzar = cand;
+    CTL_MATERIA.ultimaRespuesta = null;
+    await esperarYCerrarAdvertencias(page);
     const boton = page.getByRole('button', { name: /buscar/i }).first();
     const bb = await boton.boundingBox().catch(() => null);
     if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); else await clicSeguro(page, boton);
     await page.waitForTimeout(3000);
-    respuesta = await page.locator('.p-dialog, .swal2-popup, [role="dialog"]').filter({ hasText: /advertencia|error|aviso/i }).first().innerText().catch(() => '');
-    if (await page.getByText(/TRIBUNAL LABORAL/i).first().isVisible().catch(() => false)) { pasos.push(`BUSCAR vuelta ${vuelta}: salió la lista`); break; }
-    pasos.push(`BUSCAR vuelta ${vuelta}: ${respuesta ? `"${respuesta.replace(/\s+/g, ' ').slice(0, 120)}"` : 'sin respuesta'}`);
-    await esperarYCerrarAdvertencias(page);
+    if (await page.getByText(/TRIBUNAL LABORAL/i).first().isVisible().catch(() => false)) {
+      pasos.push(`BUSCAR con clave de materia ${cand}: salió la lista`);
+      if (estadoArchivo.cveLaboral !== cand) {
+        const e2 = cargarJson(ESTADO_FILE, {}); e2.cveLaboral = cand; guardarJson(ESTADO_FILE, e2);
+        console.log(`  (clave de LABORAL encontrada: ${cand}; se guarda para las siguientes corridas)`);
+      }
+      break;
+    }
+    const r = CTL_MATERIA.ultimaRespuesta;
+    pasos.push(`clave ${cand}: ${r ? `${r.n} resultado(s)` : 'sin respuesta'}`);
+    if (r && r.n && r.n !== '?' && r.n > 0) {
+      // Hubo resultados pero no de Tribunales laborales: es otra materia. Se sigue probando.
+    }
   }
   page.off('response', verPeticion);
   if (red.length) console.log(`  [diagnóstico red al BUSCAR] ${red.slice(0, 12).join(' || ')}`);
