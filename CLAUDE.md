@@ -306,7 +306,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   OK), 114 completo (12), 242 a medias (portal sin responder), el reinicio de sesión SÍ funcionó. Tras reiniciar, el visor
   `cjf-downloadfileweb` da ERR_TOO_MANY_REDIRECTS (también pasa sin reinicio, es del portal). **5a versión (30-nov, OK):** ese
   caso ya se anota como "falló"; y los pendientes locales de PDF que el sistema ya no lista (`PENDIENTES_SERVIDOR_OK`) se borran
-  de la memoria (463 No. 5 y 501 No. 2 se reintentaban 5 veces en cada corrida). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+  de la memoria (463 No. 5 y 501 No. 2 se reintentaban 5 veces en cada corrida). Corrida 30-nov 23:31Z: 55 promociones; 300
+  guardó 8 archivos más; el portal pierde la sesión cada ~8-10 min de descargas (tras 242 y tras 300) y el reinicio es solo UNA
+  vez, así que 296/388/463/501 quedan para la siguiente corrida. Se avanza solo en cada corrida; si tarda, subir el número de
+  reinicios (propuesto al Lic., sin decidir). Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
