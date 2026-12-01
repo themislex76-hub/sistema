@@ -43,7 +43,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 - Ramas: `claude/hola-i5mb6q` ("sistema y bot completo", rama por defecto), `claude/labor-advisory-bot-tiktok-wqsmim`
   ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov),
   `claude/happy-noether-f2agbg` ("revisión bot 30-nov", 1-dic), `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov), `claude/pensive-darwin-4v1l2a` ("búsqueda IA y sin movimiento",
-  29-nov; tiene fusionadas TODAS las ramas al 29-nov).
+  29-nov; tiene fusionadas TODAS las ramas al 29-nov). `claude/sweet-cori-fo5r4a` ("robots Edomex, acuerdos del día, rechazos IA", 1-dic).
   Una conversación nueva tendrá su propia rama.
 - Antes de empezar y **siempre antes de mandar `api/ia_helpers.php` o `assets/app.js`**:
   `git fetch origin` y fusiona las otras ramas (`git merge --no-commit --no-ff origin/<rama>`,
@@ -304,6 +304,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Revisar 2-dic (chat del 1-dic):** que a las 8:00 llegue el push de acuerdos (con el 628/2026 "LLEGÓ TARDE"); volver a correr el
+  SQL de "escribieron/nuevos" para ver el 1-dic completo (si <50 nuevos/día = tráfico/lives); del Lic.: 824 prevención a mano
+  (02-07-2026 si es ese acuerdo), 114 sentencia ¿21 o 22-sep?, 463 audiencia preliminar 12-ene-2027 10:00 en Agenda.
+  Temas ofrecidos sin empezar: caso Verónica (push + 30 min / transferencia), Edomex (avisos de promoción contraparte, quitar
+  cuenta Administrador), caso 1942, marcar 42 revisiones del bot atendidas.
 - **Bot, revisión del 30-nov (1-dic, OK del Lic., SUBIDO 1-dic con la 081 corrida):** zip con `api/ia_helpers.php`, `api/horas_extra_calculadora.php` (nuevo),
   `api/cron_recordatorio_pago_pendiente.php`, `api/cron_revisar_conversaciones_bot.php` + migración 081 (correrla ANTES de subir).
   (a) la revisión ya no marca "sin respuesta" a quien escribió fuera de horario (`ia_revision_quitar_sin_respuesta_fuera_horario()`);
