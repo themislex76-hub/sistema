@@ -90,7 +90,8 @@ async function subirAlSistema(buffer, expedienteId, nombre, categoria = 'promoci
       const res = await axios.post(api('documentos_subir_robot.php'), {
         expediente_id: expedienteId, nombre_archivo: nombre, contenido_base64: buffer.toString('base64'), categoria,
       }, { ...hdr, maxBodyLength: Infinity, maxContentLength: Infinity });
-      const d = res.data.data || {};
+      const d = (res.data && res.data.data) || {};
+      if (!d.id) console.log(`      (el sistema no confirmó el guardado de ${nombre}: ${String(typeof res.data === 'string' ? res.data : JSON.stringify(res.data)).replace(/\s+/g, ' ').slice(0, 200)})`);
       return d.id ? { id: d.id, yaExistia: !!d.ya_existia } : null;
     } catch (e) {
       console.log(`      (intento ${intento}/3 de guardar en el sistema falló: ${e.message})`);
@@ -888,7 +889,26 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
           await page.waitForTimeout(1500);
         }
         if (yaEsta) { completos++; continue; }
-        const archivo = await obtenerArchivoActual(context, page, escucha, obtenidos);
+        let archivo = await obtenerArchivoActual(context, page, escucha, obtenidos);
+        // (1-dic, en vivo) A la media hora el permiso del portal caduca (401) y la página no siempre lo renueva antes
+        // de pedir el PDF. Si hubo 401: recargar (la página renueva el permiso), volver a dar clic y reintentar una vez.
+        if (!archivo && escucha.vistas.some((v) => /^401 /.test(v))) {
+          await page.reload({ waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+          for (let i = 0; i < 30 && !(await contarRenglones(page)); i++) await page.waitForTimeout(1000);
+          await abrirTodasLasFlechitas(page);
+          const n2 = page.locator('.p-treenode-content').filter({ hasText: `[${ren.numero}-` }).first();
+          await n2.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+          await n2.click({ timeout: 15000 }).catch(async () => { await clicSeguro(page, n2); });
+          await page.waitForTimeout(2500);
+          if (k > 1 && docs.sel) {
+            await docs.sel.click({ timeout: 5000 }).catch(() => {});
+            await page.waitForTimeout(500);
+            await page.getByText(new RegExp(`^\\s*Documento\\s+${k}\\s*$`)).last().click({ timeout: 5000 }).catch(() => {});
+            await page.waitForTimeout(1500);
+          }
+          archivo = await obtenerArchivoActual(context, page, escucha, obtenidos);
+          if (archivo) console.log(`      (${ren.tipo.toLowerCase()} ${ren.numero}: el permiso del portal había caducado; se recargó y sí bajó)`);
+        }
         if (!archivo) {
           r.fallaron++;
           console.log(`      ${ren.tipo.toLowerCase()} ${ren.numero} documento ${k} de ${total}: no se pudo bajar. [diagnóstico: respuestas tras el clic: ${escucha.vistas.slice(-8).join(' | ') || 'ninguna'}]`);

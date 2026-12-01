@@ -423,6 +423,10 @@ y [red] (sin tokens) para ver si a mano carga el Árbol y qué peticiones hace. 
 abre cada expediente con esa dirección armada (`urlExpedienteLaboral()`), sin clics. **FUNCIONA (17:39Z): el Árbol ya carga** (1572: 1,
 1056: 4, 841: 5, 824: 2, 747: 6, 628: 9, 1734: 2, 1296: 1, 1132: 2, 780: 4 renglones) pero el clic al renglón fallaba (texto exacto, timeout)
 -> ahora clic al `.p-treenode-content` que contenga "[<número>-"; flechitas = `button.p-tree-toggler[aria-label="Expand"]` (solo cerradas).
+**Corrida 19:37Z: YA BAJA.** Promociones en Documentos 99→137 (la corrida anterior bajó las de Lindsay); flechitas abren todo (841: 5→15
+renglones); acuerdos/notificaciones que ya bajó el correo salen "Ya estaba (mismo archivo)" (sha256 funciona). Tope de 10 min de viejos
+alcanzado (lo demás en siguientes corridas). Fallas: 628 con 401 (permiso caducado a la media hora) -> ahora recarga y reintenta una vez;
+841 "46 fallaron" y 1056 "5" SIN línea de motivo -> ahora se anota si el sistema no confirma el guardado. 1734 no abrió el Árbol (suelto).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
