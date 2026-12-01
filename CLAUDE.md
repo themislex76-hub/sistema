@@ -361,8 +361,59 @@ mismo tamaño y sha256 (con cualquier nombre) -> el acuerdo que ya bajó el corr
 los robots). Si el portal y el correo entregan PDF distintos (sello), habrá copias: entonces comparar por número de acuerdo.
 Probado con Árbol simulado (flechitas cerradas, 4 tipos, 1 duplicado por contenido, 2a corrida sin repetir). **entrar.bat llena usuario y contraseña solos** (1-dic,
 el Lic. confirmó que el Tribunal Electrónico usa el MISMO usuario/contraseña que "Correo Edomex"): toma de
-`edomex_correo_credenciales_listar.php` la cuenta de la Lic. Lindsay (`config.tribunalCuenta`, por defecto 'Lindsay'; es la que ve los
-acuerdos); la persona solo palomea el captcha e Iniciar sesión.
+`edomex_correo_credenciales_listar.php`; la persona solo palomea el captcha e Iniciar sesión. **Varias cuentas (1-dic, OK del Lic.):**
+trabaja con TODAS las cuentas con "Correo Edomex" guardado; sesión propia por cuenta en `cuentas/<usuario_id>/` (perfil + sesion_guardada,
+en .gitignore) y `estado.cuentas[id]`; entrar.bat abre ventana solo para las cuentas con sesión vencida (una tras otra) y baja lo
+pendiente; push "Edomex: volver a entrar (<nombre>)" una vez por cuenta; memoria de expedientes compartida (no repite si 2 cuentas ven
+el mismo). Probado con 2 cuentas simuladas. 1a prueba en vivo (1-dic): la cuenta del Administrador se llenó y entró; la 2a ventana
+(Lic. Lindsay) quedó con campos VACÍOS (el portal los borró al terminar de cargar) y el Lic. no sabe esos datos. Arreglo: espera
+networkidle, solo campos visibles, verifica que se quedó escrito (6 intentos) y durante la espera rellena si ambos se vacían. Usuario del Tribunal
+Electrónico = parte de "Correo Edomex" ANTES de la "@" (con la @ da "credenciales incorrectas", visto por el Lic. 1-dic). Ya entran las 2
+cuentas (1-dic). Expediente Electrónico abre con materia CIVIL: hay que cerrar CIVIL (⊗), elegir LABORAL (Región TODAS) y BUSCAR; la
+"Advertencia" (Aceptar) sale si se busca en CIVIL (`abrirListaLaboral()` con `campoDe()`/`elegirOpcion()`/`cerrarAdvertencias()`). En vivo, con channel 'chrome', la 1a pestaña
+se cerraba sola ("Target page... closed") al pasar a la 2a cuenta: ahora `paginaPropia()` (pestaña nueva) y try/catch por cuenta. Los
+menús son PrimeNG: 1o `p-multiselect` = Materia (ficha "CIVIL" con `.p-multiselect-token-icon`), 2o `p-dropdown` = Región (ya en TODAS).
+La versión con xpath agarraba Región como Materia; ahora `menusPrime()` por orden, quita fichas, abre panel y marca `li` LABORAL. 2a corrida en vivo:
+ya tomaba `#cveMateria-multiselect` pero los clics no surtían efecto (CIVIL se quedaba; probable Advertencia tapando). Ahora:
+`esperarYCerrarAdvertencias()` (hasta 2 s quieto), `clicSeguro()` (normal → force → dispatchEvent), verifica fichas tras cada paso
+y deja en el log "Pasos: al entrar [..] | tras quitar [..] | menú abierto | opciones [..] | al final [..]". 3a corrida en vivo:
+CIVIL YA se quita ("tras quitar: []") pero el menú no abría. Ahora abre con clic REAL de mouse en el centro del campo
+(page.mouse.click), luego flechita, label, Enter, Alt+Abajo; busca `li:visible` LABORAL en toda la página; si no abre, log de overlays. Falsa "sesión
+vencida" en vivo (07:11 vencida, 07:12 viva): ahora revisa 2 veces más (5 s) antes de declarar vencida y, si está viva, quita
+`avisadoVencida`. 4a corrida: el menú SÍ abre (`.p-multiselect-panel.custom-multiselect-panel` con
+cajita de búsqueda; offsetParent null por ser flotante) pero no hallaba LABORAL con texto exacto. Ahora escribe LABORAL en la cajita
+del menú y da clic real al `li` que CONTENGA LABORAL; si falla, log con renglones y HTML del menú. 5a corrida: YA queda
+[LABORAL] pero tras BUSCAR no sale la lista. Agregado: Región a TODAS si no lo dice, BUSCAR con clic real, log de región/botón/
+respuesta del portal. Pedida al Lic. la captura debug_edomex_lista.png. 6a corrida: [LABORAL] + región "TODAS" + BUSCAR →
+"No se pudo localizar información". Hipótesis: las regiones se recargan al cambiar materia; ahora espera networkidle, vuelve a
+ESCOGER TODAS de la lista (clic real) y BUSCAR, 2 vueltas; log con opciones de región y respuesta. 7a corrida: igual ("No se pudo
+localizar información"; el panel de Región no muestra opciones). Cambio de táctica: log "[diagnóstico red al BUSCAR]" (xhr/fetch:
+método, url, datos enviados, inicio de respuesta) para ver la API del portal y quizá pedir la lista directo; pedidas al Lic. fotos de
+su búsqueda a mano (antes y después de Buscar). Videos del Lic. (1-dic): a mano = quitar CIVIL → abrir lista → clic LABORAL
+→ BUSCAR → Total 45 (Ecatepec 3, Tlalnepantla 22, Naucalpan 20) y contadores 4/41/0; idéntico a lo que ya hace el robot, así que la
+diferencia está en la petición al servidor. Tribunal se despliega con la flechita de la derecha; al abrir expediente sale primero la
+carátula; el Árbol anida 3 niveles (audiencia → ACTA MÍNIMA → NOTIFICACIÓN / OFICIO).
+**Causa encontrada (1-dic):** la página pide `api/expedientes-autorizados?cveMateria[]=1` (1 = CIVIL) aunque muestre LABORAL, y el
+servidor contesta vacío. Arreglo: el robot reescribe esa petición al vuelo (`prepararRutaMateria()`, `page.route`) con la clave de
+LABORAL (del catálogo del portal si lo ve; si no, prueba 2..20) y la guarda en `cveLaboral` de procesados_edomex_tribunal.json.
+Probado con portal simulado (con y sin catálogo). **1a corrida en vivo (1-dic 07:58Z): clave LABORAL = 8**, ya salen los Tribunales
+(incluye TERCER Tribunal Tlalnepantla en Cuautitlán Izcalli). Cuenta Administrador: 44 en el portal y 0 cruzan con el sistema (¿asuntos
+de otro despacho? preguntar al Lic.; ahora el log lista los números que no están). Lindsay: 10 cruzan, pero el Árbol salía "Sin registros"
+con "Cargando" (se leía antes de cargar y quizá la página pide el Árbol con materia 1). Arreglo: se corrige cveMateria=1 en CUALQUIER
+petición /api/ (dirección o JSON), espera hasta 40 s a que cargue el Árbol, con clave conocida solo usa esa (3 intentos; el permiso del
+portal caduca cada 30 min y lo renueva solo), diagnóstico de red solo si falla.
+2a corrida (1-dic 08:32Z): Árbol sigue vacío; al abrir, `api/portadas/obtener-carpetas-judiciales?idCarpetaJudicial=93528` → 403
+"No cuentas con permisos para la carpeta judicial" (y `api/archivados?...&cveSistema=30` → 500). Hipótesis: la página guarda la
+materia CIVIL en otro lado (encabezado o memoria). Se agregó diagnóstico: un expediente de la lista tal como lo manda el portal,
+encabezados de las peticiones al abrir (sin token/cookies) y memoria de la página (localStorage/sessionStorage sin tokens); y se
+corrige cualquier encabezado "materia"=1. Admin: sus 44 NO están en el sistema (confirmado por el Lic. 1-dic: se ignoran). Lindsay: el Lic. dice que ALGUNOS de los 16 "no están"
+sí están en el sistema -> el log ahora dice con qué Tribunal/número está capturado cada uno que no cruzó (falla de cruce por región/formato).
+SQL del Lic. (1-dic): ninguno de los 16 números está en `expedientes.exp` (pendiente que diga a qué se refería). Sesiones vencidas a las
+~1.9 h+ sin uso (08:35→16:24). **schtasks "Expertos Edomex Tribunal Mantener Sesion" cada 20 min CREADA 1-dic.** entrar.bat en vivo (1-dic ~16:50Z): candado viejo
+(ventana cerrada a mano) lo trababa -> ahora el candado se ignora si el proceso que lo dejó ya no existe; entrar.bat muestra el final del log.
+**CAUSA del Árbol vacío (dirección copiada por el Lic.):** la página abre `/dashboard/expediente-electronico/<id>?...&materia=1&idCarpetaJudicial=...`
+(1=CIVIL) -> 403 "sin permisos". Arreglo: si la dirección trae materia=1, el robot la vuelve a abrir con materia=8; y en /api/ también
+se corrige el parámetro `materia` (no solo cveMateria). Falta corrida en vivo.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

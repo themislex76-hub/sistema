@@ -29,8 +29,6 @@ const path = require('path');
 const config = require('./config');
 
 const BASE = process.env.EDOMEX_BASE || 'https://tribunalelectronico.pjedomex.gob.mx'; // (la variable solo para pruebas)
-const PERFIL_DIR = path.join(__dirname, 'perfil_navegador');
-const SESION_FILE = path.join(__dirname, 'sesion_guardada.json'); // cookies + almacenamiento (nunca la contraseña)
 const ESTADO_FILE = path.join(__dirname, 'procesados_edomex_tribunal.json');
 const MODO_ENTRAR = process.argv.includes('--entrar');
 const MODO_SOLO_SESION = process.argv.includes('--solo-sesion');
@@ -107,22 +105,50 @@ const CANDADO_FILE = path.join(__dirname, 'corriendo.lock');
 function tomarCandado() {
   try {
     const t = fs.statSync(CANDADO_FILE).mtimeMs;
-    if (Date.now() - t < 90 * 60 * 1000) return false;
+    // (1-dic, en vivo) Si la corrida anterior se cerró a mano (ventana negra cerrada), el candado se quedaba y
+    // entrar.bat no hacía nada por 90 min. Ahora: si el programa que lo dejó ya no existe, el candado no cuenta.
+    const pid = parseInt(fs.readFileSync(CANDADO_FILE, 'utf8'), 10);
+    let vivo = true;
+    if (pid) { try { process.kill(pid, 0); } catch (e) { vivo = e.code === 'EPERM'; } }
+    if (vivo && Date.now() - t < 90 * 60 * 1000) return false;
   } catch (e) { /* no existe */ }
   fs.writeFileSync(CANDADO_FILE, String(process.pid));
   return true;
 }
 function soltarCandado() { try { fs.unlinkSync(CANDADO_FILE); } catch (e) { /* nada */ } }
 
-// ---------------- sesión ----------------
-async function abrirNavegador(visible) {
+// ---------------- sesión (una por cuenta) ----------------
+// (1 dic 2026, pedido del Lic.) El robot trabaja con TODAS las cuentas guardadas en el sistema
+// ("Correo Edomex" en Mi cuenta = mismo usuario/contraseña del Tribunal Electrónico). Cada cuenta
+// tiene su propia sesión guardada en cuentas/<id>/ (el captcha se da por cuenta).
+async function obtenerCuentas() {
+  const cuentas = (await axios.get(api('edomex_correo_credenciales_listar.php'), hdr)).data.data.cuentas || [];
+  // (1 dic 2026, visto en vivo) En "Mi cuenta" el usuario está guardado como correo ("4455282@..."), pero el
+  // Tribunal Electrónico lo pide SOLO con la parte de antes de la "@" (si no: "credenciales incorrectas").
+  return cuentas.map((c) => ({ id: String(c.usuario_id), nombre: c.nombre,
+    usuario: String(c.edomex_correo_usuario || '').split('@')[0].trim(), password: c.edomex_correo_password }));
+}
+function dirCuenta(cuenta) {
+  const d = path.join(__dirname, 'cuentas', cuenta.id);
+  fs.mkdirSync(d, { recursive: true });
+  return d;
+}
+function estadoSesion(estado, cuenta) {
+  estado.cuentas = estado.cuentas || {};
+  estado.cuentas[cuenta.id] = estado.cuentas[cuenta.id] || {};
+  estado.cuentas[cuenta.id].nombre = cuenta.nombre;
+  return estado.cuentas[cuenta.id];
+}
+
+async function abrirNavegador(visible, cuenta) {
+  const dir = dirCuenta(cuenta);
   const opciones = { headless: !visible, acceptDownloads: true, viewport: { width: 1366, height: 900 } };
   let context;
-  try { context = await chromium.launchPersistentContext(PERFIL_DIR, { ...opciones, channel: 'chrome' }); }
-  catch (e) { context = await chromium.launchPersistentContext(PERFIL_DIR, opciones); }
+  try { context = await chromium.launchPersistentContext(path.join(dir, 'perfil_navegador'), { ...opciones, channel: 'chrome' }); }
+  catch (e) { context = await chromium.launchPersistentContext(path.join(dir, 'perfil_navegador'), opciones); }
   // Las cookies "de sesión" se pierden al cerrar el navegador: se vuelven a poner
   // desde sesion_guardada.json, junto con el sessionStorage del portal.
-  const guardada = cargarJson(SESION_FILE, null);
+  const guardada = cargarJson(path.join(dir, 'sesion_guardada.json'), null);
   if (guardada) {
     if (Array.isArray(guardada.cookies) && guardada.cookies.length) await context.addCookies(guardada.cookies).catch(() => {});
     await context.addInitScript((g) => {
@@ -135,114 +161,169 @@ async function abrirNavegador(visible) {
   }
   return context;
 }
-async function guardarSesion(context, page) {
+// (1 dic 2026, visto en vivo) Con el Chrome instalado, la primera pestaña que abre el navegador a veces se
+// cierra sola ("Target page, context or browser has been closed"). Se abre SIEMPRE una pestaña propia.
+async function paginaPropia(context) {
+  const page = await context.newPage();
+  for (const p of context.pages()) if (p !== page) await p.close().catch(() => {});
+  return page;
+}
+async function guardarSesion(context, page, cuenta) {
   const cookies = await context.cookies().catch(() => []);
   const almac = await page.evaluate(() => ({
     local: Object.fromEntries(Object.entries(localStorage)), session: Object.fromEntries(Object.entries(sessionStorage)),
   })).catch(() => ({ local: {}, session: {} }));
-  guardarJson(SESION_FILE, { cookies, local: almac.local, session: almac.session, guardada_en: new Date().toISOString() });
+  guardarJson(path.join(dirCuenta(cuenta), 'sesion_guardada.json'), { cookies, local: almac.local, session: almac.session, guardada_en: new Date().toISOString() });
 }
 async function estaEnLogin(page) {
   if (/\/auth\/login/i.test(page.url())) return true;
   return (await page.locator('input[type="password"]').count().catch(() => 0)) > 0;
 }
 
-async function llenarCredenciales(page) {
+// (1 dic 2026) En vivo, la 2a ventana quedó con los campos vacíos: el portal (Angular) terminó de
+// cargar DESPUÉS de que el robot escribió y los borró. Ahora: espera a que cargue, usa solo campos
+// VISIBLES, revisa que sí se quedó escrito y, si no, vuelve a escribir.
+async function camposLogin(page) {
+  const usuario = page.locator('input:visible:not([type="password"]):not([type="hidden"]):not([type="checkbox"])').first();
+  const password = page.locator('input[type="password"]:visible').first();
+  return { usuario, password };
+}
+async function llenarCredenciales(page, cuenta) {
+  await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
+  for (let intento = 1; intento <= 6; intento++) {
+    try {
+      const { usuario, password } = await camposLogin(page);
+      await usuario.waitFor({ state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(1500);
+      await usuario.fill(cuenta.usuario);
+      await password.fill(cuenta.password);
+      await page.waitForTimeout(1500);
+      if ((await usuario.inputValue()) === cuenta.usuario && (await password.inputValue()) === cuenta.password) {
+        console.log(`  Usuario y contraseña de ${cuenta.nombre} llenados. Falta: palomear "No soy un robot" y dar clic en INICIAR SESIÓN.`);
+        return true;
+      }
+    } catch (e) { /* se reintenta */ }
+    await page.waitForTimeout(1000 * intento);
+  }
+  console.log(`  (No se pudieron dejar escritos usuario y contraseña de ${cuenta.nombre}; se seguirá intentando mientras la ventana esté abierta.)`);
+  return false;
+}
+// Mientras se espera a la persona: si los dos campos se vaciaron (el portal recargó), se vuelven a llenar.
+// Si la persona ya escribió algo, no se toca.
+async function rellenarSiSeVacio(page, cuenta) {
   try {
-    const cuentas = (await axios.get(api('edomex_correo_credenciales_listar.php'), hdr)).data.data.cuentas || [];
-    const buscado = sinAcentos(config.tribunalCuenta || 'Lindsay');
-    const cuenta = cuentas.find((c) => sinAcentos(c.nombre).includes(buscado)) || (cuentas.length === 1 ? cuentas[0] : null);
-    if (!cuenta) {
-      console.log(`(No se encontró en el sistema la cuenta de "${config.tribunalCuenta || 'Lindsay'}" -- escriba usuario y contraseña a mano.)`);
-      return;
+    if (!(await estaEnLogin(page))) return;
+    const { usuario, password } = await camposLogin(page);
+    if (!(await usuario.count()) || !(await password.count())) return;
+    if ((await usuario.inputValue()) === '' && (await password.inputValue()) === '') {
+      await usuario.fill(cuenta.usuario);
+      await password.fill(cuenta.password);
+      console.log(`  (los campos de ${cuenta.nombre} se habían vaciado; se volvieron a llenar)`);
     }
-    const campoUsuario = page.locator('input[type="text"], input[type="email"], input[formcontrolname*="usu" i], input[name*="usu" i]').first();
-    const campoPassword = page.locator('input[type="password"]').first();
-    await campoUsuario.waitFor({ state: 'visible', timeout: 30000 });
-    await campoUsuario.fill(cuenta.edomex_correo_usuario);
-    await campoPassword.fill(cuenta.edomex_correo_password);
-    console.log(`Usuario y contraseña de ${cuenta.nombre} llenados. Falta: palomear "No soy un robot" y dar clic en INICIAR SESIÓN.`);
-  } catch (e) {
-    console.log(`(No se pudieron llenar usuario y contraseña solos: ${e.message.split('\n')[0]} -- escríbalos a mano.)`);
-  }
+  } catch (e) { /* nada */ }
 }
 
+// ENTRAR: abre una ventana por cada cuenta cuya sesión NO esté viva (una tras otra), llena usuario y
+// contraseña, la persona da el captcha e Iniciar sesión, y en ese momento se baja lo pendiente.
 async function modoEntrar() {
-  console.log(new Date().toISOString(), 'ENTRAR: se abre la ventana del portal. Entre con usuario, contraseña y "No soy un robot".');
-  const context = await abrirNavegador(true);
-  const page = context.pages()[0] || await context.newPage();
-  await page.goto(`${BASE}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-  // (1 dic 2026, pedido del Lic.) Usuario y contraseña se llenan solos con la cuenta guardada en el
-  // sistema ("Correo Edomex" en Mi cuenta: es el MISMO usuario y contraseña del Tribunal Electrónico,
-  // confirmado por el Lic.). Por defecto la de la Lic. Lindsay (es la que ve los acuerdos); se puede
-  // cambiar con `tribunalCuenta: 'Nombre'` en config.js. El "No soy un robot" y "Iniciar sesión" los
-  // da la persona: eso NO lo hace el robot.
-  await llenarCredenciales(page);
-  console.log('Esperando a que entre (hasta 10 minutos)...');
-  let entro = false;
-  for (let i = 0; i < 600 && !entro; i++) {
-    await page.waitForTimeout(1000);
-    if (page.isClosed()) break;
-    entro = /\/dashboard/i.test(page.url()) && !(await estaEnLogin(page));
-  }
-  if (!entro) {
-    console.log('No se detectó la entrada al portal (se cerró la ventana o pasaron 10 minutos). Vuelva a abrir entrar.bat.');
-    await context.close().catch(() => {});
-    return;
-  }
-  await page.waitForTimeout(3000);
-  await guardarSesion(context, page);
+  console.log(new Date().toISOString(), 'ENTRAR: se revisa qué cuentas necesitan entrar al portal.');
   const estado = cargarJson(ESTADO_FILE, {});
-  estado.sesion = { inicio: new Date().toISOString(), ultimaVezViva: new Date().toISOString(), avisadoVencida: false,
-    historial: (estado.sesion && estado.sesion.historial) || [] };
-  guardarJson(ESTADO_FILE, estado);
-  console.log('Sesión guardada. (2) Ahora mismo se revisan y bajan las promociones nuevas -- NO cierre la ventana del portal.');
-  let resumen = 'Sesión iniciada a mano (entrar.bat).';
-  try { resumen += ' ' + await revisarPromociones(context, page, estado); }
-  catch (e) { console.log('Error revisando promociones: ' + e.message); resumen += ' Error en promociones: ' + e.message; await captura(page, 'error'); }
-  await guardarSesion(context, page).catch(() => {});
-  console.log('LISTO: sesión guardada y promociones revisadas. Ya puede cerrar la ventana.');
-  await reportarHeartbeat(true, resumen);
-  await context.close().catch(() => {});
+  const cuentas = await obtenerCuentas();
+  if (!cuentas.length) { console.log('No hay cuentas de "Correo Edomex" guardadas en el sistema (Mi cuenta).'); return; }
+  let entraron = 0;
+  for (const cuenta of cuentas) {
+   try {
+    const viva = await revisarSesion(estado, cuenta, { sinAviso: true });
+    if (!viva.vencida) {
+      console.log(`  ${cuenta.nombre}: su sesión sigue viva, no hace falta entrar.`);
+      await viva.context.close().catch(() => {});
+      continue;
+    }
+    console.log(`  ${cuenta.nombre}: se abre la ventana del portal para entrar.`);
+    const context = await abrirNavegador(true, cuenta);
+    const page = await paginaPropia(context);
+    await page.goto(`${BASE}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+    // Usuario y contraseña salen del sistema; el "No soy un robot" e "Iniciar sesión" los da la
+    // persona: eso NO lo hace el robot.
+    await llenarCredenciales(page, cuenta);
+    console.log('  Esperando a que entre (hasta 10 minutos)...');
+    let entro = false;
+    for (let i = 0; i < 600 && !entro; i++) {
+      await page.waitForTimeout(1000);
+      if (page.isClosed()) break;
+      entro = /\/dashboard/i.test(page.url()) && !(await estaEnLogin(page));
+      if (!entro && i % 3 === 0) await rellenarSiSeVacio(page, cuenta);
+    }
+    if (!entro) {
+      console.log(`  ${cuenta.nombre}: no se detectó la entrada (se cerró la ventana o pasaron 10 minutos). Se sigue con la siguiente cuenta.`);
+      await context.close().catch(() => {});
+      continue;
+    }
+    await page.waitForTimeout(3000);
+    await guardarSesion(context, page, cuenta);
+    const ses = estadoSesion(estado, cuenta);
+    Object.assign(ses, { inicio: new Date().toISOString(), ultimaVezViva: new Date().toISOString(), avisadoVencida: false });
+    guardarJson(ESTADO_FILE, estado);
+    entraron++;
+    console.log(`  Sesión de ${cuenta.nombre} guardada. Ahora mismo se revisa y baja lo nuevo -- NO cierre la ventana del portal.`);
+    try { await revisarPromociones(context, page, estado, cuenta); }
+    catch (e) { console.log('  Error revisando el Árbol: ' + e.message); await captura(page, 'error'); }
+    await guardarSesion(context, page, cuenta).catch(() => {});
+    await context.close().catch(() => {});
+   } catch (e) {
+    console.log(`  ${cuenta.nombre}: error (${e.message.split('\n')[0]}) -- se sigue con la siguiente cuenta.`);
+   }
+  }
+  console.log(`LISTO: ${entraron} cuenta(s) entraron y se revisaron. Ya puede cerrar la ventana.`);
+  await reportarHeartbeat(true, `entrar.bat: ${entraron} cuenta(s) entraron.`);
 }
 
-// Revisa la sesión. Regresa {context, page} si sigue viva, o null si venció.
-async function revisarSesion(estado) {
-  const context = await abrirNavegador(false);
-  const page = context.pages()[0] || await context.newPage();
+// Revisa la sesión de UNA cuenta. Regresa {context, page, dur} si sigue viva, o {vencida, dur}.
+async function revisarSesion(estado, cuenta, { sinAviso = false } = {}) {
+  const ses = estadoSesion(estado, cuenta);
+  if (!ses.inicio) return { vencida: true, nunca: true, dur: '0' };
+  const context = await abrirNavegador(false, cuenta);
+  const page = await paginaPropia(context);
   await page.goto(`${BASE}/dashboard/inicio`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(3000);
-  // (1) "Mantener viva": además se abre Expediente Electrónico, que sí consulta al portal (como si
+  // "Mantener viva": además se abre Expediente Electrónico, que sí consulta al portal (como si
   // alguien usara la pestaña); solo abrir el Inicio podría no contar como actividad.
   if (!(await estaEnLogin(page))) {
     await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(2000);
   }
-  const ses = estado.sesion || {};
+  // (1 dic 2026, visto en vivo) Falsa alarma: a las 07:11 marcó las 2 sesiones como vencidas y a las 07:12 estaban
+  // vivas. El portal a veces pasa un instante por la pantalla de entrada. Antes de declarar "vencida" se espera y
+  // se vuelve a revisar 2 veces.
+  for (let k = 0; k < 2 && (await estaEnLogin(page)); k++) {
+    await page.waitForTimeout(5000);
+    await page.goto(`${BASE}/dashboard/inicio`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(4000);
+  }
   if (await estaEnLogin(page)) {
     const dur = ses.inicio && ses.ultimaVezViva ? horas(new Date(ses.ultimaVezViva) - new Date(ses.inicio)) : '?';
-    console.log(`SESIÓN VENCIDA: el portal pide entrar otra vez. La sesión anterior duró al menos ${dur} h `
-      + `(entró ${ses.inicio || '?'}, última vez viva ${ses.ultimaVezViva || '?'}).`);
-    if (!ses.avisadoVencida) {
-      const ok = await avisarCelular('Edomex: volver a entrar al Tribunal Electrónico',
-        `La sesión del robot de Edomex venció (duró al menos ${dur} h). Abra entrar.bat en la carpeta del robot y entre al portal una vez.`);
-      if (ok) {
-        ses.avisadoVencida = true;
-        ses.historial = [...(ses.historial || []), { inicio: ses.inicio, ultimaVezViva: ses.ultimaVezViva, horasAlMenos: dur }].slice(-30);
+    if (!sinAviso) {
+      console.log(`  ${cuenta.nombre}: SESIÓN VENCIDA. Duró al menos ${dur} h (entró ${ses.inicio}, última vez viva ${ses.ultimaVezViva}).`);
+      if (!ses.avisadoVencida) {
+        const ok = await avisarCelular(`Edomex: volver a entrar (${cuenta.nombre})`,
+          `Venció la sesión del Tribunal Electrónico de ${cuenta.nombre} (duró al menos ${dur} h). Abra entrar.bat en la carpeta del robot: llena solo usuario y contraseña; usted da "No soy un robot" e Iniciar sesión.`);
+        if (ok) {
+          ses.avisadoVencida = true;
+          ses.historial = [...(ses.historial || []), { inicio: ses.inicio, ultimaVezViva: ses.ultimaVezViva, horasAlMenos: dur }].slice(-30);
+        }
       }
-      estado.sesion = ses;
       guardarJson(ESTADO_FILE, estado);
+      await captura(page, `sesion_vencida_${cuenta.id}`);
     }
-    await captura(page, 'sesion_vencida');
     await context.close().catch(() => {});
     return { vencida: true, dur };
   }
   ses.ultimaVezViva = new Date().toISOString();
-  estado.sesion = ses;
+  if (ses.avisadoVencida) { ses.avisadoVencida = false; console.log(`  ${cuenta.nombre}: estaba marcada como vencida pero sigue viva (falsa alarma); se corrige.`); }
   guardarJson(ESTADO_FILE, estado);
-  await guardarSesion(context, page);
-  const dur = ses.inicio ? horas(Date.now() - new Date(ses.inicio)) : '?';
-  console.log(`Sesión viva (lleva ${dur} h desde que se entró con entrar.bat).`);
+  await guardarSesion(context, page, cuenta);
+  const dur = horas(Date.now() - new Date(ses.inicio));
+  console.log(`  ${cuenta.nombre}: sesión viva (lleva ${dur} h).`);
   return { context, page, dur };
 }
 
@@ -272,25 +353,327 @@ function buscarEnSistema(porNumero, numero, tribunalPortal) {
   return enRegion.find((c) => ordinalDe(c.tribunal || c.junta) === ord) || null;
 }
 
+// (1 dic 2026, visto en vivo por el Lic.) Al abrir Expediente Electrónico el portal trae "CIVIL" puesto,
+// busca solo y sale una ventana "Advertencia -- No se pudo localizar información..." con botón Aceptar.
+// Hay que: Aceptar, quitar CIVIL con su ⊗, elegir LABORAL (Región: TODAS) y BUSCAR.
+async function cerrarAdvertencias(page) {
+  for (let i = 0; i < 3; i++) {
+    const b = page.getByRole('button', { name: /^\s*aceptar\s*$/i }).first();
+    if (!(await b.isVisible().catch(() => false))) return;
+    await b.click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(700);
+  }
+}
+// El campo (ng-select / mat-select / combobox) que va después de la etiqueta "Materia" o "Región".
+function campoDe(page, etiqueta) {
+  return page.locator(`xpath=(//*[normalize-space(text())="${etiqueta}*" or normalize-space(text())="${etiqueta}" or starts-with(normalize-space(text()),"${etiqueta}")]`
+    + '/following::*[self::ng-select or self::mat-select or @role="combobox" or self::select][1])[1]');
+}
+async function textoDe(loc) { return ((await loc.innerText().catch(() => '')) || '').replace(/\s+/g, ' ').trim(); }
+async function elegirOpcion(page, campo, valor) {
+  await campo.click({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const input = campo.locator('input').first();
+  if (await input.count().catch(() => 0)) await input.fill(valor).catch(() => {});
+  await page.waitForTimeout(600);
+  const candidatos = [
+    page.locator('.ng-dropdown-panel .ng-option, mat-option, [role="option"]').filter({ hasText: new RegExp(`^\\s*${valor}\\s*$`, 'i') }).first(),
+    page.getByText(new RegExp(`^\\s*${valor}\\s*$`, 'i')).last(),
+  ];
+  for (const c of candidatos) {
+    if (await c.isVisible().catch(() => false)) { await c.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(600); return true; }
+  }
+  if (await input.count().catch(() => 0)) { await input.press('Enter').catch(() => {}); await page.waitForTimeout(600); }
+  return false;
+}
+// (1 dic 2026, visto en vivo) Los campos son menús PrimeNG (p-multiselect / p-dropdown). En orden: el 1o es
+// Materia (trae la ficha "CIVIL ⊗"), el 2o es Región (ya viene en TODAS). La versión anterior agarraba el de
+// Región creyendo que era Materia ("campo Materia dice: TODAS").
+async function menusPrime(page) {
+  let l = page.locator('p-multiselect, p-dropdown');
+  if (!(await l.count().catch(() => 0))) l = page.locator('.p-multiselect, .p-dropdown');
+  return l;
+}
+async function panelOpcion(page, valor) {
+  return page.locator('.p-multiselect-panel li, .p-dropdown-panel li, .p-overlay li, li[role="option"], [role="option"]')
+    .filter({ hasText: new RegExp(`^\\s*${valor}\\s*$`, 'i') }).first();
+}
+async function opcionMarcada(op) {
+  return op.evaluate((e) => e.getAttribute('aria-selected') === 'true' || e.classList.contains('p-highlight')
+    || !!e.querySelector('.p-highlight, .pi-check, [data-p-highlight="true"]')).catch(() => false);
+}
+// Clic "a prueba de tapaderas": normal, luego forzado, luego el evento directo en el elemento.
+async function clicSeguro(page, loc) {
+  if (await loc.click({ timeout: 2500 }).then(() => true).catch(() => false)) return true;
+  if (await loc.click({ timeout: 2500, force: true }).then(() => true).catch(() => false)) return true;
+  return loc.evaluate((e) => { for (const t of ['mousedown', 'mouseup', 'click']) e.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); return true; }).catch(() => false);
+}
+async function fichasMateria(materia) {
+  return (await materia.locator('.p-multiselect-token-label').allInnerTexts().catch(() => [])).map((t) => t.trim().toUpperCase());
+}
+// Espera hasta ~10 s a que el portal termine su búsqueda automática (con CIVIL) y cierra la Advertencia
+// cada vez que salga; termina cuando pasan 2 s seguidos sin Advertencia.
+async function esperarYCerrarAdvertencias(page) {
+  let quieto = 0;
+  for (let i = 0; i < 20 && quieto < 4; i++) {
+    const b = page.getByRole('button', { name: /^\s*aceptar\s*$/i }).first();
+    if (await b.isVisible().catch(() => false)) { await clicSeguro(page, b); quieto = 0; }
+    else quieto++;
+    await page.waitForTimeout(500);
+  }
+}
+// (1 dic 2026, CAUSA ENCONTRADA con el diagnóstico de red) Aunque en pantalla queda "LABORAL", la página le sigue
+// pidiendo al servidor la materia 1 (CIVIL): GET tribunalelectronicobk.../api/expedientes-autorizados?cveMateria[]=1
+// → data: []. Arreglo: el robot corrige esa petición al vuelo y pide la clave de LABORAL. La clave se toma de la
+// lista de materias que manda el portal al cargar; si no se ve, se prueban claves hasta que salen Tribunales
+// laborales, y se guarda en procesados_edomex_tribunal.json (cveLaboral) para las siguientes veces.
+const CTL_MATERIA = { forzar: null, catalogo: null, ultimaRespuesta: null };
+const PAGINAS_CON_RUTA = new WeakSet();
+function buscarClaveLaboral(obj) {
+  const pila = [obj];
+  while (pila.length) {
+    const v = pila.pop();
+    if (Array.isArray(v)) { pila.push(...v); continue; }
+    if (v && typeof v === 'object') {
+      const vals = Object.entries(v);
+      if (vals.some(([, x]) => typeof x === 'string' && /^\s*LABORAL\s*$/i.test(x))) {
+        const clave = vals.find(([k, x]) => /cve|^id|clave/i.test(k) && (typeof x === 'number' || /^\d+$/.test(String(x))));
+        if (clave) return String(clave[1]);
+      }
+      pila.push(...Object.values(v));
+    }
+  }
+  return null;
+}
+async function prepararRutaMateria(page) {
+  if (PAGINAS_CON_RUTA.has(page)) return;
+  PAGINAS_CON_RUTA.add(page);
+  page.on('response', async (resp) => {
+    try {
+      const url = resp.url();
+      if (!/\/api\//i.test(url)) return;
+      const ct = resp.headers()['content-type'] || '';
+      if (!/json/i.test(ct)) return;
+      const datos = await resp.json().catch(() => null);
+      if (!datos) return;
+      if (/expedientes-autorizados/i.test(url)) {
+        CTL_MATERIA.ultimaRespuesta = { url: url.slice(0, 200), n: Array.isArray(datos.data) ? datos.data.length : '?' };
+        // Diagnóstico (una vez): cómo viene UN expediente en la lista (para ver qué datos usa la página al abrirlo).
+        if (!CTL_MATERIA.muestraLista && Array.isArray(datos.data) && datos.data.length) {
+          const t = datos.data[0];
+          const e = Array.isArray(t.expediente) ? t.expediente[0] : t;
+          CTL_MATERIA.muestraLista = true;
+          console.log(`  [diagnóstico lista] tribunal: ${JSON.stringify(Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'expediente'))).slice(0, 300)} | expediente: ${JSON.stringify(e).slice(0, 600)}`);
+        }
+        return;
+      }
+      if (!CTL_MATERIA.catalogo) {
+        const c = buscarClaveLaboral(datos);
+        if (c) { CTL_MATERIA.catalogo = c; console.log(`  (clave de LABORAL según el catálogo del portal: ${c}, de ${url.replace(/\?.*$/, '').slice(-80)})`); }
+      }
+    } catch (e) { /* nada */ }
+  });
+  // (1 dic 2026, 1a corrida con clave 8) La lista ya sale, pero el Árbol de cada expediente salía "Sin registros":
+  // probablemente la página también pide el Árbol con la materia 1 (CIVIL). Ahora se corrige CUALQUIER petición al
+  // servidor del portal que lleve cveMateria=1 (en la dirección o en los datos JSON), no solo la de la lista.
+  await page.route(/\/api\//i, (route) => {
+    try {
+      const f = CTL_MATERIA.forzar;
+      const rq = route.request();
+      if (!f) return route.continue();
+      const u = new URL(rq.url());
+      const esLista = /expedientes-autorizados/i.test(u.pathname);
+      const cambios = {};
+      const claves = [...u.searchParams.keys()].filter((k) => /^(cve)?materia/i.test(k));
+      if (claves.length && (esLista || claves.some((k) => u.searchParams.getAll(k).includes('1')))) {
+        const nueva = new URL(u.origin + u.pathname);
+        for (const [k, v] of u.searchParams.entries()) {
+          if (/^(cve)?materia/i.test(k)) { if (esLista || v === '1') nueva.searchParams.append(k, esLista ? f : f); else nueva.searchParams.append(k, v); }
+          else nueva.searchParams.append(k, v);
+        }
+        if (esLista) { // en la lista: una sola materia, LABORAL
+          const solo = new URL(u.origin + u.pathname);
+          for (const [k, v] of u.searchParams.entries()) if (!/^(cve)?materia/i.test(k)) solo.searchParams.append(k, v);
+          solo.searchParams.append('cveMateria[]', f);
+          cambios.url = solo.toString();
+        } else cambios.url = nueva.toString();
+      }
+      const cuerpo = rq.postData();
+      if (cuerpo && /materia/i.test(cuerpo)) {
+        try {
+          const j = JSON.parse(cuerpo);
+          let toco = false;
+          const recorrer = (o) => {
+            if (!o || typeof o !== 'object') return;
+            for (const k of Object.keys(o)) {
+              if (/^(cve)?materia$/i.test(k)) {
+                if (String(o[k]) === '1') { o[k] = typeof o[k] === 'number' ? Number(f) : f; toco = true; }
+                else if (Array.isArray(o[k]) && o[k].map(String).includes('1')) { o[k] = o[k].map((x) => (String(x) === '1' ? (typeof x === 'number' ? Number(f) : f) : x)); toco = true; }
+              } else recorrer(o[k]);
+            }
+          };
+          recorrer(j);
+          if (toco) cambios.postData = JSON.stringify(j);
+        } catch (e) { /* no es JSON */ }
+      }
+      const hdrs = rq.headers();
+      const hMat = Object.keys(hdrs).filter((k) => /materia/i.test(k) && String(hdrs[k]) === '1');
+      if (hMat.length) { cambios.headers = { ...hdrs }; for (const k of hMat) cambios.headers[k] = f; }
+      if (!esLista && (cambios.url || cambios.postData || cambios.headers) && !CTL_MATERIA.avisado) {
+        CTL_MATERIA.avisado = true;
+        console.log(`  (también se corrige la materia en: ${u.pathname.slice(-60)})`);
+      }
+      return route.continue(cambios);
+    } catch (e) { return route.continue(); }
+  });
+}
+
 async function abrirListaLaboral(page) {
+  await prepararRutaMateria(page);
   await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
-  await page.waitForTimeout(2000);
-  // Materia: viene en "CIVIL"; se cambia a LABORAL (ng-select o mat-select).
-  const selector = page.locator('ng-select, mat-select, [role="combobox"]').first();
-  if (await selector.count().catch(() => 0)) await selector.click({ timeout: 8000 }).catch(() => {});
-  else await page.getByText('CIVIL', { exact: false }).first().click({ timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(800);
-  const opcion = page.getByText(/^\s*LABORAL\s*$/).last();
-  const okOpcion = await opcion.click({ timeout: 8000 }).then(() => true).catch(() => false);
-  await page.waitForTimeout(500);
-  await page.getByRole('button', { name: /buscar/i }).first().click({ timeout: 8000 }).catch(() => {});
+  await esperarYCerrarAdvertencias(page);
+  const pasos = [];
+  let materia = page.locator('#cveMateria-multiselect.p-multiselect, .p-multiselect').first();
+  if (!(await materia.count().catch(() => 0))) materia = campoDe(page, 'Materia');
+  pasos.push(`al entrar: [${(await fichasMateria(materia)).join(',')}]`);
+  // 1) Quitar las fichas que no sean LABORAL (CIVIL) con su ⊗.
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
+    const fichas = materia.locator('.p-multiselect-token').filter({ hasNotText: /LABORAL/i });
+    if (!(await fichas.count().catch(() => 0))) break;
+    await clicSeguro(page, fichas.first().locator('.p-multiselect-token-icon'));
+    await page.waitForTimeout(700);
+    await esperarYCerrarAdvertencias(page);
+  }
+  pasos.push(`tras quitar: [${(await fichasMateria(materia)).join(',')}]`);
+  // 2) Abrir el menú y marcar LABORAL. (2a corrida en vivo: CIVIL ya se quitó, pero el menú no se abrió.)
+  //    Se prueba como lo haría una persona: clic real del mouse en el centro del campo; luego en la flechita;
+  //    luego teclado. La opción LABORAL se busca en TODA la pantalla (el menú se pinta fuera del campo).
+  // 4a corrida en vivo: el menú SÍ se abre (está el panel ".p-multiselect-panel" y su cajita de búsqueda), pero el
+  // renglón no se encontraba con texto exacto. Ahora: escribir LABORAL en la cajita del menú y dar clic al renglón
+  // que CONTENGA "LABORAL" (clic real de mouse).
+  const panel = page.locator('.p-multiselect-panel').first();
+  const renglonLaboral = () => panel.locator('li').filter({ hasText: /LABORAL/i }).first();
+  if (!(await fichasMateria(materia)).includes('LABORAL')) {
+    const intentos = [
+      async () => { const c = await materia.boundingBox().catch(() => null); if (c) await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2); },
+      async () => { const t = await materia.locator('.p-multiselect-trigger').first().boundingBox().catch(() => null); if (t) await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2); },
+      async () => { await clicSeguro(page, materia.locator('.p-multiselect-label-container, .p-multiselect-label').first()); },
+      async () => { await materia.locator('input').first().focus().catch(() => {}); await page.keyboard.press('Enter').catch(() => {}); },
+    ];
+    let abierto = await panel.isVisible().catch(() => false);
+    for (let k = 0; k < intentos.length && !abierto; k++) {
+      await esperarYCerrarAdvertencias(page);
+      await intentos[k]();
+      await page.waitForTimeout(1000);
+      abierto = await panel.isVisible().catch(() => false);
+      if (abierto) pasos.push(`menú abierto (intento ${k + 1})`);
+    }
+    if (!abierto) pasos.push('menú NO se abrió');
+    // Cajita de búsqueda del menú.
+    const filtro = panel.locator('input[type="text"], input.p-multiselect-filter, .p-multiselect-filter-container input').first();
+    if (await filtro.isVisible().catch(() => false)) {
+      await filtro.fill('LABORAL').catch(() => {});
+      await page.waitForTimeout(1000);
+      pasos.push('escribió LABORAL en la cajita');
+    }
+    const textos = (await panel.locator('li').allInnerTexts().catch(() => [])).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    pasos.push(`renglones del menú: [${textos.slice(0, 12).join(', ')}]`);
+    const op = renglonLaboral();
+    if (await op.count().catch(() => 0)) {
+      const caja = await op.boundingBox().catch(() => null);
+      if (caja) await page.mouse.click(caja.x + Math.min(20, caja.width / 2), caja.y + caja.height / 2);
+      else await clicSeguro(page, op);
+      await page.waitForTimeout(1000);
+      if (!(await fichasMateria(materia)).includes('LABORAL')) { await clicSeguro(page, op); await page.waitForTimeout(1000); }
+      if (!(await fichasMateria(materia)).includes('LABORAL')) { await clicSeguro(page, op.locator('.p-checkbox-box, .p-checkbox, span').first()); await page.waitForTimeout(1000); }
+    } else if (await filtro.isVisible().catch(() => false)) {
+      await filtro.press('Enter').catch(() => {});
+      await page.waitForTimeout(1000);
+    }
+    if (!(await fichasMateria(materia)).includes('LABORAL')) {
+      const html = await panel.evaluate((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 900)).catch(() => '');
+      pasos.push(`HTML del menú: ${html || '(no hay)'}`);
+    }
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(600);
+  }
+  const fichasFinal = await fichasMateria(materia);
+  pasos.push(`al final: [${fichasFinal.join(',')}]`);
+  // 3) Región y BUSCAR. 6a corrida en vivo: con [LABORAL] y Región mostrando "TODAS", el portal contestó "No se pudo
+  //    localizar información". Probable: al cambiar la Materia el portal recarga las Regiones por dentro y la que se
+  //    ve ya no vale. Ahora: esperar a que cargue, volver a ESCOGER "TODAS" de la lista y BUSCAR; si sale la
+  //    Advertencia, otra vuelta.
+  const region = page.locator('.p-dropdown').first();
+  const txtRegion = async () => (await textoDe(region)).replace(/[×✕⊗]/g, '').trim();
+  const escogerTodas = async () => {
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    if (!(await region.count().catch(() => 0))) return 'sin campo Región';
+    const c = await region.locator('.p-dropdown-trigger').first().boundingBox().catch(() => null) || await region.boundingBox().catch(() => null);
+    if (c) await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2); else await clicSeguro(page, region);
+    await page.waitForTimeout(1200);
+    const ops = page.locator('.p-dropdown-panel li, .p-dropdown-items li').filter({ hasText: /\S/ });
+    const textos = (await ops.allInnerTexts().catch(() => [])).map((t) => t.replace(/\s+/g, ' ').trim());
+    const todas = page.locator('.p-dropdown-panel li, .p-dropdown-items li').filter({ hasText: /TODAS/i }).first();
+    if (await todas.count().catch(() => 0)) {
+      const t = await todas.boundingBox().catch(() => null);
+      if (t) await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2); else await clicSeguro(page, todas);
+    } else {
+      await page.keyboard.press('Escape').catch(() => {});
+    }
+    await page.waitForTimeout(1000);
+    return `opciones región: [${textos.slice(0, 8).join(', ')}] → "${await txtRegion()}"`;
+  };
+  // (1 dic 2026) Diagnóstico: qué le pide la página a su servidor al dar BUSCAR (para comparar con la búsqueda a
+  // mano y, si conviene, pedir la lista directo). Solo método, dirección, datos enviados y el inicio de la respuesta;
+  // nunca las cookies ni el token.
+  const red = [];
+  const verPeticion = async (resp) => {
+    try {
+      const rq = resp.request();
+      if (!['xhr', 'fetch'].includes(rq.resourceType())) return;
+      const cuerpo = (await resp.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+      red.push(`${rq.method()} ${rq.url().replace(BASE, '').slice(0, 160)} datos=${(rq.postData() || '').slice(0, 300)} → ${resp.status()} ${cuerpo}`);
+    } catch (e) { /* nada */ }
+  };
+  page.on('response', verPeticion);
+  let respuesta = '';
+  const estadoArchivo = cargarJson(ESTADO_FILE, {});
+  // Con la clave ya conocida (8 en vivo, 1-dic) solo se usa esa, con 3 intentos: en vivo, cuando el permiso del
+  // portal caducó a la media hora (lo renueva solo), el robot pasó a probar otras claves y se perdió la lista.
+  const conocida = estadoArchivo.cveLaboral || CTL_MATERIA.catalogo;
+  const candidatas = conocida ? [String(conocida), String(conocida), String(conocida)]
+    : [...new Set(Array.from({ length: 19 }, (_, k) => String(k + 2)))];
+  await escogerTodas();
+  for (const cand of candidatas) {
+    CTL_MATERIA.forzar = cand;
+    CTL_MATERIA.ultimaRespuesta = null;
+    await esperarYCerrarAdvertencias(page);
+    const boton = page.getByRole('button', { name: /buscar/i }).first();
+    const bb = await boton.boundingBox().catch(() => null);
+    if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); else await clicSeguro(page, boton);
+    const salio = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: conocida ? 12000 : 3000 })
+      .then(() => true).catch(() => false);
+    if (salio) {
+      pasos.push(`BUSCAR con clave de materia ${cand}: salió la lista`);
+      if (estadoArchivo.cveLaboral !== cand) {
+        const e2 = cargarJson(ESTADO_FILE, {}); e2.cveLaboral = cand; guardarJson(ESTADO_FILE, e2);
+        console.log(`  (clave de LABORAL encontrada: ${cand}; se guarda para las siguientes corridas)`);
+      }
+      break;
+    }
+    const r = CTL_MATERIA.ultimaRespuesta;
+    pasos.push(`clave ${cand}: ${r ? `${r.n} resultado(s)` : 'sin respuesta'}`);
+    if (r && r.n && r.n !== '?' && r.n > 0) {
+      // Hubo resultados pero no de Tribunales laborales: es otra materia. Se sigue probando.
+    }
+  }
+  page.off('response', verPeticion);
   const hayLista = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
   if (!hayLista) {
-    console.log(`  AVISO: no apareció la lista de Tribunales laborales (opción LABORAL ${okOpcion ? 'sí' : 'NO'} se pudo elegir) -- revisa debug_edomex_lista.png.`);
+    if (red.length) console.log(`  [diagnóstico red al BUSCAR] ${red.slice(-8).join(' || ')}`);
+    console.log(`  AVISO: no apareció la lista de Tribunales laborales. Pasos: ${pasos.join(' | ')} -- revisa debug_edomex_lista.png.`);
     await captura(page, 'lista');
-    const combos = await page.evaluate(() => Array.from(document.querySelectorAll('ng-select, mat-select, select, [role="combobox"]'))
-      .map((e) => `${e.tagName}.${e.className}`.slice(0, 80)).join(' | ')).catch(() => '');
-    console.log(`  (selectores en la página: ${combos || 'ninguno'})`);
   }
   return hayLista;
 }
@@ -464,7 +847,7 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
     }).catch(() => '');
     console.log(`    (diagnóstico del Árbol: ${muestra})`);
     await captura(page, `arbol_${sanitizar(numero)}`);
-    if (!lista.length) return;
+    if (!lista.length) return 'vacio';
   }
   const r = { guardados: 0, yaEstaban: 0, fallaron: 0, porTiempo: 0 };
   for (const ren of lista) {
@@ -530,9 +913,14 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
   return r;
 }
 
-async function revisarPromociones(context, page, estado) {
+async function revisarPromociones(context, page, estado, cuenta) {
   const expedientes = (await axios.get(api('expedientes_monitorear.php'), hdr)).data.data.expedientes;
   const porNumero = new Map();
+  // Todos los del sistema por número (sin filtrar por región), para explicar en el log por qué uno no cruzó.
+  const todosPorNumero = new Map();
+  for (const e of expedientes) {
+    if (e.exp) { const k0 = normalizeExp(e.exp); if (!todosPorNumero.has(k0)) todosPorNumero.set(k0, []); todosPorNumero.get(k0).push(e); }
+  }
   for (const e of expedientes) {
     if (e.es_federal || !e.exp) continue;
     if (!regionDe(`${e.tribunal || ''} ${e.junta || ''}`)) continue;
@@ -540,7 +928,7 @@ async function revisarPromociones(context, page, estado) {
     if (!porNumero.has(k)) porNumero.set(k, []);
     porNumero.get(k).push(e);
   }
-  console.log(`${[...porNumero.values()].flat().length} expediente(s) de Edomex en el sistema.`);
+  console.log(`  [${cuenta.nombre}] ${[...porNumero.values()].flat().length} expediente(s) de Edomex en el sistema.`);
   let existentes = new Set();
   try {
     const d = (await axios.get(api('robot_avisos_sin_pdf.php'), { ...hdr, params: { fuente: 'edomex_local' } })).data.data || {};
@@ -558,13 +946,47 @@ async function revisarPromociones(context, page, estado) {
     if (!(await abrirListaLaboral(page))) break;
     const numeros = await expedientesDeTribunal(page, tribunal);
     const nuestros = numeros.filter((n) => buscarEnSistema(porNumero, n, tribunal));
-    console.log(`  ${tribunal}: ${numeros.length} expediente(s) en el portal, ${nuestros.length} en el sistema.`);
+    // (1-dic, el Lic.: "algunos de esos sí están en sistema") Si el número existe en el sistema pero no cruzó,
+    // se dice con qué Tribunal está capturado ahí, para ver si falta la región o el número viene distinto.
+    const ajenos = numeros.filter((n) => !nuestros.includes(n)).map((n) => {
+      const otros = todosPorNumero.get(normalizeExp(n)) || [];
+      return otros.length ? `${n} (SÍ está en el sistema como "${otros.map((o) => `${o.exp} | ${o.tribunal || o.junta || 'sin tribunal'}${o.es_federal ? ' | federal' : ''}`).join(' / ')}")` : n;
+    });
+    console.log(`  ${tribunal}: ${numeros.length} expediente(s) en el portal, ${nuestros.length} en el sistema.`
+      + (ajenos.length ? ` No están en el sistema: ${ajenos.slice(0, 25).join(', ')}${ajenos.length > 25 ? '…' : ''}.` : ''));
     for (const numero of nuestros) {
       const match = buscarEnSistema(porNumero, numero, tribunal);
       if (!(await abrirListaLaboral(page))) break;
       await expedientesDeTribunal(page, tribunal);
+      // Diagnóstico: qué le pide la página a su servidor al abrir el expediente (sin cookies ni token).
+      const redArbol = [];
+      const verArbol = async (resp) => {
+        try {
+          const rq = resp.request();
+          if (!['xhr', 'fetch'].includes(rq.resourceType()) || /expedientes-autorizados|google|analytics/i.test(rq.url())) return;
+          const h = Object.entries(rq.headers()).filter(([k]) => !/^(authorization|cookie|user-agent|accept|accept-language|accept-encoding|referer|origin|sec-|content-length|connection|host)/i.test(k))
+            .map(([k, v]) => `${k}:${String(v).slice(0, 40)}`).join(',');
+          const cuerpo = (await resp.text().catch(() => '')).replace(/\s+/g, ' ').replace(/"(access_token|token)":"[^"]+"/g, '"$1":"…"').slice(0, 260);
+          redArbol.push(`${rq.method()} ${rq.url().replace(/^https?:\/\/[^/]+/, '').slice(0, 150)} [${h}] datos=${(rq.postData() || '').slice(0, 200)} → ${resp.status()} ${cuerpo.slice(0, 160)}`);
+        } catch (e) { /* nada */ }
+      };
+      page.on('response', verArbol);
+      setTimeout(() => page.off('response', verArbol), 90000);
       const ok = await page.getByText(new RegExp(`EXPEDIENTE:\\s*0*${numero.replace('/', '\\/')}`, 'i')).first()
         .click({ timeout: 10000 }).then(() => true).catch(() => false);
+      // (1-dic, dirección copiada por el Lic.) La página abre el expediente con "...&materia=1&idCarpetaJudicial=..."
+      // (1 = CIVIL) y el portal contesta "No cuentas con permisos" -> "Sin registros". Si la dirección trae
+      // materia=1, se vuelve a abrir la MISMA dirección con la clave de LABORAL (8).
+      if (ok) {
+        await page.waitForURL(/idCarpetaJudicial=|expediente-electronico\/\d+/i, { timeout: 15000 }).catch(() => {});
+        const url = page.url();
+        const cve = CTL_MATERIA.forzar || cargarJson(ESTADO_FILE, {}).cveLaboral;
+        if (cve && /[?&]materia=1(?![0-9])/i.test(url)) {
+          const corregida = url.replace(/([?&]materia=)1(?![0-9])/i, `$1${cve}`);
+          if (!CTL_MATERIA.avisoUrl) { CTL_MATERIA.avisoUrl = true; console.log(`    (la página abría el expediente como materia 1 = CIVIL; se abre con materia ${cve})`); }
+          await page.goto(corregida, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+        }
+      }
       // El expediente está abierto si se ve "Árbol" o cualquier renglón "fecha -- [N/AAAA-...]".
       const hayArbol = ok && await page.getByText(/\u00c1rbol|Arbol|\d{2}\/\d{2}\/\d{4}\s*--\s*\[/i).first()
         .waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
@@ -573,8 +995,22 @@ async function revisarPromociones(context, page, estado) {
         await captura(page, `abrir_${sanitizar(numero)}`);
         continue;
       }
-      await page.waitForTimeout(2000);
-      await procesarExpediente(context, page, match, numero, tribunal, estado, existentes, reloj);
+      // En vivo (1-dic) el Árbol se leía cuando aún decía "Cargando . . ." y "Sin registros": esperar hasta 40 s a que
+      // aparezca algún renglón o a que deje de cargar.
+      for (let i = 0; i < 40; i++) {
+        if (await contarRenglones(page)) break;
+        const cargando = await page.getByText(/Cargando/i).first().isVisible().catch(() => false);
+        if (!cargando && i >= 8) break;
+        await page.waitForTimeout(1000);
+      }
+      await page.waitForTimeout(1500);
+      const rr = await procesarExpediente(context, page, match, numero, tribunal, estado, existentes, reloj);
+      if (rr === 'vacio' && redArbol.length && !CTL_MATERIA.redArbolMostrada) {
+        CTL_MATERIA.redArbolMostrada = true;
+        console.log(`    [diagnóstico red al abrir ${numero}] ${redArbol.slice(-14).join(' || ')}`);
+        const ls = await page.evaluate(() => { const o = {}; for (const st of [localStorage, sessionStorage]) for (let i = 0; i < st.length; i++) { const k = st.key(i); if (!/token|auth|jwt/i.test(k)) o[k] = String(st.getItem(k)).slice(0, 120); } return o; }).catch(() => ({}));
+        console.log(`    [diagnóstico memoria de la página] ${JSON.stringify(ls).slice(0, 900)}`);
+      }
       revisados++;
     }
   }
@@ -592,26 +1028,39 @@ async function main() {
 
 async function main2() {
   if (MODO_ENTRAR) return modoEntrar();
-  console.log(new Date().toISOString(), MODO_SOLO_SESION ? 'Mantener viva la sesión (Edomex)...' : 'Iniciando robot del Tribunal Electrónico Edomex...');
+  console.log(new Date().toISOString(), MODO_SOLO_SESION ? 'Mantener vivas las sesiones (Edomex)...' : 'Iniciando robot del Tribunal Electrónico Edomex...');
   const estado = cargarJson(ESTADO_FILE, {});
-  if (!estado.sesion || !estado.sesion.inicio) {
-    console.log('Todavía no se ha entrado nunca con entrar.bat -- abra entrar.bat y entre al portal una vez.');
-    await reportarHeartbeat(false, 'Falta entrar una vez con entrar.bat');
+  const cuentas = await obtenerCuentas();
+  if (!cuentas.length) {
+    console.log('No hay cuentas de "Correo Edomex" guardadas en el sistema (Mi cuenta) -- nada que revisar.');
+    if (!MODO_SOLO_SESION) await reportarHeartbeat(false, 'Sin cuentas guardadas');
     return;
   }
-  const s = await revisarSesion(estado);
-  if (s.vencida) { await reportarHeartbeat(false, `Sesión vencida (duró al menos ${s.dur} h). Abrir entrar.bat.`); return; }
-  let resumen = `Sesión viva (${s.dur} h).`;
-  if (!MODO_SOLO_SESION) {
-    try { resumen += ' ' + await revisarPromociones(s.context, s.page, estado); }
-    catch (e) { console.log('Error revisando promociones: ' + e.message); resumen += ' Error en promociones: ' + e.message; await captura(s.page, 'error'); }
-    await guardarSesion(s.context, s.page).catch(() => {});
+  const partes = [];
+  let vencidas = 0;
+  for (const cuenta of cuentas) {
+    let s;
+    try { s = await revisarSesion(estado, cuenta); }
+    catch (e) { console.log(`  ${cuenta.nombre}: error al revisar la sesión (${e.message.split('\n')[0]}) -- se sigue con la siguiente cuenta.`); partes.push(`${cuenta.nombre}: error`); continue; }
+    if (s.vencida) {
+      vencidas++;
+      partes.push(s.nunca ? `${cuenta.nombre}: falta entrar con entrar.bat` : `${cuenta.nombre}: sesión vencida`);
+      if (s.nunca && !MODO_SOLO_SESION) console.log(`  ${cuenta.nombre}: todavía no se ha entrado nunca con entrar.bat.`);
+      continue;
+    }
+    let resumen = `${cuenta.nombre}: viva ${s.dur} h`;
+    if (!MODO_SOLO_SESION) {
+      try { resumen += ', ' + await revisarPromociones(s.context, s.page, estado, cuenta); }
+      catch (e) { console.log('Error revisando el Árbol: ' + e.message); resumen += ', error: ' + e.message; await captura(s.page, 'error'); }
+      await guardarSesion(s.context, s.page, cuenta).catch(() => {});
+    }
+    await s.context.close().catch(() => {});
+    partes.push(resumen);
   }
-  await s.context.close().catch(() => {});
+  const resumen = partes.join(' | ');
   console.log('Listo. ' + resumen);
-  // El "mantener viva" (cada 20 min) no reporta al panel cuando todo está bien, para no tapar el
-  // resumen de la corrida grande; solo reporta si la sesión venció (arriba).
-  if (!MODO_SOLO_SESION) await reportarHeartbeat(true, resumen);
+  // El "mantener viva" (cada 20 min) solo reporta al panel si alguna sesión venció.
+  if (!MODO_SOLO_SESION || vencidas) await reportarHeartbeat(vencidas === 0, resumen);
 }
 
 main().catch(async (err) => {

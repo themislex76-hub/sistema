@@ -23,3 +23,4 @@ api/terminos_avisos_ultimo.txt
 robots/*/perfil_navegador/
 robots/*/sesion_guardada.json
 robots/*/debug_*.png
+robots/*/cuentas/
