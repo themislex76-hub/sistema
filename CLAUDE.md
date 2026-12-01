@@ -372,7 +372,10 @@ cuentas (1-dic). Expediente Electrónico abre con materia CIVIL: hay que cerrar 
 "Advertencia" (Aceptar) sale si se busca en CIVIL (`abrirListaLaboral()` con `campoDe()`/`elegirOpcion()`/`cerrarAdvertencias()`). En vivo, con channel 'chrome', la 1a pestaña
 se cerraba sola ("Target page... closed") al pasar a la 2a cuenta: ahora `paginaPropia()` (pestaña nueva) y try/catch por cuenta. Los
 menús son PrimeNG: 1o `p-multiselect` = Materia (ficha "CIVIL" con `.p-multiselect-token-icon`), 2o `p-dropdown` = Región (ya en TODAS).
-La versión con xpath agarraba Región como Materia; ahora `menusPrime()` por orden, quita fichas, abre panel y marca `li` LABORAL.
+La versión con xpath agarraba Región como Materia; ahora `menusPrime()` por orden, quita fichas, abre panel y marca `li` LABORAL. 2a corrida en vivo:
+ya tomaba `#cveMateria-multiselect` pero los clics no surtían efecto (CIVIL se quedaba; probable Advertencia tapando). Ahora:
+`esperarYCerrarAdvertencias()` (hasta 2 s quieto), `clicSeguro()` (normal → force → dispatchEvent), verifica fichas tras cada paso
+y deja en el log "Pasos: al entrar [..] | tras quitar [..] | menú abierto | opciones [..] | al final [..]".
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

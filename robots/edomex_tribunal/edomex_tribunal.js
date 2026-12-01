@@ -388,62 +388,88 @@ async function opcionMarcada(op) {
   return op.evaluate((e) => e.getAttribute('aria-selected') === 'true' || e.classList.contains('p-highlight')
     || !!e.querySelector('.p-highlight, .pi-check, [data-p-highlight="true"]')).catch(() => false);
 }
-async function abrirListaLaboral(page) {
-  await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
-  await page.waitForTimeout(2500);
-  await cerrarAdvertencias(page);
-  const menus = await menusPrime(page);
-  const nMenus = await menus.count().catch(() => 0);
-  let materia = nMenus ? menus.nth(0) : campoDe(page, 'Materia');
-  let txt = await textoDe(materia);
-  if (!/LABORAL/i.test(txt) || /CIVIL/i.test(txt)) {
-    // 1) Cerrar CIVIL (y cualquier otra ficha) con su ⊗.
-    const fichas = materia.locator('.p-multiselect-token-icon, .p-multiselect-token .pi, .p-chip-remove-icon, .pi-times-circle, .ng-value-icon');
-    const nf = await fichas.count().catch(() => 0);
-    for (let k = nf - 1; k >= 0; k--) await fichas.nth(k).click({ timeout: 3000 }).catch(() => {});
-    await page.waitForTimeout(700);
-    await cerrarAdvertencias(page);
-    // 2) Abrir el menú y escoger LABORAL (si CIVIL sigue marcado en la lista, se desmarca).
-    const disparador = materia.locator('.p-multiselect-trigger, .p-dropdown-trigger, .p-multiselect-label, .p-dropdown-label').first();
-    if (await disparador.count().catch(() => 0)) await disparador.click({ timeout: 5000 }).catch(() => {});
-    else await materia.click({ timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(900);
-    const civil = await panelOpcion(page, 'CIVIL');
-    if ((await civil.isVisible().catch(() => false)) && (await opcionMarcada(civil))) { await civil.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400); }
-    const laboral = await panelOpcion(page, 'LABORAL');
-    if (await laboral.isVisible().catch(() => false)) {
-      if (!(await opcionMarcada(laboral))) await laboral.click({ timeout: 3000 }).catch(() => {});
-    } else {
-      await elegirOpcion(page, materia, 'LABORAL'); // respaldo (otros tipos de menú)
-    }
-    await page.waitForTimeout(600);
-    await page.keyboard.press('Escape').catch(() => {});
-    await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
+// Clic "a prueba de tapaderas": normal, luego forzado, luego el evento directo en el elemento.
+async function clicSeguro(page, loc) {
+  if (await loc.click({ timeout: 2500 }).then(() => true).catch(() => false)) return true;
+  if (await loc.click({ timeout: 2500, force: true }).then(() => true).catch(() => false)) return true;
+  return loc.evaluate((e) => { for (const t of ['mousedown', 'mouseup', 'click']) e.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); return true; }).catch(() => false);
+}
+async function fichasMateria(materia) {
+  return (await materia.locator('.p-multiselect-token-label').allInnerTexts().catch(() => [])).map((t) => t.trim().toUpperCase());
+}
+// Espera hasta ~10 s a que el portal termine su búsqueda automática (con CIVIL) y cierra la Advertencia
+// cada vez que salga; termina cuando pasan 2 s seguidos sin Advertencia.
+async function esperarYCerrarAdvertencias(page) {
+  let quieto = 0;
+  for (let i = 0; i < 20 && quieto < 4; i++) {
+    const b = page.getByRole('button', { name: /^\s*aceptar\s*$/i }).first();
+    if (await b.isVisible().catch(() => false)) { await clicSeguro(page, b); quieto = 0; }
+    else quieto++;
     await page.waitForTimeout(500);
   }
-  // Región: si quedó vacía, TODAS.
-  if (nMenus > 1) {
-    const region = menus.nth(1);
-    if (!(await textoDe(region)).replace(/[×✕⊗]/g, '').trim()) {
-      await region.click({ timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(700);
-      const todas = await panelOpcion(page, 'TODAS');
-      if (await todas.isVisible().catch(() => false)) await todas.click({ timeout: 3000 }).catch(() => {});
-      await page.keyboard.press('Escape').catch(() => {});
-    }
+}
+async function abrirListaLaboral(page) {
+  await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+  await esperarYCerrarAdvertencias(page);
+  const pasos = [];
+  let materia = page.locator('#cveMateria-multiselect.p-multiselect, .p-multiselect').first();
+  if (!(await materia.count().catch(() => 0))) materia = campoDe(page, 'Materia');
+  pasos.push(`al entrar: [${(await fichasMateria(materia)).join(',')}]`);
+  // 1) Quitar las fichas que no sean LABORAL (CIVIL) con su ⊗.
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
+    const fichas = materia.locator('.p-multiselect-token').filter({ hasNotText: /LABORAL/i });
+    if (!(await fichas.count().catch(() => 0))) break;
+    await clicSeguro(page, fichas.first().locator('.p-multiselect-token-icon'));
+    await page.waitForTimeout(700);
+    await esperarYCerrarAdvertencias(page);
   }
-  txt = await textoDe(materia);
-  await page.getByRole('button', { name: /buscar/i }).first().click({ timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(1500);
-  await cerrarAdvertencias(page);
+  pasos.push(`tras quitar: [${(await fichasMateria(materia)).join(',')}]`);
+  // 2) Abrir el menú y marcar LABORAL (y desmarcar lo demás).
+  if (!(await fichasMateria(materia)).includes('LABORAL')) {
+    const panel = page.locator('#cveMateria-multiselect-panel, .p-multiselect-panel').first();
+    for (let intento = 0; intento < 3 && !(await panel.isVisible().catch(() => false)); intento++) {
+      await clicSeguro(page, materia.locator('.p-multiselect-trigger').first());
+      await page.waitForTimeout(800);
+      if (!(await panel.isVisible().catch(() => false))) {
+        await materia.locator('input').first().focus().catch(() => {});
+        await page.keyboard.press('ArrowDown').catch(() => {});
+        await page.waitForTimeout(800);
+      }
+    }
+    pasos.push(`menú abierto: ${await panel.isVisible().catch(() => false)}`);
+    const opciones = panel.locator('li');
+    const textos = (await opciones.allInnerTexts().catch(() => [])).map((t) => t.trim());
+    pasos.push(`opciones: [${textos.join(', ')}]`);
+    const laboral = panel.locator('li').filter({ hasText: /^\s*LABORAL\s*$/i }).first();
+    if (await laboral.count().catch(() => 0)) await clicSeguro(page, laboral);
+    await page.waitForTimeout(700);
+    for (const otra of await panel.locator('li[aria-selected="true"], li.p-highlight').all().catch(() => [])) {
+      if (!/LABORAL/i.test(await otra.innerText().catch(() => ''))) { await clicSeguro(page, otra); await page.waitForTimeout(400); }
+    }
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(600);
+  }
+  const fichasFinal = await fichasMateria(materia);
+  pasos.push(`al final: [${fichasFinal.join(',')}]`);
+  // 3) Región: si quedó vacía, TODAS.
+  const region = page.locator('.p-dropdown').first();
+  if ((await region.count().catch(() => 0)) && !(await textoDe(region)).replace(/[×✕⊗]/g, '').trim()) {
+    await clicSeguro(page, region.locator('.p-dropdown-trigger').first());
+    await page.waitForTimeout(700);
+    const todas = await panelOpcion(page, 'TODAS');
+    if (await todas.isVisible().catch(() => false)) await clicSeguro(page, todas);
+    await page.keyboard.press('Escape').catch(() => {});
+  }
+  // 4) Buscar (solo si ya está LABORAL; con CIVIL solo sale la Advertencia).
+  if (fichasFinal.includes('LABORAL')) {
+    await clicSeguro(page, page.getByRole('button', { name: /buscar/i }).first());
+    await page.waitForTimeout(1500);
+    await esperarYCerrarAdvertencias(page);
+  }
   const hayLista = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
   if (!hayLista) {
-    console.log(`  AVISO: no apareció la lista de Tribunales laborales (campo Materia dice: "${txt}"; ${nMenus} menú(s) PrimeNG) -- revisa debug_edomex_lista.png.`);
+    console.log(`  AVISO: no apareció la lista de Tribunales laborales. Pasos: ${pasos.join(' | ')} -- revisa debug_edomex_lista.png.`);
     await captura(page, 'lista');
-    const html = await materia.evaluate((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 900)).catch(() => '');
-    console.log(`  (HTML del campo Materia: ${html || '?'})`);
-    const panel = await page.locator('.p-multiselect-panel, .p-dropdown-panel, .p-overlay').first().evaluate((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 600)).catch(() => '');
-    if (panel) console.log(`  (HTML del menú abierto: ${panel})`);
   }
   return hayLista;
 }
