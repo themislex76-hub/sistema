@@ -105,7 +105,12 @@ const CANDADO_FILE = path.join(__dirname, 'corriendo.lock');
 function tomarCandado() {
   try {
     const t = fs.statSync(CANDADO_FILE).mtimeMs;
-    if (Date.now() - t < 90 * 60 * 1000) return false;
+    // (1-dic, en vivo) Si la corrida anterior se cerró a mano (ventana negra cerrada), el candado se quedaba y
+    // entrar.bat no hacía nada por 90 min. Ahora: si el programa que lo dejó ya no existe, el candado no cuenta.
+    const pid = parseInt(fs.readFileSync(CANDADO_FILE, 'utf8'), 10);
+    let vivo = true;
+    if (pid) { try { process.kill(pid, 0); } catch (e) { vivo = e.code === 'EPERM'; } }
+    if (vivo && Date.now() - t < 90 * 60 * 1000) return false;
   } catch (e) { /* no existe */ }
   fs.writeFileSync(CANDADO_FILE, String(process.pid));
   return true;
