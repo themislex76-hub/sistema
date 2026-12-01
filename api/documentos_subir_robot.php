@@ -91,9 +91,13 @@ $stmt->execute([
     ':categoria' => $categoria,
 ]);
 
+// (1 dic 2026) Se toma el id ANTES del UPDATE de abajo: después del UPDATE, lastInsertId() regresa 0 y el robot
+// creía que no se había guardado (caso real Edomex: "data":{"id":0} aunque el archivo sí quedó).
+$nuevoId = (int)$pdo->lastInsertId();
+
 // Mismo motivo que documentos_upload.php: un acuerdo nuevo subido por un
 // robot es justo el tipo de novedad que el Informe Ejecutivo debe reflejar
 // -- sin este UPDATE, expedientes.actualizado_en nunca se movía con esto.
 $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $expedienteId]);
 
-respond(['id' => (int)$pdo->lastInsertId()], 201);
+respond(['id' => $nuevoId], 201);

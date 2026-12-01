@@ -91,6 +91,8 @@ async function subirAlSistema(buffer, expedienteId, nombre, categoria = 'promoci
         expediente_id: expedienteId, nombre_archivo: nombre, contenido_base64: buffer.toString('base64'), categoria,
       }, { ...hdr, maxBodyLength: Infinity, maxContentLength: Infinity });
       const d = (res.data && res.data.data) || {};
+      // Versión vieja del servidor: guardaba bien pero contestaba id 0 (201). Se cuenta como guardado.
+      if (res.data && res.data.ok && d.id === 0) return { id: -1, yaExistia: false };
       if (!d.id) console.log(`      (el sistema no confirmó el guardado de ${nombre}: ${String(typeof res.data === 'string' ? res.data : JSON.stringify(res.data)).replace(/\s+/g, ' ').slice(0, 200)})`);
       return d.id ? { id: d.id, yaExistia: !!d.ya_existia } : null;
     } catch (e) {
