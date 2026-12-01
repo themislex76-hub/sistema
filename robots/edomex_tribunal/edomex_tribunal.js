@@ -29,8 +29,6 @@ const path = require('path');
 const config = require('./config');
 
 const BASE = process.env.EDOMEX_BASE || 'https://tribunalelectronico.pjedomex.gob.mx'; // (la variable solo para pruebas)
-const PERFIL_DIR = path.join(__dirname, 'perfil_navegador');
-const SESION_FILE = path.join(__dirname, 'sesion_guardada.json'); // cookies + almacenamiento (nunca la contraseña)
 const ESTADO_FILE = path.join(__dirname, 'procesados_edomex_tribunal.json');
 const MODO_ENTRAR = process.argv.includes('--entrar');
 const MODO_SOLO_SESION = process.argv.includes('--solo-sesion');
@@ -114,15 +112,35 @@ function tomarCandado() {
 }
 function soltarCandado() { try { fs.unlinkSync(CANDADO_FILE); } catch (e) { /* nada */ } }
 
-// ---------------- sesión ----------------
-async function abrirNavegador(visible) {
+// ---------------- sesión (una por cuenta) ----------------
+// (1 dic 2026, pedido del Lic.) El robot trabaja con TODAS las cuentas guardadas en el sistema
+// ("Correo Edomex" en Mi cuenta = mismo usuario/contraseña del Tribunal Electrónico). Cada cuenta
+// tiene su propia sesión guardada en cuentas/<id>/ (el captcha se da por cuenta).
+async function obtenerCuentas() {
+  const cuentas = (await axios.get(api('edomex_correo_credenciales_listar.php'), hdr)).data.data.cuentas || [];
+  return cuentas.map((c) => ({ id: String(c.usuario_id), nombre: c.nombre, usuario: c.edomex_correo_usuario, password: c.edomex_correo_password }));
+}
+function dirCuenta(cuenta) {
+  const d = path.join(__dirname, 'cuentas', cuenta.id);
+  fs.mkdirSync(d, { recursive: true });
+  return d;
+}
+function estadoSesion(estado, cuenta) {
+  estado.cuentas = estado.cuentas || {};
+  estado.cuentas[cuenta.id] = estado.cuentas[cuenta.id] || {};
+  estado.cuentas[cuenta.id].nombre = cuenta.nombre;
+  return estado.cuentas[cuenta.id];
+}
+
+async function abrirNavegador(visible, cuenta) {
+  const dir = dirCuenta(cuenta);
   const opciones = { headless: !visible, acceptDownloads: true, viewport: { width: 1366, height: 900 } };
   let context;
-  try { context = await chromium.launchPersistentContext(PERFIL_DIR, { ...opciones, channel: 'chrome' }); }
-  catch (e) { context = await chromium.launchPersistentContext(PERFIL_DIR, opciones); }
+  try { context = await chromium.launchPersistentContext(path.join(dir, 'perfil_navegador'), { ...opciones, channel: 'chrome' }); }
+  catch (e) { context = await chromium.launchPersistentContext(path.join(dir, 'perfil_navegador'), opciones); }
   // Las cookies "de sesión" se pierden al cerrar el navegador: se vuelven a poner
   // desde sesion_guardada.json, junto con el sessionStorage del portal.
-  const guardada = cargarJson(SESION_FILE, null);
+  const guardada = cargarJson(path.join(dir, 'sesion_guardada.json'), null);
   if (guardada) {
     if (Array.isArray(guardada.cookies) && guardada.cookies.length) await context.addCookies(guardada.cookies).catch(() => {});
     await context.addInitScript((g) => {
@@ -135,114 +153,118 @@ async function abrirNavegador(visible) {
   }
   return context;
 }
-async function guardarSesion(context, page) {
+async function guardarSesion(context, page, cuenta) {
   const cookies = await context.cookies().catch(() => []);
   const almac = await page.evaluate(() => ({
     local: Object.fromEntries(Object.entries(localStorage)), session: Object.fromEntries(Object.entries(sessionStorage)),
   })).catch(() => ({ local: {}, session: {} }));
-  guardarJson(SESION_FILE, { cookies, local: almac.local, session: almac.session, guardada_en: new Date().toISOString() });
+  guardarJson(path.join(dirCuenta(cuenta), 'sesion_guardada.json'), { cookies, local: almac.local, session: almac.session, guardada_en: new Date().toISOString() });
 }
 async function estaEnLogin(page) {
   if (/\/auth\/login/i.test(page.url())) return true;
   return (await page.locator('input[type="password"]').count().catch(() => 0)) > 0;
 }
 
-async function llenarCredenciales(page) {
+async function llenarCredenciales(page, cuenta) {
   try {
-    const cuentas = (await axios.get(api('edomex_correo_credenciales_listar.php'), hdr)).data.data.cuentas || [];
-    const buscado = sinAcentos(config.tribunalCuenta || 'Lindsay');
-    const cuenta = cuentas.find((c) => sinAcentos(c.nombre).includes(buscado)) || (cuentas.length === 1 ? cuentas[0] : null);
-    if (!cuenta) {
-      console.log(`(No se encontró en el sistema la cuenta de "${config.tribunalCuenta || 'Lindsay'}" -- escriba usuario y contraseña a mano.)`);
-      return;
-    }
     const campoUsuario = page.locator('input[type="text"], input[type="email"], input[formcontrolname*="usu" i], input[name*="usu" i]').first();
     const campoPassword = page.locator('input[type="password"]').first();
     await campoUsuario.waitFor({ state: 'visible', timeout: 30000 });
-    await campoUsuario.fill(cuenta.edomex_correo_usuario);
-    await campoPassword.fill(cuenta.edomex_correo_password);
+    await campoUsuario.fill(cuenta.usuario);
+    await campoPassword.fill(cuenta.password);
     console.log(`Usuario y contraseña de ${cuenta.nombre} llenados. Falta: palomear "No soy un robot" y dar clic en INICIAR SESIÓN.`);
   } catch (e) {
-    console.log(`(No se pudieron llenar usuario y contraseña solos: ${e.message.split('\n')[0]} -- escríbalos a mano.)`);
+    console.log(`(No se pudieron llenar usuario y contraseña de ${cuenta.nombre}: ${e.message.split('\n')[0]} -- escríbalos a mano.)`);
   }
 }
 
+// ENTRAR: abre una ventana por cada cuenta cuya sesión NO esté viva (una tras otra), llena usuario y
+// contraseña, la persona da el captcha e Iniciar sesión, y en ese momento se baja lo pendiente.
 async function modoEntrar() {
-  console.log(new Date().toISOString(), 'ENTRAR: se abre la ventana del portal. Entre con usuario, contraseña y "No soy un robot".');
-  const context = await abrirNavegador(true);
-  const page = context.pages()[0] || await context.newPage();
-  await page.goto(`${BASE}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-  // (1 dic 2026, pedido del Lic.) Usuario y contraseña se llenan solos con la cuenta guardada en el
-  // sistema ("Correo Edomex" en Mi cuenta: es el MISMO usuario y contraseña del Tribunal Electrónico,
-  // confirmado por el Lic.). Por defecto la de la Lic. Lindsay (es la que ve los acuerdos); se puede
-  // cambiar con `tribunalCuenta: 'Nombre'` en config.js. El "No soy un robot" y "Iniciar sesión" los
-  // da la persona: eso NO lo hace el robot.
-  await llenarCredenciales(page);
-  console.log('Esperando a que entre (hasta 10 minutos)...');
-  let entro = false;
-  for (let i = 0; i < 600 && !entro; i++) {
-    await page.waitForTimeout(1000);
-    if (page.isClosed()) break;
-    entro = /\/dashboard/i.test(page.url()) && !(await estaEnLogin(page));
-  }
-  if (!entro) {
-    console.log('No se detectó la entrada al portal (se cerró la ventana o pasaron 10 minutos). Vuelva a abrir entrar.bat.');
-    await context.close().catch(() => {});
-    return;
-  }
-  await page.waitForTimeout(3000);
-  await guardarSesion(context, page);
+  console.log(new Date().toISOString(), 'ENTRAR: se revisa qué cuentas necesitan entrar al portal.');
   const estado = cargarJson(ESTADO_FILE, {});
-  estado.sesion = { inicio: new Date().toISOString(), ultimaVezViva: new Date().toISOString(), avisadoVencida: false,
-    historial: (estado.sesion && estado.sesion.historial) || [] };
-  guardarJson(ESTADO_FILE, estado);
-  console.log('Sesión guardada. (2) Ahora mismo se revisan y bajan las promociones nuevas -- NO cierre la ventana del portal.');
-  let resumen = 'Sesión iniciada a mano (entrar.bat).';
-  try { resumen += ' ' + await revisarPromociones(context, page, estado); }
-  catch (e) { console.log('Error revisando promociones: ' + e.message); resumen += ' Error en promociones: ' + e.message; await captura(page, 'error'); }
-  await guardarSesion(context, page).catch(() => {});
-  console.log('LISTO: sesión guardada y promociones revisadas. Ya puede cerrar la ventana.');
-  await reportarHeartbeat(true, resumen);
-  await context.close().catch(() => {});
+  const cuentas = await obtenerCuentas();
+  if (!cuentas.length) { console.log('No hay cuentas de "Correo Edomex" guardadas en el sistema (Mi cuenta).'); return; }
+  let entraron = 0;
+  for (const cuenta of cuentas) {
+    const viva = await revisarSesion(estado, cuenta, { sinAviso: true });
+    if (!viva.vencida) {
+      console.log(`  ${cuenta.nombre}: su sesión sigue viva, no hace falta entrar.`);
+      await viva.context.close().catch(() => {});
+      continue;
+    }
+    console.log(`  ${cuenta.nombre}: se abre la ventana del portal para entrar.`);
+    const context = await abrirNavegador(true, cuenta);
+    const page = context.pages()[0] || await context.newPage();
+    await page.goto(`${BASE}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+    // Usuario y contraseña salen del sistema; el "No soy un robot" e "Iniciar sesión" los da la
+    // persona: eso NO lo hace el robot.
+    await llenarCredenciales(page, cuenta);
+    console.log('  Esperando a que entre (hasta 10 minutos)...');
+    let entro = false;
+    for (let i = 0; i < 600 && !entro; i++) {
+      await page.waitForTimeout(1000);
+      if (page.isClosed()) break;
+      entro = /\/dashboard/i.test(page.url()) && !(await estaEnLogin(page));
+    }
+    if (!entro) {
+      console.log(`  ${cuenta.nombre}: no se detectó la entrada (se cerró la ventana o pasaron 10 minutos). Se sigue con la siguiente cuenta.`);
+      await context.close().catch(() => {});
+      continue;
+    }
+    await page.waitForTimeout(3000);
+    await guardarSesion(context, page, cuenta);
+    const ses = estadoSesion(estado, cuenta);
+    Object.assign(ses, { inicio: new Date().toISOString(), ultimaVezViva: new Date().toISOString(), avisadoVencida: false });
+    guardarJson(ESTADO_FILE, estado);
+    entraron++;
+    console.log(`  Sesión de ${cuenta.nombre} guardada. Ahora mismo se revisa y baja lo nuevo -- NO cierre la ventana del portal.`);
+    try { await revisarPromociones(context, page, estado, cuenta); }
+    catch (e) { console.log('  Error revisando el Árbol: ' + e.message); await captura(page, 'error'); }
+    await guardarSesion(context, page, cuenta).catch(() => {});
+    await context.close().catch(() => {});
+  }
+  console.log(`LISTO: ${entraron} cuenta(s) entraron y se revisaron. Ya puede cerrar la ventana.`);
+  await reportarHeartbeat(true, `entrar.bat: ${entraron} cuenta(s) entraron.`);
 }
 
-// Revisa la sesión. Regresa {context, page} si sigue viva, o null si venció.
-async function revisarSesion(estado) {
-  const context = await abrirNavegador(false);
+// Revisa la sesión de UNA cuenta. Regresa {context, page, dur} si sigue viva, o {vencida, dur}.
+async function revisarSesion(estado, cuenta, { sinAviso = false } = {}) {
+  const ses = estadoSesion(estado, cuenta);
+  if (!ses.inicio) return { vencida: true, nunca: true, dur: '0' };
+  const context = await abrirNavegador(false, cuenta);
   const page = context.pages()[0] || await context.newPage();
   await page.goto(`${BASE}/dashboard/inicio`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(3000);
-  // (1) "Mantener viva": además se abre Expediente Electrónico, que sí consulta al portal (como si
+  // "Mantener viva": además se abre Expediente Electrónico, que sí consulta al portal (como si
   // alguien usara la pestaña); solo abrir el Inicio podría no contar como actividad.
   if (!(await estaEnLogin(page))) {
     await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(2000);
   }
-  const ses = estado.sesion || {};
   if (await estaEnLogin(page)) {
     const dur = ses.inicio && ses.ultimaVezViva ? horas(new Date(ses.ultimaVezViva) - new Date(ses.inicio)) : '?';
-    console.log(`SESIÓN VENCIDA: el portal pide entrar otra vez. La sesión anterior duró al menos ${dur} h `
-      + `(entró ${ses.inicio || '?'}, última vez viva ${ses.ultimaVezViva || '?'}).`);
-    if (!ses.avisadoVencida) {
-      const ok = await avisarCelular('Edomex: volver a entrar al Tribunal Electrónico',
-        `La sesión del robot de Edomex venció (duró al menos ${dur} h). Abra entrar.bat en la carpeta del robot y entre al portal una vez.`);
-      if (ok) {
-        ses.avisadoVencida = true;
-        ses.historial = [...(ses.historial || []), { inicio: ses.inicio, ultimaVezViva: ses.ultimaVezViva, horasAlMenos: dur }].slice(-30);
+    if (!sinAviso) {
+      console.log(`  ${cuenta.nombre}: SESIÓN VENCIDA. Duró al menos ${dur} h (entró ${ses.inicio}, última vez viva ${ses.ultimaVezViva}).`);
+      if (!ses.avisadoVencida) {
+        const ok = await avisarCelular(`Edomex: volver a entrar (${cuenta.nombre})`,
+          `Venció la sesión del Tribunal Electrónico de ${cuenta.nombre} (duró al menos ${dur} h). Abra entrar.bat en la carpeta del robot: llena solo usuario y contraseña; usted da "No soy un robot" e Iniciar sesión.`);
+        if (ok) {
+          ses.avisadoVencida = true;
+          ses.historial = [...(ses.historial || []), { inicio: ses.inicio, ultimaVezViva: ses.ultimaVezViva, horasAlMenos: dur }].slice(-30);
+        }
       }
-      estado.sesion = ses;
       guardarJson(ESTADO_FILE, estado);
+      await captura(page, `sesion_vencida_${cuenta.id}`);
     }
-    await captura(page, 'sesion_vencida');
     await context.close().catch(() => {});
     return { vencida: true, dur };
   }
   ses.ultimaVezViva = new Date().toISOString();
-  estado.sesion = ses;
   guardarJson(ESTADO_FILE, estado);
-  await guardarSesion(context, page);
-  const dur = ses.inicio ? horas(Date.now() - new Date(ses.inicio)) : '?';
-  console.log(`Sesión viva (lleva ${dur} h desde que se entró con entrar.bat).`);
+  await guardarSesion(context, page, cuenta);
+  const dur = horas(Date.now() - new Date(ses.inicio));
+  console.log(`  ${cuenta.nombre}: sesión viva (lleva ${dur} h).`);
   return { context, page, dur };
 }
 
@@ -530,7 +552,7 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
   return r;
 }
 
-async function revisarPromociones(context, page, estado) {
+async function revisarPromociones(context, page, estado, cuenta) {
   const expedientes = (await axios.get(api('expedientes_monitorear.php'), hdr)).data.data.expedientes;
   const porNumero = new Map();
   for (const e of expedientes) {
@@ -540,7 +562,7 @@ async function revisarPromociones(context, page, estado) {
     if (!porNumero.has(k)) porNumero.set(k, []);
     porNumero.get(k).push(e);
   }
-  console.log(`${[...porNumero.values()].flat().length} expediente(s) de Edomex en el sistema.`);
+  console.log(`  [${cuenta.nombre}] ${[...porNumero.values()].flat().length} expediente(s) de Edomex en el sistema.`);
   let existentes = new Set();
   try {
     const d = (await axios.get(api('robot_avisos_sin_pdf.php'), { ...hdr, params: { fuente: 'edomex_local' } })).data.data || {};
@@ -592,26 +614,37 @@ async function main() {
 
 async function main2() {
   if (MODO_ENTRAR) return modoEntrar();
-  console.log(new Date().toISOString(), MODO_SOLO_SESION ? 'Mantener viva la sesión (Edomex)...' : 'Iniciando robot del Tribunal Electrónico Edomex...');
+  console.log(new Date().toISOString(), MODO_SOLO_SESION ? 'Mantener vivas las sesiones (Edomex)...' : 'Iniciando robot del Tribunal Electrónico Edomex...');
   const estado = cargarJson(ESTADO_FILE, {});
-  if (!estado.sesion || !estado.sesion.inicio) {
-    console.log('Todavía no se ha entrado nunca con entrar.bat -- abra entrar.bat y entre al portal una vez.');
-    await reportarHeartbeat(false, 'Falta entrar una vez con entrar.bat');
+  const cuentas = await obtenerCuentas();
+  if (!cuentas.length) {
+    console.log('No hay cuentas de "Correo Edomex" guardadas en el sistema (Mi cuenta) -- nada que revisar.');
+    if (!MODO_SOLO_SESION) await reportarHeartbeat(false, 'Sin cuentas guardadas');
     return;
   }
-  const s = await revisarSesion(estado);
-  if (s.vencida) { await reportarHeartbeat(false, `Sesión vencida (duró al menos ${s.dur} h). Abrir entrar.bat.`); return; }
-  let resumen = `Sesión viva (${s.dur} h).`;
-  if (!MODO_SOLO_SESION) {
-    try { resumen += ' ' + await revisarPromociones(s.context, s.page, estado); }
-    catch (e) { console.log('Error revisando promociones: ' + e.message); resumen += ' Error en promociones: ' + e.message; await captura(s.page, 'error'); }
-    await guardarSesion(s.context, s.page).catch(() => {});
+  const partes = [];
+  let vencidas = 0;
+  for (const cuenta of cuentas) {
+    const s = await revisarSesion(estado, cuenta);
+    if (s.vencida) {
+      vencidas++;
+      partes.push(s.nunca ? `${cuenta.nombre}: falta entrar con entrar.bat` : `${cuenta.nombre}: sesión vencida`);
+      if (s.nunca && !MODO_SOLO_SESION) console.log(`  ${cuenta.nombre}: todavía no se ha entrado nunca con entrar.bat.`);
+      continue;
+    }
+    let resumen = `${cuenta.nombre}: viva ${s.dur} h`;
+    if (!MODO_SOLO_SESION) {
+      try { resumen += ', ' + await revisarPromociones(s.context, s.page, estado, cuenta); }
+      catch (e) { console.log('Error revisando el Árbol: ' + e.message); resumen += ', error: ' + e.message; await captura(s.page, 'error'); }
+      await guardarSesion(s.context, s.page, cuenta).catch(() => {});
+    }
+    await s.context.close().catch(() => {});
+    partes.push(resumen);
   }
-  await s.context.close().catch(() => {});
+  const resumen = partes.join(' | ');
   console.log('Listo. ' + resumen);
-  // El "mantener viva" (cada 20 min) no reporta al panel cuando todo está bien, para no tapar el
-  // resumen de la corrida grande; solo reporta si la sesión venció (arriba).
-  if (!MODO_SOLO_SESION) await reportarHeartbeat(true, resumen);
+  // El "mantener viva" (cada 20 min) solo reporta al panel si alguna sesión venció.
+  if (!MODO_SOLO_SESION || vencidas) await reportarHeartbeat(vencidas === 0, resumen);
 }
 
 main().catch(async (err) => {
