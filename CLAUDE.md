@@ -337,7 +337,10 @@ data:, JSON base64, imagen, visor, descarga): 6/6. **FUNCIONA en vivo (1-dic 02:
 Expediente Electrónico → materia LABORAL → Tribunal (Ecatepec 3, Tlalnepantla 22, Naucalpan 20) → expediente → "Árbol" con
 "DD/MM/AAAA -- [N/AAAA-PROMOCIÓN] ..." y sus acuerdos colgando ("[N/AAAA-ACUERDO]"), audiencias; visor con selector "Documento N"
 (varios archivos) y botón de descarga. **Login con reCAPTCHA: NO se brinca.** Propuesta: sesión guardada (el Lic. entra 1 vez en la
-ventana del robot; push cuando expire). Pendiente: el Lic. prueba si la sesión sobrevive a cerrar Chrome (sin "Salir").
+ventana del robot; push cuando expire). La sesión SÍ sobrevive a cerrar y abrir Chrome (1-dic). El Lic. NO quiere
+que se brinque el captcha (se le explicó que no se hace). **Decisión 1-dic: primero medir cuánto dura la sesión** (el Lic. revisa
+cada mañana si entra directo y avisa el día que le pida login); después se decide si se programa el robot. Pendiente también:
+confirmar si la fecha junto a "[N/AAAA-PROMOCIÓN]" en el Árbol es la de presentación.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
