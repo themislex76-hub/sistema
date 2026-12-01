@@ -1,0 +1,11 @@
+{
+  "name": "robot-edomex-tribunal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Robot del Tribunal Electrónico del PJEdomex: baja las promociones de las partes con una sesión guardada (el captcha lo resuelve el Lic. a mano con entrar.bat).",
+  "main": "edomex_tribunal.js",
+  "dependencies": {
+    "axios": "^1.7.7",
+    "playwright": "^1.47.0"
+  }
+}

@@ -339,7 +339,15 @@ Expediente Electrónico → materia LABORAL → Tribunal (Ecatepec 3, Tlalnepant
 (varios archivos) y botón de descarga. **Login con reCAPTCHA: NO se brinca.** Propuesta: sesión guardada (el Lic. entra 1 vez en la
 ventana del robot; push cuando expire). La sesión SÍ sobrevive a cerrar y abrir Chrome (1-dic). El Lic. NO quiere
 que se brinque el captcha (se le explicó que no se hace). **Decisión 1-dic: primero medir cuánto dura la sesión** (el Lic. revisa
-cada mañana si entra directo y avisa el día que le pida login); después se decide si se programa el robot. Pendiente también:
+cada mañana si entra directo y avisa el día que le pida login); después se decide si se programa el robot.
+**Robot hecho (1-dic, OK del Lic. "trabájala en lo que vemos eso"):** `robots/edomex_tribunal/` (entrar.bat = el Lic. entra a mano
+en ventana visible, se guarda sesión en perfil_navegador + sesion_guardada.json [en .gitignore]; run_diario.bat = revisa sesión y
+baja promociones). Sesión vencida → UN push a admins vía `api/robot_aviso.php` (nuevo) y heartbeat ok=0; anota horas que duró.
+Nombre `Promocion_EDOMEX_<N-AAAA>_arbol_DD-MM-AAAA_doc_K_de_N_Exp_X.pdf`: la fecha `_arbol_` NO la usa el sistema hasta que el Lic.
+confirme que es la de presentación (entonces agregar `arbol` al regex de `promocion_fecha_presentacion()`). Solo PROMOCIÓN (acuerdos
+siguen por correo). Viejas (>15 días) con tope 5 min por corrida. Cruce: número + región (Ecatepec / Tlalnepantla-Naucalpan) +
+ordinal si hay duplicado. `edomex_tribunal` agregado a robot_heartbeat.php y ROBOTS_DEF. Probado con portal simulado (sesión viva,
+vencida con un solo aviso, Árbol, 2 documentos, sin repetir). Falta: instalar en la PC, entrar.bat, 1a corrida en vivo y schtasks. Pendiente también:
 confirmar si la fecha junto a "[N/AAAA-PROMOCIÓN]" en el Árbol es la de presentación.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
