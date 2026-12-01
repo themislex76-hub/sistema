@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=173`, `sw.js ela-shell-v97`). Manda los 3 archivos.
+  (hoy `app.js?v=174`, `sw.js ela-shell-v98`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -223,7 +223,10 @@ del expediente) + push a las **8:00** con los acuerdos de AYER al socio (abogado
 llega igual "No hubo acuerdos ese día" (pedido del Lic.). Cuenta la FECHA DE PUBLICACIÓN O DICTADO (no cuando el robot lo bajó, para que lo
 viejo que bajan los robots no salga): avisos_boletin no descartados con `fecha_publicacion` o `ia_fecha_acuerdo` = ese día + documentos
 `acuerdo` sin aviso con `ia_fecha_acuerdo` o `_dictado_DD-MM-AAAA_` (Edomex Tribunal; varios archivos = 1). `api/acuerdos_dia_helpers.php`,
-`acuerdos_dia_list.php`, `cron_acuerdos_del_dia.php` (`?forzar=1`, `?fecha=`). Pruebas: `php scripts/pruebas_acuerdos_dia.php` (14).
+`acuerdos_dia_list.php`, `cron_acuerdos_del_dia.php` (`?forzar=1`, `?fecha=`). Pruebas: `php scripts/pruebas_acuerdos_dia.php` (23). **Candados para que nada se pase (1-dic, OK del Lic.):** `acuerdos_atrasados()` = lo que ENTRÓ
+en la ventana del resumen ($fecha 08:00 a $fecha+1 08:00) con fecha ANTERIOR (solo últimos 15 días, para no meter lo viejo que bajan los robots)
+→ "⚠️ LLEGÓ TARDE", o sin ninguna fecha → "⚠️ SIN FECHA"; van al principio del push (título con conteo) y en rojo arriba del panel. Que el
+aviso llegue TODOS los días (aunque vacío) es la alarma de que el cron corrió. 1-dic: 0 avisos sin fecha en la base.
 Zip SUBIDO y panel visto en el Tablero (1-dic). **Cron `0 8 * * *` CREADO en Ferozo 1-dic.** Prueba `?forzar=1` (1-dic): "Acuerdos del 2026-11-30: 0. Usuarios avisados: 3" y es correcto (último aviso en avisos_boletin creado 26-nov, acuerdos del 23-25 nov; el Lic. no ubica acuerdos del 26 al 30-nov). push_debug.log: 17:04 usuario 1 OK (FCM), usuario 2 OK (Apple x2), usuario 4 "sin suscripciones"; el Lic. dice que no lo vio aunque Google lo aceptó (la prueba de 17:06 sí le llegó; posible cambio de sw.js v97 en ese momento). Revisar mañana 8:00 que sí llegue. Push llega con RETRASO en Android (2a prueba llegó minutos después) -> `push_helpers.php` manda todos los avisos con urgency high y TTL 1 día (OK del Lic. 1-dic; SUBIDO y probado: llegó inmediato). Usuario 4 = probablemente Cristian (dicho por el Lic.); aún no entra al sistema: cuando entre, que active notificaciones en su celular. Ofrecido selector de fecha en el panel (sin respuesta).
 **Búsqueda con IA en Expedientes (29-nov, decisión del Lic.):** la IA recibe por expediente datos capturados + términos y
 audiencias (misma lista de Términos por desahogar; nunca calcula plazos) + otras fechas agendadas + acción sugerida y urgencia del

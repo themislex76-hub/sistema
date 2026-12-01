@@ -22,6 +22,8 @@ if (empty($_GET['forzar']) && is_file($marca) && trim((string)file_get_contents(
 $pdo = db();
 $admins = array_map('intval', $pdo->query("SELECT id FROM usuarios WHERE rol = 'administrador' AND activo = 1")->fetchAll(PDO::FETCH_COLUMN));
 $acuerdos = acuerdos_del_dia($pdo, $fecha, null);
+// Lo que se escaparía (llegó tarde o sin fecha) va AL PRINCIPIO del aviso, para que no se pierda.
+$atrasados = acuerdos_atrasados($pdo, $fecha, null);
 $dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 $etiqueta = $dias[(int)date('w', strtotime($fecha))] . ' ' . date('d/m/Y', strtotime($fecha));
 
@@ -31,7 +33,7 @@ foreach ($admins as $uid) $porUsuario[$uid] = [];
 $socios = $pdo->query("SELECT DISTINCT u.id FROM usuarios u JOIN expedientes e ON (e.abogado_id = u.id OR e.abogado_id_2 = u.id)
                        WHERE u.activo = 1")->fetchAll(PDO::FETCH_COLUMN);
 foreach ($socios as $uid) $porUsuario[(int)$uid] = $porUsuario[(int)$uid] ?? [];
-foreach ($acuerdos as $a) {
+foreach (array_merge($atrasados, $acuerdos) as $a) {
     $linea = acuerdos_dia_linea($a);
     $destinos = array_unique(array_filter(array_merge([$a['abogado_id'], $a['abogado_id_2']], $admins)));
     foreach ($destinos as $uid) $porUsuario[(int)$uid][] = $linea;
@@ -40,7 +42,8 @@ foreach ($acuerdos as $a) {
 $enviados = 0;
 foreach ($porUsuario as $uid => $lineas) {
     if ($lineas) {
-        $titulo = 'Acuerdos del ' . $etiqueta . ' (' . count($lineas) . ')';
+        $nAtr = count(array_filter($lineas, fn($l) => str_starts_with($l, '⚠️')));
+        $titulo = 'Acuerdos del ' . $etiqueta . ' (' . count($lineas) . ')' . ($nAtr ? ' ⚠️ ' . $nAtr . ' llegaron tarde/sin fecha' : '');
         $cuerpo = push_armar_cuerpo($lineas);
     } else {
         $titulo = 'Acuerdos del ' . $etiqueta;
@@ -50,4 +53,4 @@ foreach ($porUsuario as $uid => $lineas) {
     $enviados++;
 }
 if (empty($_GET['fecha'])) file_put_contents($marca, $hoy);
-echo "Acuerdos del $fecha: " . count($acuerdos) . ". Usuarios avisados: $enviados.\n";
+echo "Acuerdos del $fecha: " . count($acuerdos) . ". Llegaron tarde o sin fecha: " . count($atrasados) . ". Usuarios avisados: $enviados.\n";

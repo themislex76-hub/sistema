@@ -5411,18 +5411,27 @@ function terminosHTML(){
 // día (no la fecha en que el robot los bajó). La lista la arma el servidor (api/acuerdos_dia_helpers.php),
 // la misma del aviso al celular de las 8:00 (cron_acuerdos_del_dia.php). Por omisión muestra AYER.
 // ---------------------------------------------------------------
-let ACUERDOS_DIA = {fecha:'', acuerdos:[], cual:'ayer'};
+let ACUERDOS_DIA = {fecha:'', acuerdos:[], atrasados:[], cual:'ayer'};
 function fechaISOLocal(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 async function loadAcuerdosDia(cual){
-  if(!CURRENT_USER || CURRENT_USER.role === 'cliente'){ ACUERDOS_DIA = {fecha:'', acuerdos:[], cual:'ayer'}; return; }
+  if(!CURRENT_USER || CURRENT_USER.role === 'cliente'){ ACUERDOS_DIA = {fecha:'', acuerdos:[], atrasados:[], cual:'ayer'}; return; }
   cual = cual || ACUERDOS_DIA.cual || 'ayer';
   const d = new Date(); if(cual === 'ayer') d.setDate(d.getDate() - 1);
   const fecha = fechaISOLocal(d);
-  try{ const r = await api('GET', 'acuerdos_dia_list.php?fecha=' + fecha); ACUERDOS_DIA = {fecha, acuerdos: r.acuerdos || [], cual}; }
-  catch(e){ ACUERDOS_DIA = {fecha, acuerdos:[], cual}; }
+  try{ const r = await api('GET', 'acuerdos_dia_list.php?fecha=' + fecha); ACUERDOS_DIA = {fecha, acuerdos: r.acuerdos || [], atrasados: r.atrasados || [], cual}; }
+  catch(e){ ACUERDOS_DIA = {fecha, acuerdos:[], atrasados:[], cual}; }
 }
 function acuerdosDiaPanelHTML(){
   const lista = ACUERDOS_DIA.acuerdos || [];
+  const atr = ACUERDOS_DIA.atrasados || [];
+  const atrHTML = atr.length ? `
+    <div style="margin-bottom:10px; padding:8px 10px; border-radius:6px; background:var(--red-bg, #fdecea); border-left:5px solid var(--red, #b42318);">
+      <div style="font-weight:700; font-size:13px; color:var(--red, #b42318); margin-bottom:6px;">⚠️ Llegaron tarde o sin fecha (${atr.length}) — revisar</div>
+      ${atr.map(a=>`<div data-acuerdo-abrir="${a.expediente_id}" style="cursor:pointer; font-size:12.5px; margin-bottom:5px;">
+        <b>Exp. ${escapeHTML(a.exp || String(a.expediente_id))}</b> ${escapeHTML(a.actor || '')} · ${escapeHTML(a.fuente)} ·
+        ${a.motivo === 'sin_fecha' ? '<b>SIN FECHA</b>' : 'del ' + escapeHTML(fmtDate(a.fecha)) + ' (llegó tarde)'}<br>
+        <span style="color:var(--gray);">${escapeHTML(String(a.resumen || '').slice(0, 300))}</span></div>`).join('')}
+    </div>` : '';
   const btn = (c, txt)=> `<button class="btn ${ACUERDOS_DIA.cual===c?'':'secondary'}" data-acuerdos-dia="${c}" style="padding:4px 10px; font-size:12px;">${txt}</button>`;
   const filas = lista.map(a=>`
     <div data-acuerdo-abrir="${a.expediente_id}" style="display:flex; gap:12px; align-items:flex-start; padding:9px 12px; margin-bottom:8px; border-left:5px solid var(--navy, #1f2a44); background:var(--bg-soft, #f6f4ef); border-radius:6px; cursor:pointer;">
@@ -5441,8 +5450,9 @@ function acuerdosDiaPanelHTML(){
     <div class="panel-head"><h3>📄 Acuerdos del ${ACUERDOS_DIA.fecha ? escapeHTML(fmtDate(ACUERDOS_DIA.fecha)) : 'día'}</h3>
       <span style="display:flex; gap:6px; align-items:center;">${btn('ayer','Ayer')}${btn('hoy','Hoy')}<span class="count">${lista.length}</span></span></div>
     <div class="panel-body">
+      ${atrHTML}
       ${filas || '<div class="empty">No hubo acuerdos ese día.</div>'}
-      <div style="font-size:11.5px; color:var(--gray); margin-top:6px;">Cuenta la fecha de publicación o de dictado del acuerdo (no cuando lo bajó el robot). Cada mañana a las 8:00 llega al celular el resumen del día anterior.</div>
+      <div style="font-size:11.5px; color:var(--gray); margin-top:6px;">Cuenta la fecha de publicación o de dictado del acuerdo (no cuando lo bajó el robot). Cada mañana a las 8:00 llega al celular el resumen del día anterior; arriba, en rojo, lo que entró al sistema con fecha anterior (llegó tarde) o sin fecha, para que nada se pase.</div>
     </div>
   </div>`;
 }

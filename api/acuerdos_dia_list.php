@@ -11,4 +11,4 @@ $fecha = (string)($_GET['fecha'] ?? '');
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) $fecha = date('Y-m-d', strtotime('-1 day'));
 $pdo = db();
 $uid = $user['rol'] === 'administrador' ? null : (int)$user['id'];
-respond(['fecha' => $fecha, 'acuerdos' => acuerdos_del_dia($pdo, $fecha, $uid)]);
+respond(['fecha' => $fecha, 'acuerdos' => acuerdos_del_dia($pdo, $fecha, $uid), 'atrasados' => acuerdos_atrasados($pdo, $fecha, $uid)]);
