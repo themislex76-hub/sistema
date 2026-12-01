@@ -385,7 +385,10 @@ del menú y da clic real al `li` que CONTENGA LABORAL; si falla, log con renglon
 [LABORAL] pero tras BUSCAR no sale la lista. Agregado: Región a TODAS si no lo dice, BUSCAR con clic real, log de región/botón/
 respuesta del portal. Pedida al Lic. la captura debug_edomex_lista.png. 6a corrida: [LABORAL] + región "TODAS" + BUSCAR →
 "No se pudo localizar información". Hipótesis: las regiones se recargan al cambiar materia; ahora espera networkidle, vuelve a
-ESCOGER TODAS de la lista (clic real) y BUSCAR, 2 vueltas; log con opciones de región y respuesta.
+ESCOGER TODAS de la lista (clic real) y BUSCAR, 2 vueltas; log con opciones de región y respuesta. 7a corrida: igual ("No se pudo
+localizar información"; el panel de Región no muestra opciones). Cambio de táctica: log "[diagnóstico red al BUSCAR]" (xhr/fetch:
+método, url, datos enviados, inicio de respuesta) para ver la API del portal y quizá pedir la lista directo; pedidas al Lic. fotos de
+su búsqueda a mano (antes y después de Buscar).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

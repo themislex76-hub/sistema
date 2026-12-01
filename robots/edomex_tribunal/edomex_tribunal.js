@@ -512,6 +512,19 @@ async function abrirListaLaboral(page) {
     await page.waitForTimeout(1000);
     return `opciones región: [${textos.slice(0, 8).join(', ')}] → "${await txtRegion()}"`;
   };
+  // (1 dic 2026) Diagnóstico: qué le pide la página a su servidor al dar BUSCAR (para comparar con la búsqueda a
+  // mano y, si conviene, pedir la lista directo). Solo método, dirección, datos enviados y el inicio de la respuesta;
+  // nunca las cookies ni el token.
+  const red = [];
+  const verPeticion = async (resp) => {
+    try {
+      const rq = resp.request();
+      if (!['xhr', 'fetch'].includes(rq.resourceType())) return;
+      const cuerpo = (await resp.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+      red.push(`${rq.method()} ${rq.url().replace(BASE, '').slice(0, 160)} datos=${(rq.postData() || '').slice(0, 300)} → ${resp.status()} ${cuerpo}`);
+    } catch (e) { /* nada */ }
+  };
+  page.on('response', verPeticion);
   let respuesta = '';
   for (let vuelta = 1; vuelta <= 2 && fichasFinal.includes('LABORAL'); vuelta++) {
     pasos.push(`vuelta ${vuelta}: ${await escogerTodas()}`);
@@ -524,6 +537,8 @@ async function abrirListaLaboral(page) {
     pasos.push(`BUSCAR vuelta ${vuelta}: ${respuesta ? `"${respuesta.replace(/\s+/g, ' ').slice(0, 120)}"` : 'sin respuesta'}`);
     await esperarYCerrarAdvertencias(page);
   }
+  page.off('response', verPeticion);
+  if (red.length) console.log(`  [diagnóstico red al BUSCAR] ${red.slice(0, 12).join(' || ')}`);
   const hayLista = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
   if (!hayLista) {
     console.log(`  AVISO: no apareció la lista de Tribunales laborales. Pasos: ${pasos.join(' | ')} -- revisa debug_edomex_lista.png.`);
