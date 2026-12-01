@@ -434,7 +434,8 @@ Promociones en Documentos ya 181. **schtasks CREADAS 1-dic:** "Expertos Edomex T
 "... Mantener Sesion" cada 20 min. **FUNCIONA COMPLETO (corrida 21:27Z, php subido):** 32 archivos guardados, 0 fallas, "Guardado en Documentos" en todos (841: 27,
 incluida una promoción de 17 documentos; 824: 4; 628: acuerdo nuevo 23-11). Lo viejo que falta (747, 1734, 1296, 1132, 780, 628) se completa
 solo en las corridas programadas. Pendiente: vigilar el costo de IA por leer tantos PDF viejos (bitácora de gasto) y que llegue el push
-"Edomex: volver a entrar" cuando venza la sesión.
+"Edomex: volver a entrar" cuando venza la sesión. Ideas ofrecidas al Lic. (1-dic, sin decidir): avisos de promoción de contraparte también para Edomex,
+quitar la cuenta Administrador del robot (sus 44 no están en el sistema), revisar gasto de IA y ventas del bot.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
