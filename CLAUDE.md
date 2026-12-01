@@ -32,7 +32,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
-  081 (`recordatorios_pago_cliente`) DADA 1-dic, falta que la corra. Siguiente libre: 082.**
+  081 (`recordatorios_pago_cliente`) corrida 1-dic. Siguiente libre: 082.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (323 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -282,7 +282,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
-- **Bot, revisión del 30-nov (1-dic, OK del Lic., HECHO, falta subir):** zip con `api/ia_helpers.php`, `api/horas_extra_calculadora.php` (nuevo),
+- **Bot, revisión del 30-nov (1-dic, OK del Lic., SUBIDO 1-dic con la 081 corrida):** zip con `api/ia_helpers.php`, `api/horas_extra_calculadora.php` (nuevo),
   `api/cron_recordatorio_pago_pendiente.php`, `api/cron_revisar_conversaciones_bot.php` + migración 081 (correrla ANTES de subir).
   (a) la revisión ya no marca "sin respuesta" a quien escribió fuera de horario (`ia_revision_quitar_sin_respuesta_fuera_horario()`);
   (c) herramienta `programar_recordatorio_pago` + envío en el cron de pago pendiente (*/10, ya en Ferozo): dentro de 24 h texto
