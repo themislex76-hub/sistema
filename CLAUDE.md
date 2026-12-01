@@ -405,7 +405,8 @@ portal caduca cada 30 min y lo renueva solo), diagnóstico de red solo si falla.
 "No cuentas con permisos para la carpeta judicial" (y `api/archivados?...&cveSistema=30` → 500). Hipótesis: la página guarda la
 materia CIVIL en otro lado (encabezado o memoria). Se agregó diagnóstico: un expediente de la lista tal como lo manda el portal,
 encabezados de las peticiones al abrir (sin token/cookies) y memoria de la página (localStorage/sessionStorage sin tokens); y se
-corrige cualquier encabezado "materia"=1. Admin: sus 44 son asuntos 2021-2025 que no están en el sistema (preguntado al Lic.).
+corrige cualquier encabezado "materia"=1. Admin: sus 44 NO están en el sistema (confirmado por el Lic. 1-dic: se ignoran). Lindsay: el Lic. dice que ALGUNOS de los 16 "no están"
+sí están en el sistema -> el log ahora dice con qué Tribunal/número está capturado cada uno que no cruzó (falla de cruce por región/formato).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

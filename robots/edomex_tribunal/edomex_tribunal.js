@@ -911,6 +911,11 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
 async function revisarPromociones(context, page, estado, cuenta) {
   const expedientes = (await axios.get(api('expedientes_monitorear.php'), hdr)).data.data.expedientes;
   const porNumero = new Map();
+  // Todos los del sistema por número (sin filtrar por región), para explicar en el log por qué uno no cruzó.
+  const todosPorNumero = new Map();
+  for (const e of expedientes) {
+    if (e.exp) { const k0 = normalizeExp(e.exp); if (!todosPorNumero.has(k0)) todosPorNumero.set(k0, []); todosPorNumero.get(k0).push(e); }
+  }
   for (const e of expedientes) {
     if (e.es_federal || !e.exp) continue;
     if (!regionDe(`${e.tribunal || ''} ${e.junta || ''}`)) continue;
@@ -936,7 +941,12 @@ async function revisarPromociones(context, page, estado, cuenta) {
     if (!(await abrirListaLaboral(page))) break;
     const numeros = await expedientesDeTribunal(page, tribunal);
     const nuestros = numeros.filter((n) => buscarEnSistema(porNumero, n, tribunal));
-    const ajenos = numeros.filter((n) => !nuestros.includes(n));
+    // (1-dic, el Lic.: "algunos de esos sí están en sistema") Si el número existe en el sistema pero no cruzó,
+    // se dice con qué Tribunal está capturado ahí, para ver si falta la región o el número viene distinto.
+    const ajenos = numeros.filter((n) => !nuestros.includes(n)).map((n) => {
+      const otros = todosPorNumero.get(normalizeExp(n)) || [];
+      return otros.length ? `${n} (SÍ está en el sistema como "${otros.map((o) => `${o.exp} | ${o.tribunal || o.junta || 'sin tribunal'}${o.es_federal ? ' | federal' : ''}`).join(' / ')}")` : n;
+    });
     console.log(`  ${tribunal}: ${numeros.length} expediente(s) en el portal, ${nuestros.length} en el sistema.`
       + (ajenos.length ? ` No están en el sistema: ${ajenos.slice(0, 25).join(', ')}${ajenos.length > 25 ? '…' : ''}.` : ''));
     for (const numero of nuestros) {
