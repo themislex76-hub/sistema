@@ -332,7 +332,12 @@ pestaña nueva (lo más probable: POST a la ventana y Chromium lo baja), espera 
 (`extraerArchivoBase64()`: JVBERi0 / 9j / iVBOR) en el HTML de la pestaña y en TODAS las respuestas tras el clic (JSON envuelto);
 diagnóstico con onclick del link y lista de respuestas. Probado con 6 casos simulados (POST a ventana, document.write con
 data:, JSON base64, imagen, visor, descarga): 6/6. **FUNCIONA en vivo (1-dic 02:32Z):** 1139/2026-1 guardó sus 3 adjuntos
-(PDF 0.2/0.7/0.1 MB), 0 fallas. Siguiente: Edomex correo (pedir capturas).
+(PDF 0.2/0.7/0.1 MB), 0 fallas.
+**Edomex (1-dic, capturas del Lic.):** las promociones están en el portal Tribunal Electrónico (tribunalelectronico.pjedomex.gob.mx):
+Expediente Electrónico → materia LABORAL → Tribunal (Ecatepec 3, Tlalnepantla 22, Naucalpan 20) → expediente → "Árbol" con
+"DD/MM/AAAA -- [N/AAAA-PROMOCIÓN] ..." y sus acuerdos colgando ("[N/AAAA-ACUERDO]"), audiencias; visor con selector "Documento N"
+(varios archivos) y botón de descarga. **Login con reCAPTCHA: NO se brinca.** Propuesta: sesión guardada (el Lic. entra 1 vez en la
+ventana del robot; push cuando expire). Pendiente: el Lic. prueba si la sesión sobrevive a cerrar Chrome (sin "Salir").
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
