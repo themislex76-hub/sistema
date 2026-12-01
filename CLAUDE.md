@@ -369,7 +369,8 @@ el mismo). Probado con 2 cuentas simuladas. 1a prueba en vivo (1-dic): la cuenta
 networkidle, solo campos visibles, verifica que se quedó escrito (6 intentos) y durante la espera rellena si ambos se vacían. Usuario del Tribunal
 Electrónico = parte de "Correo Edomex" ANTES de la "@" (con la @ da "credenciales incorrectas", visto por el Lic. 1-dic). Ya entran las 2
 cuentas (1-dic). Expediente Electrónico abre con materia CIVIL: hay que cerrar CIVIL (⊗), elegir LABORAL (Región TODAS) y BUSCAR; la
-"Advertencia" (Aceptar) sale si se busca en CIVIL (`abrirListaLaboral()` con `campoDe()`/`elegirOpcion()`/`cerrarAdvertencias()`).
+"Advertencia" (Aceptar) sale si se busca en CIVIL (`abrirListaLaboral()` con `campoDe()`/`elegirOpcion()`/`cerrarAdvertencias()`). En vivo, con channel 'chrome', la 1a pestaña
+se cerraba sola ("Target page... closed") al pasar a la 2a cuenta: ahora `paginaPropia()` (pestaña nueva) y try/catch por cuenta.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

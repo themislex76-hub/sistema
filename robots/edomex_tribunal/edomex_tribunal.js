@@ -156,6 +156,13 @@ async function abrirNavegador(visible, cuenta) {
   }
   return context;
 }
+// (1 dic 2026, visto en vivo) Con el Chrome instalado, la primera pestaña que abre el navegador a veces se
+// cierra sola ("Target page, context or browser has been closed"). Se abre SIEMPRE una pestaña propia.
+async function paginaPropia(context) {
+  const page = await context.newPage();
+  for (const p of context.pages()) if (p !== page) await p.close().catch(() => {});
+  return page;
+}
 async function guardarSesion(context, page, cuenta) {
   const cookies = await context.cookies().catch(() => []);
   const almac = await page.evaluate(() => ({
@@ -220,6 +227,7 @@ async function modoEntrar() {
   if (!cuentas.length) { console.log('No hay cuentas de "Correo Edomex" guardadas en el sistema (Mi cuenta).'); return; }
   let entraron = 0;
   for (const cuenta of cuentas) {
+   try {
     const viva = await revisarSesion(estado, cuenta, { sinAviso: true });
     if (!viva.vencida) {
       console.log(`  ${cuenta.nombre}: su sesión sigue viva, no hace falta entrar.`);
@@ -228,7 +236,7 @@ async function modoEntrar() {
     }
     console.log(`  ${cuenta.nombre}: se abre la ventana del portal para entrar.`);
     const context = await abrirNavegador(true, cuenta);
-    const page = context.pages()[0] || await context.newPage();
+    const page = await paginaPropia(context);
     await page.goto(`${BASE}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
     // Usuario y contraseña salen del sistema; el "No soy un robot" e "Iniciar sesión" los da la
     // persona: eso NO lo hace el robot.
@@ -257,6 +265,9 @@ async function modoEntrar() {
     catch (e) { console.log('  Error revisando el Árbol: ' + e.message); await captura(page, 'error'); }
     await guardarSesion(context, page, cuenta).catch(() => {});
     await context.close().catch(() => {});
+   } catch (e) {
+    console.log(`  ${cuenta.nombre}: error (${e.message.split('\n')[0]}) -- se sigue con la siguiente cuenta.`);
+   }
   }
   console.log(`LISTO: ${entraron} cuenta(s) entraron y se revisaron. Ya puede cerrar la ventana.`);
   await reportarHeartbeat(true, `entrar.bat: ${entraron} cuenta(s) entraron.`);
@@ -267,7 +278,7 @@ async function revisarSesion(estado, cuenta, { sinAviso = false } = {}) {
   const ses = estadoSesion(estado, cuenta);
   if (!ses.inicio) return { vencida: true, nunca: true, dur: '0' };
   const context = await abrirNavegador(false, cuenta);
-  const page = context.pages()[0] || await context.newPage();
+  const page = await paginaPropia(context);
   await page.goto(`${BASE}/dashboard/inicio`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(3000);
   // "Mantener viva": además se abre Expediente Electrónico, que sí consulta al portal (como si
@@ -704,7 +715,9 @@ async function main2() {
   const partes = [];
   let vencidas = 0;
   for (const cuenta of cuentas) {
-    const s = await revisarSesion(estado, cuenta);
+    let s;
+    try { s = await revisarSesion(estado, cuenta); }
+    catch (e) { console.log(`  ${cuenta.nombre}: error al revisar la sesión (${e.message.split('\n')[0]}) -- se sigue con la siguiente cuenta.`); partes.push(`${cuenta.nombre}: error`); continue; }
     if (s.vencida) {
       vencidas++;
       partes.push(s.nunca ? `${cuenta.nombre}: falta entrar con entrar.bat` : `${cuenta.nombre}: sesión vencida`);
