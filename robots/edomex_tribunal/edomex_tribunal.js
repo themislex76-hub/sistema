@@ -436,34 +436,51 @@ async function abrirListaLaboral(page) {
   // 2) Abrir el menú y marcar LABORAL. (2a corrida en vivo: CIVIL ya se quitó, pero el menú no se abrió.)
   //    Se prueba como lo haría una persona: clic real del mouse en el centro del campo; luego en la flechita;
   //    luego teclado. La opción LABORAL se busca en TODA la pantalla (el menú se pinta fuera del campo).
-  const opcionLaboral = () => page.locator('li:visible, [role="option"]:visible').filter({ hasText: /^\s*LABORAL\s*$/i }).first();
+  // 4a corrida en vivo: el menú SÍ se abre (está el panel ".p-multiselect-panel" y su cajita de búsqueda), pero el
+  // renglón no se encontraba con texto exacto. Ahora: escribir LABORAL en la cajita del menú y dar clic al renglón
+  // que CONTENGA "LABORAL" (clic real de mouse).
+  const panel = page.locator('.p-multiselect-panel').first();
+  const renglonLaboral = () => panel.locator('li').filter({ hasText: /LABORAL/i }).first();
   if (!(await fichasMateria(materia)).includes('LABORAL')) {
     const intentos = [
       async () => { const c = await materia.boundingBox().catch(() => null); if (c) await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2); },
       async () => { const t = await materia.locator('.p-multiselect-trigger').first().boundingBox().catch(() => null); if (t) await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2); },
       async () => { await clicSeguro(page, materia.locator('.p-multiselect-label-container, .p-multiselect-label').first()); },
       async () => { await materia.locator('input').first().focus().catch(() => {}); await page.keyboard.press('Enter').catch(() => {}); },
-      async () => { await materia.locator('input').first().focus().catch(() => {}); await page.keyboard.press('Alt+ArrowDown').catch(() => {}); },
     ];
-    let abierto = false;
+    let abierto = await panel.isVisible().catch(() => false);
     for (let k = 0; k < intentos.length && !abierto; k++) {
       await esperarYCerrarAdvertencias(page);
       await intentos[k]();
       await page.waitForTimeout(1000);
-      abierto = await opcionLaboral().isVisible().catch(() => false);
-      if (abierto) pasos.push(`menú abierto con el intento ${k + 1}`);
+      abierto = await panel.isVisible().catch(() => false);
+      if (abierto) pasos.push(`menú abierto (intento ${k + 1})`);
     }
-    if (!abierto) {
-      pasos.push('menú NO se abrió');
-      const overlays = await page.evaluate(() => Array.from(document.querySelectorAll('.p-overlay, .p-multiselect-panel, [role="listbox"], .cdk-overlay-container'))
-        .map((e) => `${e.tagName}.${(e.className || '').toString().slice(0, 60)} vis=${e.offsetParent !== null}`).join(' ; ')).catch(() => '');
-      pasos.push(`overlays: ${overlays || 'ninguno'}`);
-    } else {
-      const op = opcionLaboral();
-      const marcar = op.locator('.p-checkbox-box, .p-checkbox').first();
-      if (await marcar.count().catch(() => 0)) await clicSeguro(page, marcar); else await clicSeguro(page, op);
-      await page.waitForTimeout(800);
-      if (!(await fichasMateria(materia)).includes('LABORAL')) { await clicSeguro(page, op); await page.waitForTimeout(800); }
+    if (!abierto) pasos.push('menú NO se abrió');
+    // Cajita de búsqueda del menú.
+    const filtro = panel.locator('input[type="text"], input.p-multiselect-filter, .p-multiselect-filter-container input').first();
+    if (await filtro.isVisible().catch(() => false)) {
+      await filtro.fill('LABORAL').catch(() => {});
+      await page.waitForTimeout(1000);
+      pasos.push('escribió LABORAL en la cajita');
+    }
+    const textos = (await panel.locator('li').allInnerTexts().catch(() => [])).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    pasos.push(`renglones del menú: [${textos.slice(0, 12).join(', ')}]`);
+    const op = renglonLaboral();
+    if (await op.count().catch(() => 0)) {
+      const caja = await op.boundingBox().catch(() => null);
+      if (caja) await page.mouse.click(caja.x + Math.min(20, caja.width / 2), caja.y + caja.height / 2);
+      else await clicSeguro(page, op);
+      await page.waitForTimeout(1000);
+      if (!(await fichasMateria(materia)).includes('LABORAL')) { await clicSeguro(page, op); await page.waitForTimeout(1000); }
+      if (!(await fichasMateria(materia)).includes('LABORAL')) { await clicSeguro(page, op.locator('.p-checkbox-box, .p-checkbox, span').first()); await page.waitForTimeout(1000); }
+    } else if (await filtro.isVisible().catch(() => false)) {
+      await filtro.press('Enter').catch(() => {});
+      await page.waitForTimeout(1000);
+    }
+    if (!(await fichasMateria(materia)).includes('LABORAL')) {
+      const html = await panel.evaluate((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 900)).catch(() => '');
+      pasos.push(`HTML del menú: ${html || '(no hay)'}`);
     }
     await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(600);

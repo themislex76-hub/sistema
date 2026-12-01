@@ -379,7 +379,9 @@ y deja en el log "Pasos: al entrar [..] | tras quitar [..] | menú abierto | opc
 CIVIL YA se quita ("tras quitar: []") pero el menú no abría. Ahora abre con clic REAL de mouse en el centro del campo
 (page.mouse.click), luego flechita, label, Enter, Alt+Abajo; busca `li:visible` LABORAL en toda la página; si no abre, log de overlays. Falsa "sesión
 vencida" en vivo (07:11 vencida, 07:12 viva): ahora revisa 2 veces más (5 s) antes de declarar vencida y, si está viva, quita
-`avisadoVencida`.
+`avisadoVencida`. 4a corrida: el menú SÍ abre (`.p-multiselect-panel.custom-multiselect-panel` con
+cajita de búsqueda; offsetParent null por ser flotante) pero no hallaba LABORAL con texto exacto. Ahora escribe LABORAL en la cajita
+del menú y da clic real al `li` que CONTENGA LABORAL; si falla, log con renglones y HTML del menú.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
