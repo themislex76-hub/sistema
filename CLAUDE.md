@@ -388,7 +388,10 @@ respuesta del portal. Pedida al Lic. la captura debug_edomex_lista.png. 6a corri
 ESCOGER TODAS de la lista (clic real) y BUSCAR, 2 vueltas; log con opciones de región y respuesta. 7a corrida: igual ("No se pudo
 localizar información"; el panel de Región no muestra opciones). Cambio de táctica: log "[diagnóstico red al BUSCAR]" (xhr/fetch:
 método, url, datos enviados, inicio de respuesta) para ver la API del portal y quizá pedir la lista directo; pedidas al Lic. fotos de
-su búsqueda a mano (antes y después de Buscar).
+su búsqueda a mano (antes y después de Buscar). Videos del Lic. (1-dic): a mano = quitar CIVIL → abrir lista → clic LABORAL
+→ BUSCAR → Total 45 (Ecatepec 3, Tlalnepantla 22, Naucalpan 20) y contadores 4/41/0; idéntico a lo que ya hace el robot, así que la
+diferencia está en la petición al servidor. Tribunal se despliega con la flechita de la derecha; al abrir expediente sale primero la
+carátula; el Árbol anida 3 niveles (audiencia → ACTA MÍNIMA → NOTIFICACIÓN / OFICIO).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
