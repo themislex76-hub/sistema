@@ -408,7 +408,11 @@ encabezados de las peticiones al abrir (sin token/cookies) y memoria de la pági
 corrige cualquier encabezado "materia"=1. Admin: sus 44 NO están en el sistema (confirmado por el Lic. 1-dic: se ignoran). Lindsay: el Lic. dice que ALGUNOS de los 16 "no están"
 sí están en el sistema -> el log ahora dice con qué Tribunal/número está capturado cada uno que no cruzó (falla de cruce por región/formato).
 SQL del Lic. (1-dic): ninguno de los 16 números está en `expedientes.exp` (pendiente que diga a qué se refería). Sesiones vencidas a las
-~1.9 h+ sin uso (08:35→16:24). **schtasks "Expertos Edomex Tribunal Mantener Sesion" cada 20 min CREADA 1-dic.** Falta: entrar.bat y log.
+~1.9 h+ sin uso (08:35→16:24). **schtasks "Expertos Edomex Tribunal Mantener Sesion" cada 20 min CREADA 1-dic.** entrar.bat en vivo (1-dic ~16:50Z): candado viejo
+(ventana cerrada a mano) lo trababa -> ahora el candado se ignora si el proceso que lo dejó ya no existe; entrar.bat muestra el final del log.
+**CAUSA del Árbol vacío (dirección copiada por el Lic.):** la página abre `/dashboard/expediente-electronico/<id>?...&materia=1&idCarpetaJudicial=...`
+(1=CIVIL) -> 403 "sin permisos". Arreglo: si la dirección trae materia=1, el robot la vuelve a abrir con materia=8; y en /api/ también
+se corrige el parámetro `materia` (no solo cveMateria). Falta corrida en vivo.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

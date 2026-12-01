@@ -484,29 +484,29 @@ async function prepararRutaMateria(page) {
       const u = new URL(rq.url());
       const esLista = /expedientes-autorizados/i.test(u.pathname);
       const cambios = {};
-      const claves = [...u.searchParams.keys()].filter((k) => /^cveMateria/i.test(k));
+      const claves = [...u.searchParams.keys()].filter((k) => /^(cve)?materia/i.test(k));
       if (claves.length && (esLista || claves.some((k) => u.searchParams.getAll(k).includes('1')))) {
         const nueva = new URL(u.origin + u.pathname);
         for (const [k, v] of u.searchParams.entries()) {
-          if (/^cveMateria/i.test(k)) { if (esLista || v === '1') nueva.searchParams.append(k, esLista ? f : f); else nueva.searchParams.append(k, v); }
+          if (/^(cve)?materia/i.test(k)) { if (esLista || v === '1') nueva.searchParams.append(k, esLista ? f : f); else nueva.searchParams.append(k, v); }
           else nueva.searchParams.append(k, v);
         }
         if (esLista) { // en la lista: una sola materia, LABORAL
           const solo = new URL(u.origin + u.pathname);
-          for (const [k, v] of u.searchParams.entries()) if (!/^cveMateria/i.test(k)) solo.searchParams.append(k, v);
+          for (const [k, v] of u.searchParams.entries()) if (!/^(cve)?materia/i.test(k)) solo.searchParams.append(k, v);
           solo.searchParams.append('cveMateria[]', f);
           cambios.url = solo.toString();
         } else cambios.url = nueva.toString();
       }
       const cuerpo = rq.postData();
-      if (cuerpo && /cveMateria/i.test(cuerpo)) {
+      if (cuerpo && /materia/i.test(cuerpo)) {
         try {
           const j = JSON.parse(cuerpo);
           let toco = false;
           const recorrer = (o) => {
             if (!o || typeof o !== 'object') return;
             for (const k of Object.keys(o)) {
-              if (/^cveMateria$/i.test(k)) {
+              if (/^(cve)?materia$/i.test(k)) {
                 if (String(o[k]) === '1') { o[k] = typeof o[k] === 'number' ? Number(f) : f; toco = true; }
                 else if (Array.isArray(o[k]) && o[k].map(String).includes('1')) { o[k] = o[k].map((x) => (String(x) === '1' ? (typeof x === 'number' ? Number(f) : f) : x)); toco = true; }
               } else recorrer(o[k]);
@@ -974,6 +974,19 @@ async function revisarPromociones(context, page, estado, cuenta) {
       setTimeout(() => page.off('response', verArbol), 90000);
       const ok = await page.getByText(new RegExp(`EXPEDIENTE:\\s*0*${numero.replace('/', '\\/')}`, 'i')).first()
         .click({ timeout: 10000 }).then(() => true).catch(() => false);
+      // (1-dic, dirección copiada por el Lic.) La página abre el expediente con "...&materia=1&idCarpetaJudicial=..."
+      // (1 = CIVIL) y el portal contesta "No cuentas con permisos" -> "Sin registros". Si la dirección trae
+      // materia=1, se vuelve a abrir la MISMA dirección con la clave de LABORAL (8).
+      if (ok) {
+        await page.waitForURL(/idCarpetaJudicial=|expediente-electronico\/\d+/i, { timeout: 15000 }).catch(() => {});
+        const url = page.url();
+        const cve = CTL_MATERIA.forzar || cargarJson(ESTADO_FILE, {}).cveLaboral;
+        if (cve && /[?&]materia=1(?![0-9])/i.test(url)) {
+          const corregida = url.replace(/([?&]materia=)1(?![0-9])/i, `$1${cve}`);
+          if (!CTL_MATERIA.avisoUrl) { CTL_MATERIA.avisoUrl = true; console.log(`    (la página abría el expediente como materia 1 = CIVIL; se abre con materia ${cve})`); }
+          await page.goto(corregida, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+        }
+      }
       // El expediente está abierto si se ve "Árbol" o cualquier renglón "fecha -- [N/AAAA-...]".
       const hayArbol = ok && await page.getByText(/\u00c1rbol|Arbol|\d{2}\/\d{2}\/\d{4}\s*--\s*\[/i).first()
         .waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
