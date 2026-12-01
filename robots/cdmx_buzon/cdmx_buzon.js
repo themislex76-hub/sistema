@@ -110,13 +110,13 @@ async function obtenerCuentasCdmxBuzon() {
   return res.data.data.cuentas;
 }
 
-async function subirPdfAlSistema(buffer, expedienteIdSistema, nombreArchivo) {
+async function subirPdfAlSistema(buffer, expedienteIdSistema, nombreArchivo, categoria = 'acuerdo') {
   try {
     const res = await axios.post(`${config.sistema.apiBase}/documentos_subir_robot.php`, {
       expediente_id: expedienteIdSistema,
       nombre_archivo: nombreArchivo,
       contenido_base64: buffer.toString('base64'),
-      categoria: 'acuerdo',
+      categoria,
     }, { headers: { 'X-Robot-Key': config.sistema.robotKey } });
     return res.data.data.id;
   } catch (e) {
@@ -142,6 +142,20 @@ async function reportarAviso(expedienteId, resumen, fecha, documentoId) {
 // del robot de Boletín CDMX usan la misma fuente pero otro formato. Si el
 // sistema no contesta, se sigue con la memoria local de siempre.
 let PENDIENTES_SERVIDOR = new Map();
+// (1 dic 2026, pedido del Lic.) Promociones de las partes: cada acuerdo trae en
+// "DOCUMENTOS" uno o varios "Documento Adjunto" (confirmado por el Lic.: TODOS
+// son promociones de las partes, con sus anexos). Se guardan en Documentos como
+// 'promocion'. La tabla no trae fecha de presentación: por decisión del Lic. se
+// usa la FECHA DEL ACUERDO ("_acordada_DD-MM-AAAA" en el nombre). Las de acuerdos
+// ya vistos antes (viejas) tienen un tiempo máximo por cuenta para no alargar la
+// sesión (el portal permite una sola); lo que no alcance sigue en la próxima corrida.
+let PROMOCIONES_EXISTENTES = new Set(); // "expedienteId|nombre_archivo" ya guardados en el sistema
+const PROMO_VIEJAS_MS_POR_CUENTA = 5 * 60 * 1000;
+function nombrePromocionCdmx(acuerdoId, fechaIso, numeroExpediente, k, total) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaIso || '');
+  const fecha = m ? `_acordada_${m[3]}-${m[2]}-${m[1]}` : '';
+  return `Promocion_CDMX_Acuerdo_${sanitizarParaArchivo(acuerdoId)}${fecha}_adjunto_${k}_de_${total}_Exp_${sanitizarParaArchivo(numeroExpediente)}.pdf`;
+}
 async function cargarPendientesDelServidor() {
   try {
     const res = await axios.get(`${config.sistema.apiBase}/robot_avisos_sin_pdf.php`, {
@@ -155,6 +169,8 @@ async function cargarPendientesDelServidor() {
       if (m) mapa.set(m[1], p.resumen);
     }
     PENDIENTES_SERVIDOR = mapa;
+    PROMOCIONES_EXISTENTES = new Set(datos.promociones_existentes || []);
+    console.log(`Promociones que ya están en Documentos: ${PROMOCIONES_EXISTENTES.size}.`);
     console.log(`Avisos sin PDF según el sistema: ${mapa.size} por reintentar`
       + (datos.pegados_ya_existentes ? ` (+${datos.pegados_ya_existentes} que ya estaban en Documentos y se pegaron solos).` : '.'));
   } catch (e) {
@@ -242,6 +258,44 @@ async function descargarPdfConReintentos(context, page, locatorLink, etiquetaDeb
   }
   console.log(`      AVISO: se agotaron los ${maxIntentos} intentos para el PDF de ${etiquetaDebug} -- queda pendiente para reintentarse en una corrida futura.`);
   return null;
+}
+
+// (1 dic 2026) Baja todos los "Documento Adjunto" (promociones de las partes) de
+// UNA fila de la lista de acuerdos. Regresa true si quedaron todos guardados
+// (o si el acuerdo no tiene ninguno).
+let PROMO_STATS = { guardadas: 0, fallaron: 0 };
+async function bajarPromocionesDeAcuerdo(context, page, filaAcuerdo, acuerdoId, fechaIso, expedienteSistema, expTexto, esVieja) {
+  const links = filaAcuerdo.locator('text=/Documento\\s+Adjunto/i');
+  const total = await links.count().catch(() => 0);
+  if (!total) return true;
+  const numero = expedienteSistema.exp || expTexto;
+  let completos = 0;
+  for (let k = 1; k <= total; k++) {
+    const nombre = nombrePromocionCdmx(acuerdoId, fechaIso, numero, k, total);
+    const clave = `${expedienteSistema.id}|${nombre}`;
+    if (PROMOCIONES_EXISTENTES.has(clave)) { completos++; continue; }
+    const pdf = await descargarPdfConReintentos(context, page, links.nth(k - 1), `promoción ${acuerdoId} adjunto ${k}`, esVieja ? 2 : 5);
+    if (!pdfEsValido(pdf)) {
+      PROMO_STATS.fallaron++;
+      console.log(`      Promoción del acuerdo ${acuerdoId}, adjunto ${k} de ${total}: no se pudo bajar -- se reintenta en la siguiente corrida.`);
+      continue;
+    }
+    let documentoId = null;
+    for (let intento = 1; intento <= 3 && !documentoId; intento++) {
+      documentoId = await subirPdfAlSistema(pdf, expedienteSistema.id, nombre, 'promocion');
+      if (!documentoId && intento < 3) await page.waitForTimeout(5000 * intento);
+    }
+    if (documentoId) {
+      PROMOCIONES_EXISTENTES.add(clave);
+      PROMO_STATS.guardadas++;
+      completos++;
+      console.log(`      Promoción guardada en Documentos: ${nombre} (${(pdf.length / 1024 / 1024).toFixed(1)} MB)${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
+    } else {
+      PROMO_STATS.fallaron++;
+      console.log(`      Promoción ${nombre}: se bajó pero no se pudo guardar en el sistema tras 3 intentos.`);
+    }
+  }
+  return completos === total;
 }
 
 // "LISTA DE BUZONES": cada fila trae el expediente (tribunal + número),
@@ -388,6 +442,8 @@ async function procesarCuenta(cuenta, porNumero, estado, browser) {
     await dialog.accept().catch(() => {});
   });
   let reportados = 0;
+  let promoPorTiempo = 0;
+  PROMO_STATS = { guardadas: 0, fallaron: 0 };
   // (24 nov 2026) `estado[cuenta...]` guardaba solo un objeto plano
   // {acuerdoId: true} -- una vez reportado un acuerdo, nunca se volvía a
   // mirar, aunque el PDF no se hubiera podido descargar. Ahora guarda
@@ -402,8 +458,11 @@ async function procesarCuenta(cuenta, porNumero, estado, browser) {
     && Object.prototype.hasOwnProperty.call(estadoPrevio, 'vistos');
   const vistos = tieneFormatoNuevo ? (estadoPrevio.vistos || {}) : (estadoPrevio || {});
   const pendientesPdf = new Set(tieneFormatoNuevo && Array.isArray(estadoPrevio.pendientesPdf) ? estadoPrevio.pendientesPdf : []);
+  // (1 dic 2026) Acuerdos cuyas promociones ("Documento Adjunto") ya quedaron TODAS guardadas.
+  const promosCompletas = (tieneFormatoNuevo && estadoPrevio.promosCompletas && typeof estadoPrevio.promosCompletas === 'object') ? estadoPrevio.promosCompletas : {};
+  let promoViejasMs = 0;
   const persistirEstadoCuenta = () => {
-    estado[cuenta.cdmx_buzon_usuario] = { vistos, pendientesPdf: Array.from(pendientesPdf) };
+    estado[cuenta.cdmx_buzon_usuario] = { vistos, pendientesPdf: Array.from(pendientesPdf), promosCompletas };
   };
 
   try {
@@ -598,6 +657,24 @@ async function procesarCuenta(cuenta, porNumero, estado, browser) {
             const acuerdoId = matchId[1];
             const fechaPublicacion = matchFecha ? matchFecha[1] : null;
 
+            // (1 dic 2026) Promociones de las partes de este acuerdo ("Documento Adjunto").
+            if (!promosCompletas[acuerdoId]) {
+              try {
+                const esVieja = !!vistos[acuerdoId];
+                if (esVieja && promoViejasMs >= PROMO_VIEJAS_MS_POR_CUENTA) {
+                  promoPorTiempo++;
+                } else {
+                  const t0 = Date.now();
+                  const completa = await bajarPromocionesDeAcuerdo(context, page, filaAcuerdo, acuerdoId, fechaPublicacion,
+                    expedienteSistema, fila.expTexto, esVieja);
+                  if (esVieja) promoViejasMs += Date.now() - t0;
+                  if (completa) { promosCompletas[acuerdoId] = true; persistirEstadoCuenta(); guardarProcesados(estado); }
+                }
+              } catch (e) {
+                console.log(`      (promociones del acuerdo ${acuerdoId}: ${e.message} -- se reintenta en la siguiente corrida)`);
+              }
+            }
+
             const esReintentoPendiente = pendientesPdf.has(acuerdoId) || PENDIENTES_SERVIDOR.has(acuerdoId);
             if (vistos[acuerdoId] && !esReintentoPendiente) continue; // ya resuelto del todo en una corrida anterior
 
@@ -693,6 +770,8 @@ async function procesarCuenta(cuenta, porNumero, estado, browser) {
     }
     await context.close();
   }
+  console.log(`  Promociones: ${PROMO_STATS.guardadas} archivo(s) guardado(s), ${PROMO_STATS.fallaron} fallaron`
+    + `${promoPorTiempo ? `, ${promoPorTiempo} acuerdo(s) viejos para la siguiente corrida (tiempo máximo)` : ''}.`);
   console.log(`  ${reportados} aviso(s) nuevo(s) para esta cuenta.`);
   return reportados;
 }

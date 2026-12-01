@@ -254,9 +254,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (la fecha de presentación sale del nombre: `promocion_fecha_presentacion()` en helpers.php). Viejas: máx. 30 por
   corrida hasta ponerse al día. Sin copias (`promociones_existentes` en robot_avisos_sin_pdf.php + candado en
   documentos_subir_robot.php). La IA solo resume y dice PROMOVENTE: nunca etapas, agenda ni términos. Push al abogado,
-  abogado 2 y admins si es de la contraparte y se presentó hace ≤15 días (`[promocion_contraparte]` en ia_debug.log).
+  abogado 2 y admins si es de la contraparte y se presentó (CDMX: se acordó) hace ≤15 días (`[promocion_contraparte]` en ia_debug.log).
   El revisor de términos la usa como prueba con su fecha de PRESENTACIÓN (nunca una anterior al término). Auditoría,
-  supervisor, QA e Informe ejecutivo NO las ven (para que las viejas no tapen los acuerdos). CDMX y Edomex: pendiente.
+  supervisor, QA e Informe ejecutivo NO las ven (para que las viejas no tapen los acuerdos). Buzón CDMX: hecho 1-dic (ver sección 9). Edomex: pendiente.
 - **Avisos sin PDF (28-nov):** Federal, Buzón CDMX y Edomex correo piden al arrancar
   `api/robot_avisos_sin_pdf.php` (avisos `automatico` sin `documento_id`, no descartados) y los reintentan,
   incluidos los anteriores al arreglo del 24-nov. Ese endpoint también pega solo el PDF que ya estaba en
@@ -317,7 +317,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 **FUNCIONA (corrida 1-dic 01:38Z, v6):** 0 fallas; 242 y 300 completos; por fin se revisaron acuerdos de 296/388/463/501
 (sin avisos nuevos); 463 bajó 4 archivos (faltan 3) y 501 bajó 4 (falta 1), lo demás se completa solo en las siguientes
 corridas por el tope de tiempo. No apareció "envuelto en JSON" (aún sin confirmar ese caso en vivo).
-Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
+**Buzón CDMX (1-dic, decisiones del Lic.):** en "LISTA DE ACUERDOS" cada acuerdo trae "Documento Adjunto" (TODOS son promociones
+de las partes); el robot los baja como `promocion`, nombre `Promocion_CDMX_Acuerdo_<id>_acordada_DD-MM-AAAA_adjunto_K_de_N_Exp_X.pdf`.
+Fecha para términos y avisos = FECHA DEL ACUERDO (la tabla no trae fecha de presentación; `promocion_fecha_presentacion()` lee
+`presentada_` o `acordada_`). "Expediente Digital" no deja bajar PDF: no se usa. Viejas: máx. 5 min por cuenta; memoria
+`promosCompletas` por cuenta. Probado con simulación (3 adjuntos, sin repetir). Zip entregado; falta 1a corrida en vivo.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

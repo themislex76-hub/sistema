@@ -84,7 +84,7 @@ foreach ($avisos as $a) {
 // el robot Federal): el robot las salta para no bajarlas otra vez con otra
 // cuenta que vea el mismo expediente. Lista de "expediente_id|nombre_archivo".
 $promociones = [];
-if ($fuente === 'federal_laboral') {
+if ($fuente === 'federal_laboral' || $fuente === 'cdmx_local') {
     foreach ($pdo->query("SELECT expediente_id, nombre_archivo FROM expediente_documentos WHERE categoria = 'promocion' AND nombre_archivo LIKE 'Promocion%'") as $r) {
         $promociones[] = $r['expediente_id'] . '|' . $r['nombre_archivo'];
     }

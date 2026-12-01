@@ -142,7 +142,8 @@ foreach ($documentos as $doc) {
                 $dest[] = (int)$adminId;
             }
             $titulo = 'Exp. ' . ($expediente['exp'] ?: $doc['expediente_id']) . ' -- ' . ($expediente['actor'] ?? '');
-            $cuerpo = 'PROMOCIÓN DE LA CONTRAPARTE (presentada el ' . date('d/m/Y', strtotime($presentada)) . '): '
+            $cuandoTxt = str_contains((string)$doc['nombre_archivo'], '_acordada_') ? 'acordada el ' : 'presentada el ';
+            $cuerpo = 'PROMOCIÓN DE LA CONTRAPARTE (' . $cuandoTxt . date('d/m/Y', strtotime($presentada)) . '): '
                 . mb_substr((string)$resultado['resumen'], 0, 300) . ' Está en Documentos.';
             foreach (array_unique($dest) as $uid) push_enviar_a_usuario($pdo, $uid, $titulo, $cuerpo, '/sistema/');
             file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [promocion_contraparte] exp={$doc['expediente_id']} doc={$doc['id']} promovente=$promovente avisados=" . count(array_unique($dest)) . "\n", FILE_APPEND);

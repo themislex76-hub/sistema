@@ -260,7 +260,9 @@ if ($hayIa) {
                     $pres = promocion_fecha_presentacion((string)$r['nombre_archivo']);
                     if ($pres === null || $pres < $desdeEvidencia || trim((string)$r['ia_resumen']) === '') continue;
                     $r['f'] = $pres;
-                    $textoDoc = 'Promoción presentada ante el Tribunal el ' . $pres . ' (según el Portal). ' . trim((string)$r['ia_resumen']);
+                    $textoDoc = (str_contains((string)$r['nombre_archivo'], '_acordada_')
+                        ? 'Promoción que el Tribunal acordó el ' . $pres . ' (según el Buzón CDMX). '
+                        : 'Promoción presentada ante el Tribunal el ' . $pres . ' (según el Portal). ') . trim((string)$r['ia_resumen']);
                 }
                 $evid[] = ['id' => 'D' . $r['id'], 'fecha' => $r['f'], 'nombre' => $r['nombre_archivo'],
                            'texto' => $textoDoc];
