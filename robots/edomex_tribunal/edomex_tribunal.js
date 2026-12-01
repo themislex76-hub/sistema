@@ -424,27 +424,37 @@ async function abrirListaLaboral(page) {
     await esperarYCerrarAdvertencias(page);
   }
   pasos.push(`tras quitar: [${(await fichasMateria(materia)).join(',')}]`);
-  // 2) Abrir el menú y marcar LABORAL (y desmarcar lo demás).
+  // 2) Abrir el menú y marcar LABORAL. (2a corrida en vivo: CIVIL ya se quitó, pero el menú no se abrió.)
+  //    Se prueba como lo haría una persona: clic real del mouse en el centro del campo; luego en la flechita;
+  //    luego teclado. La opción LABORAL se busca en TODA la pantalla (el menú se pinta fuera del campo).
+  const opcionLaboral = () => page.locator('li:visible, [role="option"]:visible').filter({ hasText: /^\s*LABORAL\s*$/i }).first();
   if (!(await fichasMateria(materia)).includes('LABORAL')) {
-    const panel = page.locator('#cveMateria-multiselect-panel, .p-multiselect-panel').first();
-    for (let intento = 0; intento < 3 && !(await panel.isVisible().catch(() => false)); intento++) {
-      await clicSeguro(page, materia.locator('.p-multiselect-trigger').first());
-      await page.waitForTimeout(800);
-      if (!(await panel.isVisible().catch(() => false))) {
-        await materia.locator('input').first().focus().catch(() => {});
-        await page.keyboard.press('ArrowDown').catch(() => {});
-        await page.waitForTimeout(800);
-      }
+    const intentos = [
+      async () => { const c = await materia.boundingBox().catch(() => null); if (c) await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2); },
+      async () => { const t = await materia.locator('.p-multiselect-trigger').first().boundingBox().catch(() => null); if (t) await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2); },
+      async () => { await clicSeguro(page, materia.locator('.p-multiselect-label-container, .p-multiselect-label').first()); },
+      async () => { await materia.locator('input').first().focus().catch(() => {}); await page.keyboard.press('Enter').catch(() => {}); },
+      async () => { await materia.locator('input').first().focus().catch(() => {}); await page.keyboard.press('Alt+ArrowDown').catch(() => {}); },
+    ];
+    let abierto = false;
+    for (let k = 0; k < intentos.length && !abierto; k++) {
+      await esperarYCerrarAdvertencias(page);
+      await intentos[k]();
+      await page.waitForTimeout(1000);
+      abierto = await opcionLaboral().isVisible().catch(() => false);
+      if (abierto) pasos.push(`menú abierto con el intento ${k + 1}`);
     }
-    pasos.push(`menú abierto: ${await panel.isVisible().catch(() => false)}`);
-    const opciones = panel.locator('li');
-    const textos = (await opciones.allInnerTexts().catch(() => [])).map((t) => t.trim());
-    pasos.push(`opciones: [${textos.join(', ')}]`);
-    const laboral = panel.locator('li').filter({ hasText: /^\s*LABORAL\s*$/i }).first();
-    if (await laboral.count().catch(() => 0)) await clicSeguro(page, laboral);
-    await page.waitForTimeout(700);
-    for (const otra of await panel.locator('li[aria-selected="true"], li.p-highlight').all().catch(() => [])) {
-      if (!/LABORAL/i.test(await otra.innerText().catch(() => ''))) { await clicSeguro(page, otra); await page.waitForTimeout(400); }
+    if (!abierto) {
+      pasos.push('menú NO se abrió');
+      const overlays = await page.evaluate(() => Array.from(document.querySelectorAll('.p-overlay, .p-multiselect-panel, [role="listbox"], .cdk-overlay-container'))
+        .map((e) => `${e.tagName}.${(e.className || '').toString().slice(0, 60)} vis=${e.offsetParent !== null}`).join(' ; ')).catch(() => '');
+      pasos.push(`overlays: ${overlays || 'ninguno'}`);
+    } else {
+      const op = opcionLaboral();
+      const marcar = op.locator('.p-checkbox-box, .p-checkbox').first();
+      if (await marcar.count().catch(() => 0)) await clicSeguro(page, marcar); else await clicSeguro(page, op);
+      await page.waitForTimeout(800);
+      if (!(await fichasMateria(materia)).includes('LABORAL')) { await clicSeguro(page, op); await page.waitForTimeout(800); }
     }
     await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(600);
