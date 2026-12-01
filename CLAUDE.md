@@ -279,6 +279,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- Caso 5217224092592 (Verónica López, Santander, 30-nov): el link le pedía un código y casi se libera el horario; pagó a las 10:52 (cita 1277, 2 pm). Propuesto y SIN OK aún: push urgente al abogado + 30 min más de apartado cuando alguien ya apartó y no puede pagar; y si se acepta transferencia (hoy solo MP). Tiene compañeros del banco en la misma situación.
 - **Promociones Federal (30-nov):** zip SUBIDO + migración 080 corrida (el Lic.: "ya quedó todo"). Falta ver que la 1a corrida dice
   "Promociones que ya están en Documentos: N" y "Promoción guardada en Documentos: ...". 1a corrida (30-nov): el portal
   no respondió (ERR_CONNECTION_TIMED_OUT en serviciossige.oaj.gob.mx, modal en blanco) y una se bajó pero falló al
