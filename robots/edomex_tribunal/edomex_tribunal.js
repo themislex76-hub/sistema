@@ -98,6 +98,21 @@ async function subirAlSistema(buffer, expedienteId, nombre) {
   return null;
 }
 
+// ---------------- candado ----------------
+// (1 dic 2026) El "mantener viva" corre cada 20 min y puede chocar con la corrida grande o con
+// entrar.bat (el mismo perfil de navegador no se puede abrir dos veces). Archivo candado: si otra
+// corrida está trabajando (menos de 90 min), esta se salta sin hacer nada.
+const CANDADO_FILE = path.join(__dirname, 'corriendo.lock');
+function tomarCandado() {
+  try {
+    const t = fs.statSync(CANDADO_FILE).mtimeMs;
+    if (Date.now() - t < 90 * 60 * 1000) return false;
+  } catch (e) { /* no existe */ }
+  fs.writeFileSync(CANDADO_FILE, String(process.pid));
+  return true;
+}
+function soltarCandado() { try { fs.unlinkSync(CANDADO_FILE); } catch (e) { /* nada */ } }
+
 // ---------------- sesión ----------------
 async function abrirNavegador(visible) {
   const opciones = { headless: !visible, acceptDownloads: true, viewport: { width: 1366, height: 900 } };
@@ -154,9 +169,13 @@ async function modoEntrar() {
   estado.sesion = { inicio: new Date().toISOString(), ultimaVezViva: new Date().toISOString(), avisadoVencida: false,
     historial: (estado.sesion && estado.sesion.historial) || [] };
   guardarJson(ESTADO_FILE, estado);
-  console.log('LISTO: sesión guardada. Ya puede cerrar esta ventana; el robot la usará en sus corridas.');
-  await reportarHeartbeat(true, 'Sesión iniciada a mano (entrar.bat).');
-  await page.waitForTimeout(4000);
+  console.log('Sesión guardada. (2) Ahora mismo se revisan y bajan las promociones nuevas -- NO cierre la ventana del portal.');
+  let resumen = 'Sesión iniciada a mano (entrar.bat).';
+  try { resumen += ' ' + await revisarPromociones(context, page, estado); }
+  catch (e) { console.log('Error revisando promociones: ' + e.message); resumen += ' Error en promociones: ' + e.message; await captura(page, 'error'); }
+  await guardarSesion(context, page).catch(() => {});
+  console.log('LISTO: sesión guardada y promociones revisadas. Ya puede cerrar la ventana.');
+  await reportarHeartbeat(true, resumen);
   await context.close().catch(() => {});
 }
 
@@ -166,6 +185,12 @@ async function revisarSesion(estado) {
   const page = context.pages()[0] || await context.newPage();
   await page.goto(`${BASE}/dashboard/inicio`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(3000);
+  // (1) "Mantener viva": además se abre Expediente Electrónico, que sí consulta al portal (como si
+  // alguien usara la pestaña); solo abrir el Inicio podría no contar como actividad.
+  if (!(await estaEnLogin(page))) {
+    await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(2000);
+  }
   const ses = estado.sesion || {};
   if (await estaEnLogin(page)) {
     const dur = ses.inicio && ses.ultimaVezViva ? horas(new Date(ses.ultimaVezViva) - new Date(ses.inicio)) : '?';
@@ -464,8 +489,17 @@ async function revisarPromociones(context, page, estado) {
 }
 
 async function main() {
+  if (!tomarCandado()) {
+    if (!MODO_SOLO_SESION) console.log(new Date().toISOString(), 'Otra corrida del robot de Edomex está trabajando -- esta se salta.');
+    if (MODO_ENTRAR) console.log('Espere un par de minutos y vuelva a abrir entrar.bat.');
+    return;
+  }
+  try { await main2(); } finally { soltarCandado(); }
+}
+
+async function main2() {
   if (MODO_ENTRAR) return modoEntrar();
-  console.log(new Date().toISOString(), 'Iniciando robot del Tribunal Electrónico Edomex...');
+  console.log(new Date().toISOString(), MODO_SOLO_SESION ? 'Mantener viva la sesión (Edomex)...' : 'Iniciando robot del Tribunal Electrónico Edomex...');
   const estado = cargarJson(ESTADO_FILE, {});
   if (!estado.sesion || !estado.sesion.inicio) {
     console.log('Todavía no se ha entrado nunca con entrar.bat -- abra entrar.bat y entre al portal una vez.');
@@ -482,7 +516,9 @@ async function main() {
   }
   await s.context.close().catch(() => {});
   console.log('Listo. ' + resumen);
-  await reportarHeartbeat(true, resumen);
+  // El "mantener viva" (cada 20 min) no reporta al panel cuando todo está bien, para no tapar el
+  // resumen de la corrida grande; solo reporta si la sesión venció (arriba).
+  if (!MODO_SOLO_SESION) await reportarHeartbeat(true, resumen);
 }
 
 main().catch(async (err) => {

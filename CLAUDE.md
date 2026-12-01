@@ -348,8 +348,11 @@ presentación de la promoción / la de dictado del acuerdo). Bajo cada renglón 
 siguen por correo). Viejas (>15 días) con tope 5 min por corrida. Cruce: número + región (Ecatepec / Tlalnepantla-Naucalpan) +
 ordinal si hay duplicado. `edomex_tribunal` agregado a robot_heartbeat.php y ROBOTS_DEF. Probado con portal simulado (sesión viva,
 vencida con un solo aviso, Árbol, 2 documentos, sin repetir). Falta: instalar en la PC, entrar.bat, 1a corrida en vivo y schtasks.
-**La sesión del portal venció a las ~2 h** (prueba del Lic. 1-dic, probable inactividad). Propuesto (esperando OK): mantenerla viva con
-`--solo-sesion` cada 20 min y que entrar.bat baje todo al entrar (plan B: entrar 1 vez al día).
+**La sesión del portal venció a las ~2 h** (prueba del Lic. 1-dic, probable inactividad). **Hecho (1-dic, OK del Lic.):** (1)
+`mantener_sesion.bat` (`--solo-sesion`, abre Inicio + Expediente Electrónico; sin heartbeat si todo bien) para schtasks cada 20 min;
+(2) entrar.bat baja las promociones justo después de entrar. Candado `corriendo.lock` (90 min) para que no choquen. Probado con
+portal simulado + xvfb (entrar, mantener, candado, vencida con 1 solo aviso). El Lic. pidió después "debe tomar TODO lo del Árbol"
+(acuerdos, actas, notificaciones, oficios): propuesto, esperando respuesta sobre acuerdos repetidos con el robot de correo y costo de IA.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
