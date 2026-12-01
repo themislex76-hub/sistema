@@ -415,7 +415,12 @@ SQL del Lic. (1-dic): ninguno de los 16 números está en `expedientes.exp` (pen
 se corrige el parámetro `materia` (no solo cveMateria). **Corrida 17:01Z: ya abre con materia=8 pero SIGUE 403** en
 `api/portadas/obtener-carpetas-judiciales` -> la materia no era la causa (la lista sí trae cveMateria "8"). Nuevo `ver.bat` (`--ver`,
 EDOMEX_CUENTA filtra): abre la ventana del robot sin que haga nada; la persona abre un expediente a mano y robot.log anota [dirección]
-y [red] (sin tokens) para ver si a mano carga el Árbol y qué peticiones hace. Pendiente: que el Lic. lo corra con la cuenta de Lindsay.
+y [red] (sin tokens) para ver si a mano carga el Árbol y qué peticiones hace. **ver.bat en vivo (1-dic 17:33Z): A MANO SÍ CARGA** (824/2026,
+2 promociones). A mano la dirección es `.../expediente-electronico/<id>?arbol=laboral&fechaRadicacion=MM/DD/AAAA&...&materia=8&idCarpetaJudicial=<id>`
+(el robot llegaba por `arbol=electronico` = camino civil). Árbol: `api/expedientes-autorizados/arbol-penal-adolescente-laboral?idCarpetaJudicial=
+&tipo=2&quees=1&tipoSistema=laboral`; documento: `api/actuaciones-pdf/obtener/actuaciones-by-sistema/68/<id>/3/1?...cveMateria=8` y el PDF
+`/ExLab//imagenes/<juzgado>/<año>/EXPEDIENTE/<num>/<n>EXP.pdf`. Arreglo: el robot guarda la lista del portal (`CTL_MATERIA.listaPortal`) y
+abre cada expediente con esa dirección armada (`urlExpedienteLaboral()`), sin clics. Falta corrida en vivo.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

@@ -461,6 +461,7 @@ async function prepararRutaMateria(page) {
       if (!datos) return;
       if (/expedientes-autorizados/i.test(url)) {
         CTL_MATERIA.ultimaRespuesta = { url: url.slice(0, 200), n: Array.isArray(datos.data) ? datos.data.length : '?' };
+        if (Array.isArray(datos.data) && datos.data.length) CTL_MATERIA.listaPortal = datos.data;
         // Diagnóstico (una vez): cómo viene UN expediente en la lista (para ver qué datos usa la página al abrirlo).
         if (!CTL_MATERIA.muestraLista && Array.isArray(datos.data) && datos.data.length) {
           const t = datos.data[0];
@@ -916,6 +917,24 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
   return r;
 }
 
+// (1-dic, ver.bat con la cuenta de Lindsay) A mano el expediente se abre con
+// /dashboard/expediente-electronico/<id>?arbol=laboral&fechaRadicacion=MM/DD/AAAA&...&materia=8&idCarpetaJudicial=<id>...
+// y el Árbol sí carga (api/expedientes-autorizados/arbol-penal-adolescente-laboral). El robot, al dar clic, llegaba por
+// "arbol=electronico" (camino civil) -> 403. Ahora la dirección se arma con los datos que el portal manda en la lista.
+function urlExpedienteLaboral(t, e) {
+  const f = /^(\d{4})-(\d{2})-(\d{2})/.exec(e.fechaRadicacion || '');
+  const fecha = f ? `${f[2]}/${f[3]}/${f[1]}` : '';
+  const juz = t.desJuzgado || '';
+  const tipo = e.tipoCarpeta || 'EXPEDIENTE';
+  const q = [
+    ['arbol', 'laboral'], ['fechaRadicacion', fecha], ['tipoCarpeta', tipo], ['numero', e.numero], ['anio', e.anio],
+    ['descCarpetaJudicial', ''], ['juzgado', juz], ['numero', e.numero], ['anio', e.anio], ['cveTipoNumero', e.cveTipoNumero],
+    ['cveJuzgado', e.cveJuzgado || t.cveJuzgado], ['materia', e.cveMateria || CTL_MATERIA.forzar || '8'],
+    ['idCarpetaJudicial', e.idCarpetaJudicial], ['tipoCarpeta', tipo], ['Juzgado', juz],
+  ].map(([k, v]) => `${k}=${encodeURIComponent(v == null ? '' : String(v)).replace(/%2F/g, '/')}`).join('&');
+  return `${BASE}/dashboard/expediente-electronico/${e.idCarpetaJudicial}?${q}`;
+}
+
 async function revisarPromociones(context, page, estado, cuenta) {
   const expedientes = (await axios.get(api('expedientes_monitorear.php'), hdr)).data.data.expedientes;
   const porNumero = new Map();
@@ -941,13 +960,17 @@ async function revisarPromociones(context, page, estado, cuenta) {
 
   estado.expedientes = estado.expedientes || {};
   const reloj = { viejasMs: 0 };
+  CTL_MATERIA.listaPortal = null;
   if (!(await abrirListaLaboral(page))) return 'no se pudo abrir la lista laboral';
-  const tribunales = await leerTribunales(page);
+  const lista = Array.isArray(CTL_MATERIA.listaPortal) ? CTL_MATERIA.listaPortal : null;
+  const tribunales = lista ? [...new Set(lista.map((t) => t.desJuzgado).filter(Boolean))] : await leerTribunales(page);
   console.log(`  Tribunales en el portal: ${tribunales.join(' | ') || '(ninguno)'}`);
   let revisados = 0;
   for (const tribunal of tribunales) {
-    if (!(await abrirListaLaboral(page))) break;
-    const numeros = await expedientesDeTribunal(page, tribunal);
+    const delPortal = lista ? lista.filter((t) => t.desJuzgado === tribunal).flatMap((t) => (t.expediente || []).map((e) => ({ t, e }))) : null;
+    let numeros;
+    if (delPortal) numeros = [...new Set(delPortal.map(({ e }) => `${parseInt(e.numero, 10)}/${e.anio}`))];
+    else { if (!(await abrirListaLaboral(page))) break; numeros = await expedientesDeTribunal(page, tribunal); }
     const nuestros = numeros.filter((n) => buscarEnSistema(porNumero, n, tribunal));
     // (1-dic, el Lic.: "algunos de esos sí están en sistema") Si el número existe en el sistema pero no cruzó,
     // se dice con qué Tribunal está capturado ahí, para ver si falta la región o el número viene distinto.
@@ -959,8 +982,8 @@ async function revisarPromociones(context, page, estado, cuenta) {
       + (ajenos.length ? ` No están en el sistema: ${ajenos.slice(0, 25).join(', ')}${ajenos.length > 25 ? '…' : ''}.` : ''));
     for (const numero of nuestros) {
       const match = buscarEnSistema(porNumero, numero, tribunal);
-      if (!(await abrirListaLaboral(page))) break;
-      await expedientesDeTribunal(page, tribunal);
+      const datoPortal = delPortal ? delPortal.find(({ e }) => `${parseInt(e.numero, 10)}/${e.anio}` === numero) : null;
+      if (!datoPortal) { if (!(await abrirListaLaboral(page))) break; await expedientesDeTribunal(page, tribunal); }
       // Diagnóstico: qué le pide la página a su servidor al abrir el expediente (sin cookies ni token).
       const redArbol = [];
       const verArbol = async (resp) => {
@@ -975,8 +998,10 @@ async function revisarPromociones(context, page, estado, cuenta) {
       };
       page.on('response', verArbol);
       setTimeout(() => page.off('response', verArbol), 90000);
-      const ok = await page.getByText(new RegExp(`EXPEDIENTE:\\s*0*${numero.replace('/', '\\/')}`, 'i')).first()
-        .click({ timeout: 10000 }).then(() => true).catch(() => false);
+      const ok = datoPortal
+        ? await page.goto(urlExpedienteLaboral(datoPortal.t, datoPortal.e), { waitUntil: 'networkidle', timeout: 60000 }).then(() => true).catch(() => true)
+        : await page.getByText(new RegExp(`EXPEDIENTE:\\s*0*${numero.replace('/', '\\/')}`, 'i')).first()
+          .click({ timeout: 10000 }).then(() => true).catch(() => false);
       // (1-dic, dirección copiada por el Lic.) La página abre el expediente con "...&materia=1&idCarpetaJudicial=..."
       // (1 = CIVIL) y el portal contesta "No cuentas con permisos" -> "Sin registros". Si la dirección trae
       // materia=1, se vuelve a abrir la MISMA dirección con la clave de LABORAL (8).
