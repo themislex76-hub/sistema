@@ -186,7 +186,9 @@ contexto que recibió la IA y traer la fecha (`ia_auditoria_cita_invalida()`, `i
 ahora acepta "se tiene a", "contestación" y "dictad(o/a)"; en `prevencion` el "para que… en el término de" no cuenta como orden si la cita
 dice "se previene". Siguen rechazados: constancias solo con número, fechas fuera de orden/futuras, 463 audiencia preliminar (agendada
 12-ene-2027) y 463 contrarréplica sin la palabra. Las etapas mal rechazadas (prevención 824/841/1056, contestación 501, sentencia 114)
-no se llenan solas: a mano o cuando la IA relea.
+SUBIDO 1-dic; los 6 documentos se releyeron (ia_analizado_en=NULL): ya no hay rechazo falso. 841/1056 prevención,
+501 contestación y 114 sentencia ya tenían fecha. Pendiente del Lic.: 824 prevención vacía (acuerdo dictado 02-07-2026, capturar a
+mano si es ese) y 114 sentencia capturada 22-sep pero el acuerdo dice "veintiuno de septiembre".
 **Agenda y términos desde acuerdos (28-nov, decisión del Lic.):** la IA también lee lo que el acuerdo FIJA a
 futuro (PARTE 4 del prompt; `ia_parsear_agenda_y_terminos()`, `ia_aplicar_agenda_y_terminos()`). Audiencia de
 etapa con calendario → "Fecha agendada"; cualquier otra (ej. "conciliatoria" que fije el juez) → Pendiente de
