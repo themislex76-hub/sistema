@@ -151,10 +151,127 @@ let PENDIENTES_SERVIDOR = new Map();
 // sesión (el portal permite una sola); lo que no alcance sigue en la próxima corrida.
 let PROMOCIONES_EXISTENTES = new Set(); // "expedienteId|nombre_archivo" ya guardados en el sistema
 const PROMO_VIEJAS_MS_POR_CUENTA = 5 * 60 * 1000;
-function nombrePromocionCdmx(acuerdoId, fechaIso, numeroExpediente, k, total) {
+function nombrePromocionCdmx(acuerdoId, fechaIso, numeroExpediente, k, total, ext = 'pdf') {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaIso || '');
   const fecha = m ? `_acordada_${m[3]}-${m[2]}-${m[1]}` : '';
-  return `Promocion_CDMX_Acuerdo_${sanitizarParaArchivo(acuerdoId)}${fecha}_adjunto_${k}_de_${total}_Exp_${sanitizarParaArchivo(numeroExpediente)}.pdf`;
+  return `Promocion_CDMX_Acuerdo_${sanitizarParaArchivo(acuerdoId)}${fecha}_adjunto_${k}_de_${total}_Exp_${sanitizarParaArchivo(numeroExpediente)}.${ext}`;
+}
+
+// (1 dic 2026, 2a versión) Tipo real del archivo por sus primeros bytes: el
+// adjunto puede ser PDF o imagen (escaneo). null = no es nada que sirva (ej. HTML).
+function tipoArchivo(buf) {
+  if (!buf || buf.length < 8) return null;
+  if (buf.slice(0, 4).toString('latin1') === '%PDF') return 'pdf';
+  if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return 'jpg';
+  if (buf[0] === 0x89 && buf.slice(1, 4).toString('latin1') === 'PNG') return 'png';
+  return null;
+}
+
+// (1 dic 2026, 2a versión) Baja UN "Documento Adjunto". En la 1a corrida en vivo
+// el camino de "Ver acuerdo" no trajo nada para los adjuntos -- aquí se prueban
+// todas las formas (descarga, pestaña nueva con el archivo, pestaña con un VISOR
+// que trae el archivo adentro, o cualquier respuesta PDF/imagen que llegue tras
+// el clic) y se anota en el log qué se recibió, para ajustar sin adivinar.
+async function descargarAdjunto(context, page, link, etiqueta, mostrarDiagnostico = true) {
+  const candidatos = []; // respuestas PDF/imagen vistas tras el clic
+  const verRespuesta = async (resp) => {
+    try {
+      const ct = (resp.headers()['content-type'] || '').toLowerCase();
+      if (!/pdf|octet-stream|image\/(jpeg|jpg|png)/.test(ct)) return;
+      const buf = await resp.body().catch(() => null);
+      if (buf && tipoArchivo(buf) && (tipoArchivo(buf) === 'pdf' || buf.length > 30000)) candidatos.push({ buf, url: resp.url(), ct });
+    } catch (e) { /* nada */ }
+  };
+  context.on('response', verRespuesta);
+  const nuevaPaginaP = context.waitForEvent('page', { timeout: 20000 }).catch(() => null);
+  const descargaP = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
+  const href = await link.getAttribute('href').catch(() => null);
+  await link.click({ timeout: 15000 }).catch(() => {});
+  const [nuevaPagina, descarga] = await Promise.all([nuevaPaginaP, descargaP]);
+  const diag = [`href=${href ? href.slice(0, 150) : '(sin href)'}`];
+  let resultado = null;
+  try {
+    if (descarga) {
+      const ruta = await descarga.path().catch(() => null);
+      const buf = ruta ? fs.readFileSync(ruta) : null;
+      diag.push(`descarga directa ${buf ? buf.length : 0} bytes, nombre=${descarga.suggestedFilename()}`);
+      if (tipoArchivo(buf)) resultado = buf;
+    }
+    if (!resultado && nuevaPagina) {
+      await nuevaPagina.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
+      const url = nuevaPagina.url();
+      diag.push(`pestaña nueva url=${url.slice(0, 200)}`);
+      if (url.startsWith('blob:') || url.startsWith('data:')) {
+        const b64 = await nuevaPagina.evaluate(async (u) => {
+          const r = await fetch(u); const ab = await r.arrayBuffer();
+          let s = ''; const bytes = new Uint8Array(ab);
+          for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          return btoa(s);
+        }, url).catch(() => null);
+        const buf = b64 ? Buffer.from(b64, 'base64') : null;
+        diag.push(`contenido blob/data ${buf ? buf.length : 0} bytes`);
+        if (tipoArchivo(buf)) resultado = buf;
+      } else if (/^https?:/.test(url)) {
+        const r = await context.request.get(url, { timeout: 120000 }).catch((e) => { diag.push(`error al pedirla: ${String(e.message).split('\n')[0]}`); return null; });
+        const buf = r ? await r.body().catch(() => null) : null;
+        if (r) diag.push(`la url respondió status=${r.status()} ${buf ? buf.length : 0} bytes content-type=${r.headers()['content-type'] || '?'}`);
+        if (tipoArchivo(buf)) resultado = buf;
+        else if (buf) diag.push(`inicio: "${buf.slice(0, 200).toString('utf8').replace(/\s+/g, ' ')}"`);
+      }
+      if (!resultado) {
+        // Visor: se busca adentro el archivo real (embed/iframe/object/img o un link de descarga).
+        const fuentes = await nuevaPagina.evaluate(() => {
+          const out = [];
+          document.querySelectorAll('embed[src], iframe[src], object[data], img[src], a[href]').forEach((el) => {
+            const u = el.src || el.data || el.href || '';
+            if (!u || u.startsWith('javascript:')) return;
+            if (el.tagName === 'A' && !/pdf|descarg|download|archivo|file|documento/i.test(u + ' ' + el.textContent)) return;
+            out.push(el.tagName + ' ' + u);
+          });
+          return out.slice(0, 15);
+        }).catch(() => []);
+        diag.push(`dentro de la pestaña: ${fuentes.length ? fuentes.join(' | ').slice(0, 600) : 'nada (sin embed/iframe/img/link)'}`);
+        for (const f of fuentes) {
+          const u = f.slice(f.indexOf(' ') + 1);
+          let buf = null;
+          if (/^(blob|data):/.test(u)) {
+            const b64 = await nuevaPagina.evaluate(async (x) => {
+              const r = await fetch(x); const ab = await r.arrayBuffer();
+              let s = ''; const bytes = new Uint8Array(ab);
+              for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+              return btoa(s);
+            }, u).catch(() => null);
+            buf = b64 ? Buffer.from(b64, 'base64') : null;
+          } else if (/^https?:/.test(u)) {
+            const r = await context.request.get(u, { timeout: 120000 }).catch(() => null);
+            buf = r ? await r.body().catch(() => null) : null;
+          }
+          const t = tipoArchivo(buf);
+          if (t && (t === 'pdf' || buf.length > 30000)) { resultado = buf; diag.push(`archivo encontrado en ${f.slice(0, 150)}`); break; }
+        }
+      }
+      if (!resultado) {
+        await nuevaPagina.screenshot({ path: path.join(__dirname, `debug_adjunto_${sanitizarParaArchivo(etiqueta)}.png`), fullPage: true }).catch(() => {});
+      }
+      await nuevaPagina.close().catch(() => {});
+    }
+    if (!resultado && !descarga && !nuevaPagina) {
+      diag.push('el clic no abrió pestaña ni descarga');
+      await page.waitForTimeout(3000);
+    }
+    if (!resultado && candidatos.length) {
+      const c = candidatos.find((x) => tipoArchivo(x.buf) === 'pdf') || candidatos[0];
+      resultado = c.buf;
+      diag.push(`tomado de una respuesta de red: ${c.url.slice(0, 150)} (${c.ct})`);
+    }
+  } finally {
+    context.off('response', verRespuesta);
+  }
+  if (!resultado && mostrarDiagnostico) {
+    console.log(`      [diagnóstico adjunto ${etiqueta}] ${diag.join(' ; ')}`);
+    if (!descarga && !nuevaPagina) await page.screenshot({ path: path.join(__dirname, `debug_adjunto_${sanitizarParaArchivo(etiqueta)}.png`), fullPage: true }).catch(() => {});
+  }
+  return resultado;
 }
 async function cargarPendientesDelServidor() {
   try {
@@ -271,11 +388,17 @@ async function bajarPromocionesDeAcuerdo(context, page, filaAcuerdo, acuerdoId, 
   const numero = expedienteSistema.exp || expTexto;
   let completos = 0;
   for (let k = 1; k <= total; k++) {
-    const nombre = nombrePromocionCdmx(acuerdoId, fechaIso, numero, k, total);
+    const yaEsta = ['pdf', 'jpg', 'png'].some((x) => PROMOCIONES_EXISTENTES.has(`${expedienteSistema.id}|${nombrePromocionCdmx(acuerdoId, fechaIso, numero, k, total, x)}`));
+    if (yaEsta) { completos++; continue; }
+    let pdf = null;
+    for (let intento = 1; intento <= 5 && !pdf; intento++) {
+      pdf = await descargarAdjunto(context, page, links.nth(k - 1), `${acuerdoId}_${k}`, intento === 1 || intento === 5);
+      if (!pdf && intento < 5) await page.waitForTimeout(2000 * intento);
+    }
+    const ext = tipoArchivo(pdf);
+    const nombre = nombrePromocionCdmx(acuerdoId, fechaIso, numero, k, total, ext || 'pdf');
     const clave = `${expedienteSistema.id}|${nombre}`;
-    if (PROMOCIONES_EXISTENTES.has(clave)) { completos++; continue; }
-    const pdf = await descargarPdfConReintentos(context, page, links.nth(k - 1), `promoción ${acuerdoId} adjunto ${k}`, esVieja ? 2 : 5);
-    if (!pdfEsValido(pdf)) {
+    if (!ext) {
       PROMO_STATS.fallaron++;
       console.log(`      Promoción del acuerdo ${acuerdoId}, adjunto ${k} de ${total}: no se pudo bajar -- se reintenta en la siguiente corrida.`);
       continue;

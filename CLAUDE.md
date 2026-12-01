@@ -321,7 +321,12 @@ corridas por el tope de tiempo. No apareció "envuelto en JSON" (aún sin confir
 de las partes); el robot los baja como `promocion`, nombre `Promocion_CDMX_Acuerdo_<id>_acordada_DD-MM-AAAA_adjunto_K_de_N_Exp_X.pdf`.
 Fecha para términos y avisos = FECHA DEL ACUERDO (la tabla no trae fecha de presentación; `promocion_fecha_presentacion()` lee
 `presentada_` o `acordada_`). "Expediente Digital" no deja bajar PDF: no se usa. Viejas: máx. 5 min por cuenta; memoria
-`promosCompletas` por cuenta. Probado con simulación (3 adjuntos, sin repetir). Zip entregado; falta 1a corrida en vivo.
+`promosCompletas` por cuenta. Probado con simulación (3 adjuntos, sin repetir). 1a corrida en vivo (1-dic 02:00Z): vio
+los 3 adjuntos del 1139/2026-1 pero NO bajó ninguno (el camino de "Ver acuerdo" no sirve para adjuntos). **2a versión (1-dic, OK
+del Lic.):** `descargarAdjunto()` prueba descarga, pestaña nueva (url http/blob), VISOR con embed/iframe/img adentro y cualquier
+respuesta PDF/imagen tras el clic; acepta PDF, JPG y PNG (`tipoArchivo()`, se guarda con su extensión); 5 intentos también para
+viejas; si falla, log "[diagnóstico adjunto ...]" (url, content-type, inicio del HTML, qué hay adentro) + `debug_adjunto_*.png`.
+Probado con servidor local (imagen, visor, descarga OK; vacío da diagnóstico). Falta corrida en vivo.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
