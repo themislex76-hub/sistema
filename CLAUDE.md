@@ -383,7 +383,9 @@ vencida" en vivo (07:11 vencida, 07:12 viva): ahora revisa 2 veces más (5 s) an
 cajita de búsqueda; offsetParent null por ser flotante) pero no hallaba LABORAL con texto exacto. Ahora escribe LABORAL en la cajita
 del menú y da clic real al `li` que CONTENGA LABORAL; si falla, log con renglones y HTML del menú. 5a corrida: YA queda
 [LABORAL] pero tras BUSCAR no sale la lista. Agregado: Región a TODAS si no lo dice, BUSCAR con clic real, log de región/botón/
-respuesta del portal. Pedida al Lic. la captura debug_edomex_lista.png.
+respuesta del portal. Pedida al Lic. la captura debug_edomex_lista.png. 6a corrida: [LABORAL] + región "TODAS" + BUSCAR →
+"No se pudo localizar información". Hipótesis: las regiones se recargan al cambiar materia; ahora espera networkidle, vuelve a
+ESCOGER TODAS de la lista (clic real) y BUSCAR, 2 vueltas; log con opciones de región y respuesta.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
