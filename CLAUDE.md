@@ -32,7 +32,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
-  081 (`recordatorios_pago_cliente`) corrida 1-dic. Siguiente libre: 082.**
+  081 (`recordatorios_pago_cliente`) dada 1-dic; la 1a vez NO quedó en la base (cron: "falta la migración 081"), se pidió correrla de nuevo. Siguiente libre: 082.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (323 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
