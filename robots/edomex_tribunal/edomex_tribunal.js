@@ -32,6 +32,9 @@ const BASE = process.env.EDOMEX_BASE || 'https://tribunalelectronico.pjedomex.go
 const ESTADO_FILE = path.join(__dirname, 'procesados_edomex_tribunal.json');
 const MODO_ENTRAR = process.argv.includes('--entrar');
 const MODO_SOLO_SESION = process.argv.includes('--solo-sesion');
+// (1-dic) ver.bat: abre la ventana del robot con la sesión guardada SIN que el robot haga nada, para que una persona
+// abra un expediente a mano; se anota en robot.log qué le pide la página al portal (sin claves) para comparar.
+const MODO_VER = process.argv.includes('--ver');
 const PROMO_VIEJAS_MS = 10 * 60 * 1000; // tiempo máx. por corrida para ponerse al día con lo viejo (todo el Árbol)
 
 // ---------------- utilidades ----------------
@@ -1026,7 +1029,34 @@ async function main() {
   try { await main2(); } finally { soltarCandado(); }
 }
 
+async function modoVer() {
+  console.log(new Date().toISOString(), 'VER: se abre la ventana del robot para revisar a mano (el robot no hace nada).');
+  const cuentas = await obtenerCuentas();
+  const filtro = (process.env.EDOMEX_CUENTA || '').toLowerCase();
+  for (const cuenta of cuentas) {
+    if (filtro && !cuenta.nombre.toLowerCase().includes(filtro)) continue;
+    console.log(`  ${cuenta.nombre}: ventana abierta. Ciérrela cuando termine para pasar a la siguiente cuenta.`);
+    const context = await abrirNavegador(true, cuenta);
+    const page = await paginaPropia(context);
+    page.on('framenavigated', (f) => { if (f === page.mainFrame()) console.log(`    [dirección] ${f.url().slice(0, 400)}`); });
+    page.on('response', async (resp) => {
+      try {
+        const rq = resp.request();
+        if (!['xhr', 'fetch'].includes(rq.resourceType()) || /google|analytics|chat\//i.test(rq.url())) return;
+        const cuerpo = (await resp.text().catch(() => '')).replace(/\s+/g, ' ').replace(/"(access_token|refresh_token|token)":"[^"]+"/g, '"$1":"…"').slice(0, 220);
+        console.log(`    [red] ${rq.method()} ${rq.url().replace(/^https?:\/\/[^/]+/, '').slice(0, 220)} datos=${(rq.postData() || '').slice(0, 200)} → ${resp.status()} ${cuerpo}`);
+      } catch (e) { /* nada */ }
+    });
+    await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+    for (let i = 0; i < 1800 && !page.isClosed(); i++) await new Promise((r) => setTimeout(r, 1000));
+    await guardarSesion(context, page, cuenta).catch(() => {});
+    await context.close().catch(() => {});
+  }
+  console.log('VER: listo.');
+}
+
 async function main2() {
+  if (MODO_VER) return modoVer();
   if (MODO_ENTRAR) return modoEntrar();
   console.log(new Date().toISOString(), MODO_SOLO_SESION ? 'Mantener vivas las sesiones (Edomex)...' : 'Iniciando robot del Tribunal Electrónico Edomex...');
   const estado = cargarJson(ESTADO_FILE, {});
