@@ -113,6 +113,24 @@ async function reportarAviso(expedienteId, resumen, fecha, documentoId) {
 // [{no, resumen, fechaIso, esAmparo}]. Si el sistema no contesta, se sigue
 // con la memoria local de siempre.
 let PENDIENTES_SERVIDOR = new Map();
+let PENDIENTES_SERVIDOR_OK = false; // true solo si el sistema sí contestó la lista
+// (30 nov 2026) Promociones ya guardadas en el sistema ("expedienteId|nombre"),
+// para no bajarlas otra vez con otra cuenta. Y tope de promociones VIEJAS por
+// corrida (las de acuerdos ya reportados antes de este cambio) para que la
+// corrida no tarde horas mientras se pone al día; las nuevas no tienen tope.
+let PROMOCIONES_EXISTENTES = new Set();
+const MAX_PROMOCIONES_VIEJAS_POR_CORRIDA = 30;
+let promocionesViejasEstaCorrida = 0;
+// (1 dic 2026) Acuerdos primero: el portal "tira" la sesión tras ~8-10 min de
+// descargas, y las promociones viejas que fallaban se comían ese tiempo -- los
+// acuerdos de los expedientes de abajo (296, 388, 463, 501) ya no se revisaban.
+// Ahora las promociones VIEJAS tienen un tiempo máximo por sesión y por
+// expediente; lo que no alcance se sigue intentando en la siguiente corrida
+// (nunca se rinde). Las promociones NUEVAS no tienen límite.
+const PROMO_VIEJAS_MS_POR_SESION = 5 * 60 * 1000;
+const PROMO_VIEJAS_MS_POR_EXPEDIENTE = 2 * 60 * 1000;
+let promoViejasMsSesion = 0;
+let EXPEDIENTE_ABRIO_OK = true; // lo pone en false procesarExpediente() si no cargó la tabla de acuerdos
 async function cargarPendientesDelServidor() {
   try {
     const res = await axios.get(`${config.sistema.apiBase}/robot_avisos_sin_pdf.php`, {
@@ -129,6 +147,9 @@ async function cargarPendientesDelServidor() {
       mapa.get(key).push({ no: parseInt(m[2], 10), resumen: p.resumen, fechaIso: p.fecha_publicacion || null, esAmparo: !!m[1] });
     }
     PENDIENTES_SERVIDOR = mapa;
+    PENDIENTES_SERVIDOR_OK = true;
+    PROMOCIONES_EXISTENTES = new Set(datos.promociones_existentes || []);
+    console.log(`Promociones que ya están en Documentos: ${PROMOCIONES_EXISTENTES.size}.`);
     const total = Array.from(mapa.values()).reduce((n, l) => n + l.length, 0);
     console.log(`Avisos sin PDF según el sistema: ${total} por reintentar`
       + (datos.pegados_ya_existentes ? ` (+${datos.pegados_ya_existentes} que ya estaban en Documentos y se pegaron solos).` : '.'));
@@ -190,13 +211,67 @@ function pdfEsValido(buf) {
   return !!buf && buf.length > 4 && buf.slice(0, 4).toString('latin1') === '%PDF';
 }
 
+// (1 dic 2026) Confirmado real en el log: a veces el portal manda el archivo
+// "envuelto" en JSON (content-type application/json, varios MB) en vez del PDF
+// directo -- casi seguro el PDF en base64 dentro de algún campo. Se busca en
+// todo el JSON un texto (o lista de bytes) que, decodificado, empiece con
+// "%PDF". Si no hay PDF adentro, regresa null.
+function extraerPdfDeJson(buf) {
+  if (!buf || buf.length < 50) return null;
+  const inicio = buf.slice(0, 1).toString('latin1');
+  if (inicio !== '{' && inicio !== '[' && inicio !== '"') return null;
+  let datos;
+  try { datos = JSON.parse(buf.toString('utf8')); } catch (e) { return null; }
+  const pendientes = [datos];
+  let vueltas = 0;
+  while (pendientes.length && vueltas++ < 5000) {
+    const v = pendientes.pop();
+    if (typeof v === 'string') {
+      if (v.length < 100) continue;
+      const limpio = v.replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+      if (!/^[A-Za-z0-9+/_-]+=*$/.test(limpio.slice(0, 200))) continue;
+      const b = Buffer.from(limpio.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+      if (pdfEsValido(b)) return b;
+    } else if (Array.isArray(v)) {
+      if (v.length > 100 && v.slice(0, 4).every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+        const b = Buffer.from(v);
+        if (pdfEsValido(b)) return b;
+      }
+      if (v.length <= 1000) for (const x of v) if (x && typeof x === 'object' || typeof x === 'string') pendientes.push(x);
+    } else if (v && typeof v === 'object') {
+      for (const x of Object.values(v)) pendientes.push(x);
+    }
+  }
+  return null;
+}
+
+// Regresa el PDF real: tal cual si ya es PDF, o desenvuelto si vino en JSON.
+function pdfNormalizado(buf) {
+  if (pdfEsValido(buf)) return buf;
+  return extraerPdfDeJson(buf);
+}
+
+// Para diagnóstico: qué trae un JSON que no tenía PDF adentro (solo nombres de
+// campos y tamaños, nunca el contenido).
+function describirJson(buf) {
+  try {
+    const d = JSON.parse(buf.toString('utf8'));
+    const desc = (v) => (typeof v === 'string' ? `texto(${v.length})` : Array.isArray(v) ? `lista(${v.length})` : typeof v);
+    if (d && typeof d === 'object' && !Array.isArray(d)) return Object.entries(d).slice(0, 15).map(([k, v]) => `${k}=${desc(v)}`).join(', ');
+    return desc(d);
+  } catch (e) { return `(no es JSON: ${buf.slice(0, 80).toString('utf8').replace(/\s+/g, ' ')})`; }
+}
+
 async function intentarCapturarPdf(context, page, disparador) {
   // No solo "pdf" en el content-type -- la mini app Angular de adentro del
   // iframe puede pedir el archivo con otro content-type (ej.
   // "octet-stream" es común para descargas binarias genéricas).
   const esPdf = (resp) => {
     const ct = (resp.headers()['content-type'] || '').toLowerCase();
-    return ct.includes('pdf') || ct.includes('octet-stream');
+    // (1 dic 2026) También la respuesta de la URL de descarga del portal
+    // aunque venga como JSON (el PDF puede venir envuelto adentro).
+    return ct.includes('pdf') || ct.includes('octet-stream')
+      || /wsFileManagerDownLoad\/api\/files\/Download\//i.test(resp.url());
   };
   // 15s, no 10s -- cuando el disparador es "esperar a que el iframe cargue
   // su propia mini app", esta necesita tiempo real para bootstrapear
@@ -231,12 +306,16 @@ async function intentarCapturarPdf(context, page, disparador) {
     return null;
   }
   if (respuesta) {
-    return await respuesta.body().catch(() => null);
+    const cuerpo = await respuesta.body().catch(() => null);
+    // Si es PDF (o PDF envuelto en JSON) se usa; si no, null para que se
+    // intente el camino directo.
+    if (/pdf|octet/i.test(respuesta.headers()['content-type'] || '')) return cuerpo;
+    return pdfNormalizado(cuerpo);
   }
   return null;
 }
 
-async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
+async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug, indiceArchivo = 0) {
   const abrirModal = celda.locator('button, a, [role="button"]').first();
   if ((await abrirModal.count().catch(() => 0)) === 0) return null;
 
@@ -312,7 +391,11 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
     const manija = await iframe.elementHandle({ timeout: 3000 }).catch(() => null);
     const frame = manija ? await manija.contentFrame().catch(() => null) : null;
     if (frame) {
-      const botonDescarga = frame.locator('i.fa-download, i.iconDescarga').first();
+      // (30 nov 2026) Una promoción puede traer varios archivos (escrito +
+      // anexos), uno por renglón ("tr.renglon") -- indiceArchivo elige cuál.
+      const botonDescarga = indiceArchivo
+        ? frame.locator('tr.renglon').nth(indiceArchivo).locator('i.fa-download, i.iconDescarga').first()
+        : frame.locator('i.fa-download, i.iconDescarga').first();
       const hayBoton = await botonDescarga.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
       if (hayBoton) {
         // Confirmado real (19 nov 2026, muchas corridas, ~20 documentos
@@ -350,7 +433,9 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
           // contesta nada (en vez de abortarla, como hace el navegador),
           // `context.request.get()` esperaba indefinidamente. 15s y se
           // rinde, igual que el resto de los intentos de este archivo.
-          const r = await context.request.get(urlDescargaIntentada, { timeout: 15000 }).catch((e) => {
+          // (1 dic 2026) 2 minutos, no 15s: los archivos grandes (2-3 MB) sí
+          // empezaban a llegar ("200 OK") pero se cortaban a los 15s.
+          const r = await context.request.get(urlDescargaIntentada, { timeout: 120000 }).catch((e) => {
             console.log(`    (reintento directo también falló: ${e.message})`);
             return null;
           });
@@ -359,6 +444,11 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
           if (pdfEsValido(cuerpo)) {
             pdf = cuerpo;
             console.log('    (PDF recuperado reintentando la URL de descarga directo, sin pasar por el JS del portal)');
+          } else if (cuerpo && extraerPdfDeJson(cuerpo)) {
+            pdf = extraerPdfDeJson(cuerpo);
+            console.log(`    (PDF recuperado: venía envuelto en JSON, se sacó de adentro -- ${pdf.length} bytes)`);
+          } else if (cuerpo && /json/i.test(r.headers()['content-type'] || '')) {
+            console.log(`    (el JSON no traía un PDF reconocible; campos: ${describirJson(cuerpo)})`);
           }
         }
       } else {
@@ -395,6 +485,10 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
   // que de verdad empiece con la cabecera mágica de PDF ("%PDF") antes de
   // aceptarlo -- si no, se trata como si no se hubiera conseguido nada,
   // para no seguir subiendo basura al sistema.
+  if (pdf && !pdfEsValido(pdf) && extraerPdfDeJson(pdf)) {
+    pdf = extraerPdfDeJson(pdf);
+    console.log(`    (PDF recuperado: venía envuelto en JSON -- ${pdf.length} bytes)`);
+  }
   if (pdf && !pdfEsValido(pdf)) {
     console.log(`    AVISO: lo descargado no es un PDF real (no empieza con "%PDF", pesa ${pdf.length} bytes) -- se descarta.`);
     console.log(`    Contenido real de esos bytes (primeros 500 caracteres): ${pdf.toString('utf8').replace(/\s+/g, ' ').trim().slice(0, 500)}`);
@@ -429,6 +523,30 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
   return pdf;
 }
 
+// (30 nov 2026) Cuántos archivos trae el modal de una promoción (escrito +
+// anexos, un renglón "tr.renglon" cada uno, confirmado con el HTML real del
+// iframe). Abre el modal, cuenta y lo cierra. 0 = no se pudo saber.
+async function contarArchivosModal(page, celda) {
+  const abrir = celda.locator('button, a, [role="button"], i, img, svg').first();
+  if ((await abrir.count().catch(() => 0)) === 0) return 0;
+  await abrir.click({ timeout: 8000 }).catch(() => {});
+  const modal = page.locator('.modal.in, .modal.show').first();
+  await modal.waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+  let n = 0;
+  try {
+    const iframe = modal.locator('iframe').first();
+    await iframe.waitFor({ state: 'attached', timeout: 8000 });
+    const manija = await iframe.elementHandle({ timeout: 3000 });
+    const frame = manija ? await manija.contentFrame() : null;
+    if (frame) {
+      await frame.locator('tr.renglon').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+      n = await frame.locator('tr.renglon').count().catch(() => 0);
+    }
+  } catch (e) { n = 0; }
+  await cerrarCualquierModalAbierto(page);
+  return n;
+}
+
 // Envuelve descargarPdfAcuerdo() en varios intentos completos (24 nov
 // 2026, pedido explícito del usuario: "sería bueno que los robots hagan
 // más intentos para descargar los documentos y no trasladarle la
@@ -443,9 +561,9 @@ async function descargarPdfAcuerdo(context, page, celda, etiquetaDebug) {
 // resuelve; si el problema es de la página completa (no solo del modal),
 // el acuerdo queda pendiente y se reintenta solo en la siguiente corrida
 // (ver pendientesPdf en procesarExpediente()).
-async function descargarPdfAcuerdoConReintentos(context, page, celda, etiquetaDebug, maxIntentos = 5) {
+async function descargarPdfAcuerdoConReintentos(context, page, celda, etiquetaDebug, maxIntentos = 5, indiceArchivo = 0) {
   for (let intento = 1; intento <= maxIntentos; intento++) {
-    const pdf = await descargarPdfAcuerdo(context, page, celda, `${etiquetaDebug}_intento${intento}`);
+    const pdf = await descargarPdfAcuerdo(context, page, celda, `${etiquetaDebug}_intento${intento}`, indiceArchivo);
     if (pdf) return pdf;
     if (intento < maxIntentos) {
       console.log(`    (intento ${intento}/${maxIntentos} sin éxito para el PDF de ${etiquetaDebug} -- reintentando...)`);
@@ -892,6 +1010,7 @@ async function procesarExpediente(context, page, numeroExpediente, match, estado
     .waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
   if (!ok) {
     console.log(`    AVISO: no cargó la tabla de acuerdos del expediente ${numeroExpediente} -- se omite esta vez.`);
+    EXPEDIENTE_ABRIO_OK = false;
     return 0;
   }
   const tabla = page.locator('table').filter({ has: page.getByText('Fecha de Acuerdo') }).first();
@@ -918,6 +1037,18 @@ async function procesarExpediente(context, page, numeroExpediente, match, estado
     if (p.esAmparo !== !!esAmparo) continue;
     if (entry.pendientesPdf.some((x) => x.no === p.no)) continue;
     entry.pendientesPdf.push({ no: p.no, resumen: p.resumen, fechaIso: p.fechaIso });
+  }
+  // (30 nov 2026) Si el sistema contestó su lista y un pendiente local YA no
+  // está en ella, el sistema ya tiene ese PDF: se quita de la memoria local
+  // (caso real: Acuerdo No. 5 del 463/2026 y No. 2 del 501/2026 se reintentaban
+  // 5 veces en cada corrida aunque ya estaban en Documentos).
+  if (PENDIENTES_SERVIDOR_OK && entry.pendientesPdf.length) {
+    const delServidor = PENDIENTES_SERVIDOR.get(key) || [];
+    const antes = entry.pendientesPdf.length;
+    entry.pendientesPdf = entry.pendientesPdf.filter((p) => delServidor.some((x) => x.no === p.no && x.esAmparo === !!esAmparo));
+    if (entry.pendientesPdf.length < antes) {
+      console.log(`    (${antes - entry.pendientesPdf.length} acuerdo(s) del expediente ${numeroExpediente} ya tienen PDF en el sistema -- se dejan de reintentar)`);
+    }
   }
   const ultimoVisto = entry.maxNo || 0;
   let maxNo = ultimoVisto;
@@ -1028,7 +1159,165 @@ async function procesarExpediente(context, page, numeroExpediente, match, estado
   }
   entry.maxNo = maxNo;
   estado[key] = entry;
+
+  // Paso 3 (30 nov 2026, pedido del Lic.): promociones de las partes --
+  // columna "Archivo Promoción" de la MISMA tabla (confirmado con capturas
+  // del Lic.: abre el mismo modal con iframe y flechita de descarga que
+  // "Documento Acuerdo"). Se guardan en Documentos como 'promocion'; nunca
+  // generan aviso de acuerdo. El sistema las lee con IA y avisa al celular
+  // solo si son de la contraparte y recientes.
+  try {
+    await procesarPromociones(context, page, numeroExpediente, match, entry, esAmparo, ultimoVisto);
+  } catch (e) {
+    console.log(`    (promociones del expediente ${numeroExpediente}: ${e.message} -- se reintenta en la siguiente corrida)`);
+  }
+  await cerrarCualquierModalAbierto(page);
+  estado[key] = entry;
   return reportados;
+}
+
+function nombrePromocion(no, fechaPresentacion, numeroExpediente, esAmparo, archivo = 1, total = 1, sufijo = '') {
+  const f = (fechaPresentacion || '').trim().replace(/\//g, '-');
+  const fechaParte = /^\d{2}-\d{2}-\d{4}$/.test(f) ? `_presentada_${f}` : '';
+  // El archivo 1 conserva el nombre de siempre (así se reconocen los que ya se
+  // guardaron antes de bajar todos los archivos de la promoción). sufijo =
+  // '_anexo' para la columna "Anexo" de los amparos.
+  const parte = archivo > 1 ? `_archivo_${archivo}_de_${total}` : '';
+  return `Promocion${esAmparo ? '_amparo' : ''}_No_${no}${fechaParte}${sufijo}${parte}_Exp_${numeroExpediente.replace(/\//g, '-')}.pdf`;
+}
+
+async function procesarPromociones(context, page, numeroExpediente, match, entry, esAmparo, ultimoVisto) {
+  // (30 nov 2026) Se recuerdan solo las promociones con TODOS sus archivos
+  // guardados (promosCompletas). Las listas viejas (promosHechas,
+  // promosGuardadas) solo bajaban el 1er archivo -- se olvidan para completar
+  // lo que falte (lo ya guardado se reconoce por nombre, sin bajarlo otra vez).
+  delete entry.promosHechas;
+  delete entry.promosGuardadas;
+  if (!Array.isArray(entry.promosCompletas)) entry.promosCompletas = [];
+  const r = { guardadas: 0, yaEstaban: 0, revisadas: 0, sinPromocion: 0, fallaron: 0, porTope: 0, detalles: [] };
+  let promoViejasMsExpediente = 0;
+  // (1 dic 2026) Turnos: si en la corrida anterior las promociones viejas de
+  // este expediente fallaron, esta vez le toca a los demás expedientes y este
+  // se reintenta en la siguiente corrida (nunca se rinde).
+  const descansaViejas = !!entry.promoViejasFallaron;
+  delete entry.promoViejasFallaron;
+  const sinTiempoViejas = () => promocionesViejasEstaCorrida >= MAX_PROMOCIONES_VIEJAS_POR_CORRIDA
+    || promoViejasMsSesion >= PROMO_VIEJAS_MS_POR_SESION
+    || promoViejasMsExpediente >= PROMO_VIEJAS_MS_POR_EXPEDIENTE;
+  const resumen = (extra) => console.log(`    ${numeroExpediente} promociones: ${r.guardadas} archivo(s) guardado(s), `
+    + `${r.yaEstaban + r.revisadas} promoción(es) completas, ${r.sinPromocion} acuerdo(s) sin promoción, ${r.fallaron} fallaron, `
+    + `${r.porTope} para otra corrida (tiempo/tope)` + (extra ? ` -- ${extra}` : '') + (r.detalles.length ? `. ${r.detalles.join(' ')}` : '.'));
+
+  const tabla = page.locator('table').filter({ has: page.getByText('Fecha de Acuerdo') }).first();
+  const hayTabla = await tabla.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
+  if (!hayTabla) { resumen('AVISO: no se vio la tabla de acuerdos'); return; }
+  // Se lee la tabla fresca (solo la página visible): los locators son por
+  // posición y una fila de otra página apuntaría a la fila equivocada.
+  const filas = await leerTablaPorEncabezados(tabla);
+  const encabezados = filas.length ? Object.keys(filas[0]) : [];
+  const colPromo = encabezados.find((h) => /promoci/i.test(h));
+  const colFecha = encabezados.find((h) => /presentaci/i.test(h));
+  // (30 nov 2026) Los amparos traen además una columna "Anexo" (captura del Lic.).
+  const colAnexo = encabezados.find((h) => /^anexo/i.test(h.trim()));
+  if (!colPromo) { resumen(`AVISO: no se encontró la columna de promoción (columnas: ${encabezados.join(' | ') || 'ninguna'})`); return; }
+  let celdaVaciaMostrada = false;
+  const asegurarTabla = async () => {
+    const sigue = await page.getByText('Fecha de Acuerdo', { exact: false }).first().isVisible({ timeout: 2000 }).catch(() => false);
+    if (!sigue) {
+      await page.goBack({ timeout: 10000 }).catch(() => {});
+      await page.getByText('Fecha de Acuerdo', { exact: false }).first().waitFor({ timeout: 10000 }).catch(() => {});
+    }
+  };
+  const filaFresca = async (no) => (await leerTablaPorEncabezados(tabla)).find((f) => parseInt((f['No.'] || {}).texto || '', 10) === no);
+  const celdaConBoton = async (celda) => !!celda && (await celda.locator('button, a, [role="button"], i, img, svg').count().catch(() => 0)) > 0;
+
+  // Baja todos los archivos de UNA celda (promoción o anexo). Regresa true si
+  // quedaron todos guardados. Juicio: la celda abre una ventanita con la
+  // lista de archivos. Amparo: la celda baja el PDF directo (confirmado por
+  // el Lic. 30-nov) -- si no hay lista, se baja directo como un solo archivo.
+  const bajarCelda = async (no, col, sufijo, fechaTxt, esVieja) => {
+    let fila = await filaFresca(no);
+    if (!fila || !fila[col]) { r.fallaron++; r.detalles.push(`[No. ${no}${sufijo}: no se volvió a encontrar la fila]`); return false; }
+    let total = await contarArchivosModal(page, fila[col].celda);
+    await asegurarTabla();
+    const directo = !total;
+    if (directo) total = 1;
+    let completos = 0;
+    for (let k = 1; k <= total; k++) {
+      const nombre = nombrePromocion(no, fechaTxt, numeroExpediente, esAmparo, k, total, sufijo);
+      if (PROMOCIONES_EXISTENTES.has(`${match.id}|${nombre}`)) { completos++; continue; }
+      if (esVieja && sinTiempoViejas()) { r.porTope++; return false; }
+      if (esVieja) promocionesViejasEstaCorrida++;
+      const t0 = Date.now();
+      fila = await filaFresca(no);
+      if (!fila || !fila[col]) { r.fallaron++; r.detalles.push(`[No. ${no}${sufijo} archivo ${k}: no se volvió a encontrar la fila]`); return false; }
+      const pdf = await descargarPdfAcuerdoConReintentos(context, page, fila[col].celda,
+        `promo_${sanitizarParaArchivo(normalizeExp(numeroExpediente))}_${no}${sufijo}_${k}`, esVieja ? 2 : 5, k - 1).catch(() => null);
+      await cerrarCualquierModalAbierto(page);
+      await asegurarTabla();
+      if (esVieja) { const dt = Date.now() - t0; promoViejasMsSesion += dt; promoViejasMsExpediente += dt; }
+      if (!pdf) {
+        r.fallaron++;
+        r.detalles.push(`[No. ${no}${sufijo} archivo ${k} de ${total}: no se pudo bajar del portal${directo ? ' (ni con la lista ni directo)' : ''}]`);
+        continue;
+      }
+      const mb = (pdf.length / 1024 / 1024).toFixed(1);
+      // Hasta 3 intentos para guardarlo (el servidor ya no duplica si el
+      // primero sí se guardó y solo se cortó la respuesta).
+      let documentoId = null;
+      for (let intento = 1; intento <= 3 && !documentoId; intento++) {
+        documentoId = await subirPdfAlSistema(pdf, match.id, nombre, 'promocion');
+        if (!documentoId && intento < 3) await page.waitForTimeout(5000 * intento);
+      }
+      if (documentoId) {
+        PROMOCIONES_EXISTENTES.add(`${match.id}|${nombre}`);
+        completos++;
+        r.guardadas++;
+        console.log(`    Promoción guardada en Documentos: ${nombre} (${mb} MB)${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
+      } else {
+        r.fallaron++;
+        r.detalles.push(`[No. ${no}${sufijo} archivo ${k}: se bajó (${mb} MB) pero no se pudo guardar en el sistema tras 3 intentos]`);
+      }
+    }
+    if (total > 1) r.detalles.push(`[No. ${no}${sufijo}: ${total} archivos]`);
+    // En el juicio, si no se pudo ver la lista, se baja el 1o pero NO se da
+    // por completa: en la siguiente corrida se vuelve a contar por si traía más.
+    if (directo && !esAmparo) {
+      // (30 nov 2026) Antes esto no se anotaba y el resumen salía en ceros.
+      r.fallaron++;
+      r.detalles.push(`[No. ${no}${sufijo}: el portal no mostró la lista de archivos, se reintenta en otra corrida]`);
+      return false;
+    }
+    return completos === total;
+  };
+
+  const nos = filas.map((f) => parseInt((f['No.'] || {}).texto || '', 10)).filter(Boolean);
+  for (const no of nos) {
+    if (entry.promosCompletas.includes(no)) { r.yaEstaban++; continue; }
+    const esVieja = no <= ultimoVisto;
+    if (esVieja && (descansaViejas || sinTiempoViejas())) { r.porTope++; continue; }
+    const fila = await filaFresca(no);
+    if (!fila || !fila[colPromo]) { r.fallaron++; r.detalles.push(`[No. ${no}: no se volvió a encontrar la fila]`); continue; }
+    const tienePromo = await celdaConBoton(fila[colPromo].celda);
+    const tieneAnexo = colAnexo ? await celdaConBoton((fila[colAnexo] || {}).celda) : false;
+    if (!tienePromo && !tieneAnexo) {
+      // Acuerdo de oficio, sin promoción. NO se marca: revisar cuesta poco.
+      r.sinPromocion++;
+      if (!celdaVaciaMostrada) {
+        celdaVaciaMostrada = true;
+        const html = await fila[colPromo].celda.innerHTML().catch(() => '?');
+        r.detalles.push(`[No. ${no} sin botón; contenido de la celda: "${html.replace(/\s+/g, ' ').trim().slice(0, 150)}"]`);
+      }
+      continue;
+    }
+    const fechaTxt = colFecha ? (fila[colFecha] || {}).texto : '';
+    let completa = true;
+    if (tienePromo) completa = (await bajarCelda(no, colPromo, '', fechaTxt, esVieja)) && completa;
+    if (tieneAnexo) completa = (await bajarCelda(no, colAnexo, '_anexo', fechaTxt, esVieja)) && completa;
+    if (completa) { entry.promosCompletas.push(no); r.revisadas++; }
+    else if (esVieja && r.fallaron > 0) entry.promoViejasFallaron = true;
+  }
+  resumen(descansaViejas ? 'las viejas que fallaron la vez pasada descansan esta corrida y se reintentan en la siguiente' : '');
 }
 
 async function revisarCuenta(cuenta, porNumero, estado, browser) {
@@ -1036,7 +1325,18 @@ async function revisarCuenta(cuenta, porNumero, estado, browser) {
   let totalReportados = 0;
   for (const sesion of SESIONES) {
     try {
-      totalReportados += await revisarSesion(cuenta, sesion, porNumero, estado, browser);
+      // (30 nov 2026) ctl.reintentar: la sesión pide volver a iniciar (perfil
+      // equivocado, o el portal "perdió" la sesión a media corrida). Una sola
+      // vez, y saltando los expedientes que ya se revisaron bien.
+      const ctl = { reintentar: false, hechos: new Set() };
+      promoViejasMsSesion = 0; // tiempo de promociones viejas: se cuenta por sesión (no se reinicia al volver a entrar)
+      totalReportados += await revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl);
+      if (ctl.reintentar) {
+        console.log(`  Volviendo a iniciar sesión "${sesion.etiqueta}" para revisar lo que faltó (${ctl.hechos.size} expediente(s) ya revisados se saltan)...`);
+        ctl.reintentar = false;
+        totalReportados += await revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl);
+        if (ctl.reintentar) console.log(`  AVISO: tampoco funcionó al volver a iniciar sesión "${sesion.etiqueta}" -- se revisa en la siguiente corrida.`);
+      }
     } catch (e) {
       console.log(`  Error en la sesión "${sesion.etiqueta}" de la cuenta ${cuenta.pjf_usuario}: ${e.message}`);
     }
@@ -1044,7 +1344,7 @@ async function revisarCuenta(cuenta, porNumero, estado, browser) {
   return totalReportados;
 }
 
-async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
+async function revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl = { reintentar: false, hechos: new Set() }) {
   const etiquetaDebug = `${cuenta.pjf_usuario}_${sesion.etiqueta.replace(/[^a-z0-9]+/gi, '-')}`;
   console.log(`  Sesión "${sesion.etiqueta}" (EntidadExterna=${sesion.entidadExterna}, tipo=${sesion.tipo})...`);
   const jar = await loginPJF(cuenta.pjf_usuario, cuenta.pjf_password, sesion.entidadExterna, sesion.tipo);
@@ -1199,6 +1499,12 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
       const textoPagina = await page.locator('body').innerText().catch(() => '(no se pudo leer)');
       console.log(`  URL en ese momento: ${url}`);
       console.log(`  Texto visible en ese momento (primeros 500 caracteres): "${textoPagina.replace(/\s+/g, ' ').trim().slice(0, 500)}"`);
+      // (30 nov 2026) Confirmado por el Lic.: su cuenta no tiene asuntos
+      // registrados en el portal, así que este mensaje es normal ahí -- no se
+      // reintenta, solo se aclara en el log.
+      if (/no cuenta con asuntos autorizados/i.test(textoPagina)) {
+        console.log('  (Esta cuenta no tiene asuntos registrados en este perfil del portal -- es normal, no es error.)');
+      }
       return 0;
     }
     console.log(`  ${filas.length} expediente(s) visibles en el portal para esta cuenta.`);
@@ -1207,10 +1513,21 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
     // no -- el "continue" de abajo cuando no hay match es silencioso.
     console.log(`    Números vistos en esta página: ${filas.map(f => (f['Número de expediente'] || {}).texto || '?').join(', ') || '(ninguno)'}`);
 
+    let fallasSeguidas = 0;
     for (const fila of filas) {
       const numExp = (fila['Número de expediente'] || {}).texto || '';
       const match = porNumero.get(normalizeExp(numExp));
       if (!match) continue;
+      if (ctl.hechos.has(normalizeExp(numExp))) continue; // ya revisado antes de volver a iniciar sesión
+      // (30 nov 2026) 2 expedientes seguidos que no se pudieron abrir = el
+      // portal perdió la sesión (caso real: tras ponerse al día con las
+      // promociones del 114/2026 ya no encontró 242, 300, 296, 388, 463 ni
+      // 501). Se corta aquí y revisarCuenta() vuelve a iniciar sesión.
+      if (fallasSeguidas >= 2) {
+        console.log('    AVISO: 2 expedientes seguidos no se pudieron abrir -- el portal parece haber perdido la sesión.');
+        ctl.reintentar = true;
+        break;
+      }
 
       // Se vuelve a buscar esta fila EN VIVO en vez de reusar el locator
       // que trajo `filas` (ver el comentario de `buscarFilaPorExpediente()`
@@ -1219,6 +1536,7 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
       const filaViva = await buscarFilaPorExpediente(page, numExp).catch(() => null);
       if (!filaViva) {
         console.log(`    AVISO: no se volvió a encontrar el expediente ${numExp} en Vista Global al intentar abrirlo -- se omite esta vez.`);
+        fallasSeguidas++;
         continue;
       }
       const botonVer = (filaViva['Ver Expediente Electrónico'] || {}).celda;
@@ -1226,9 +1544,12 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser) {
       const boton = botonVer.locator('button, a, [role="button"]').first();
       try {
         await boton.click();
+        EXPEDIENTE_ABRIO_OK = true;
         reportados += await procesarExpediente(context, page, numExp, match, estado, sesion.esAmparo);
+        if (EXPEDIENTE_ABRIO_OK) { fallasSeguidas = 0; ctl.hechos.add(normalizeExp(numExp)); } else { fallasSeguidas++; }
       } catch (e) {
         console.log(`    Error revisando el expediente ${numExp}: ${e.message}`);
+        fallasSeguidas++;
         await page.screenshot({ path: path.join(__dirname, `debug_error_${etiquetaDebug}_${sanitizarParaArchivo(normalizeExp(numExp))}.png`), fullPage: true, timeout: 90000 }).catch(() => {});
       }
 

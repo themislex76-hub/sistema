@@ -39,6 +39,35 @@ $existeExpediente = $pdo->prepare('SELECT id FROM expedientes WHERE id = :id');
 $existeExpediente->execute([':id' => $expedienteId]);
 if (!$existeExpediente->fetch()) fail('El expediente no existe.', 404);
 
+// (30 nov 2026) Candado contra copias: si ya existe en este expediente un
+// archivo con el mismo nombre (y, si no es promoción, el mismo tamaño), no se
+// guarda otra vez y se regresa el que ya estaba. Caso real: el Acuerdo No. 3
+// del amparo 1146/2026 quedó 13 veces (dos robots Federal encimados y
+// conexiones cortadas después de guardar).
+if ($categoria === 'promocion') {
+    $ya = $pdo->prepare("SELECT id FROM expediente_documentos WHERE expediente_id = :eid AND categoria = 'promocion' AND nombre_archivo = :n ORDER BY id LIMIT 1");
+    $ya->execute([':eid' => $expedienteId, ':n' => $nombreOriginal]);
+} else {
+    $ya = $pdo->prepare('SELECT id FROM expediente_documentos WHERE expediente_id = :eid AND nombre_archivo = :n AND tamano_bytes = :t ORDER BY id LIMIT 1');
+    $ya->execute([':eid' => $expedienteId, ':n' => $nombreOriginal, ':t' => strlen($contenido)]);
+}
+$idYa = $ya->fetchColumn();
+if ($idYa) respond(['id' => (int)$idYa, 'ya_existia' => true]);
+
+// (1 dic 2026, pedido del Lic.) Mismo ARCHIVO con otro nombre: el robot del Tribunal Electrónico de
+// Edomex baja todo el Árbol (acuerdos incluidos) y el robot de correo baja los mismos acuerdos con otro
+// nombre. Si en el expediente ya hay un archivo del mismo tamaño y contenido idéntico (sha256), no se
+// guarda otra vez (ni la IA lo vuelve a leer) y se regresa el que ya estaba.
+$mismoTamano = $pdo->prepare('SELECT id, nombre_disco FROM expediente_documentos WHERE expediente_id = :eid AND tamano_bytes = :t ORDER BY id');
+$mismoTamano->execute([':eid' => $expedienteId, ':t' => strlen($contenido)]);
+$hashNuevo = hash('sha256', $contenido);
+foreach ($mismoTamano->fetchAll() as $doc) {
+    $ruta = documentos_dir($expedienteId) . '/' . $doc['nombre_disco'];
+    if (is_file($ruta) && hash_file('sha256', $ruta) === $hashNuevo) {
+        respond(['id' => (int)$doc['id'], 'ya_existia' => true, 'mismo_contenido' => true]);
+    }
+}
+
 $nombreDisco = bin2hex(random_bytes(16)) . '.' . $ext;
 $destino = documentos_dir($expedienteId) . '/' . $nombreDisco;
 if (file_put_contents($destino, $contenido) === false) {

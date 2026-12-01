@@ -110,13 +110,13 @@ async function obtenerCuentasCdmxBuzon() {
   return res.data.data.cuentas;
 }
 
-async function subirPdfAlSistema(buffer, expedienteIdSistema, nombreArchivo) {
+async function subirPdfAlSistema(buffer, expedienteIdSistema, nombreArchivo, categoria = 'acuerdo') {
   try {
     const res = await axios.post(`${config.sistema.apiBase}/documentos_subir_robot.php`, {
       expediente_id: expedienteIdSistema,
       nombre_archivo: nombreArchivo,
       contenido_base64: buffer.toString('base64'),
-      categoria: 'acuerdo',
+      categoria,
     }, { headers: { 'X-Robot-Key': config.sistema.robotKey } });
     return res.data.data.id;
   } catch (e) {
@@ -142,6 +142,198 @@ async function reportarAviso(expedienteId, resumen, fecha, documentoId) {
 // del robot de Boletín CDMX usan la misma fuente pero otro formato. Si el
 // sistema no contesta, se sigue con la memoria local de siempre.
 let PENDIENTES_SERVIDOR = new Map();
+// (1 dic 2026, pedido del Lic.) Promociones de las partes: cada acuerdo trae en
+// "DOCUMENTOS" uno o varios "Documento Adjunto" (confirmado por el Lic.: TODOS
+// son promociones de las partes, con sus anexos). Se guardan en Documentos como
+// 'promocion'. La tabla no trae fecha de presentación: por decisión del Lic. se
+// usa la FECHA DEL ACUERDO ("_acordada_DD-MM-AAAA" en el nombre). Las de acuerdos
+// ya vistos antes (viejas) tienen un tiempo máximo por cuenta para no alargar la
+// sesión (el portal permite una sola); lo que no alcance sigue en la próxima corrida.
+let PROMOCIONES_EXISTENTES = new Set(); // "expedienteId|nombre_archivo" ya guardados en el sistema
+const PROMO_VIEJAS_MS_POR_CUENTA = 5 * 60 * 1000;
+function nombrePromocionCdmx(acuerdoId, fechaIso, numeroExpediente, k, total, ext = 'pdf') {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaIso || '');
+  const fecha = m ? `_acordada_${m[3]}-${m[2]}-${m[1]}` : '';
+  return `Promocion_CDMX_Acuerdo_${sanitizarParaArchivo(acuerdoId)}${fecha}_adjunto_${k}_de_${total}_Exp_${sanitizarParaArchivo(numeroExpediente)}.${ext}`;
+}
+
+// (1 dic 2026, 2a versión) Tipo real del archivo por sus primeros bytes: el
+// adjunto puede ser PDF o imagen (escaneo). null = no es nada que sirva (ej. HTML).
+function tipoArchivo(buf) {
+  if (!buf || buf.length < 8) return null;
+  if (buf.slice(0, 4).toString('latin1') === '%PDF') return 'pdf';
+  if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return 'jpg';
+  if (buf[0] === 0x89 && buf.slice(1, 4).toString('latin1') === 'PNG') return 'png';
+  return null;
+}
+
+// (1 dic 2026, 2a versión) Baja UN "Documento Adjunto". En la 1a corrida en vivo
+// el camino de "Ver acuerdo" no trajo nada para los adjuntos -- aquí se prueban
+// todas las formas (descarga, pestaña nueva con el archivo, pestaña con un VISOR
+// que trae el archivo adentro, o cualquier respuesta PDF/imagen que llegue tras
+// el clic) y se anota en el log qué se recibió, para ajustar sin adivinar.
+// (1 dic 2026, 3a versión) Busca un PDF/imagen en base64 dentro de un texto
+// (respuesta JSON del portal o HTML de la pestaña: "data:application/pdf;base64,JVBERi0...").
+function extraerArchivoBase64(texto) {
+  if (!texto || texto.length < 1000) return null;
+  const limpio = texto.replace(/\\\//g, '/');
+  const rx = /(JVBERi0|\/9j\/|iVBORw0KGgo)[A-Za-z0-9+/=\\\r\n]{800,}/g;
+  let m;
+  while ((m = rx.exec(limpio)) !== null) {
+    const b = Buffer.from(m[0].replace(/\\[rn]|[\r\n\\]/g, ''), 'base64');
+    if (tipoArchivo(b)) return b;
+  }
+  return null;
+}
+
+async function descargarAdjunto(context, page, link, etiqueta, mostrarDiagnostico = true) {
+  const candidatos = []; // respuestas PDF/imagen vistas tras el clic
+  const vistas = [];     // (3a versión) TODAS las respuestas tras el clic, para el diagnóstico
+  const verRespuesta = async (resp) => {
+    try {
+      const h = resp.headers();
+      const ct = (h['content-type'] || '').toLowerCase();
+      const tipoRecurso = resp.request().resourceType();
+      if (['stylesheet', 'script', 'font'].includes(tipoRecurso)) return;
+      const buf = await resp.body().catch(() => null);
+      vistas.push(`${resp.status()} ${tipoRecurso} ${ct || '?'} ${buf ? buf.length : '?'}b ${h['content-disposition'] ? '[adjunto] ' : ''}${resp.url().slice(0, 120)}`);
+      if (!buf) return;
+      let archivo = tipoArchivo(buf) ? buf : null;
+      // (3a versión) El archivo puede venir envuelto en JSON/texto (base64), como en el Federal.
+      if (!archivo && buf.length > 1000 && !/image|pdf|octet/.test(ct)) archivo = extraerArchivoBase64(buf.toString('utf8'));
+      if (archivo && (tipoArchivo(archivo) === 'pdf' || archivo.length > 30000)) candidatos.push({ buf: archivo, url: resp.url(), ct });
+    } catch (e) { /* nada */ }
+  };
+  context.on('response', verRespuesta);
+  // (3a versión) Confirmado en vivo: el link es "javascript:void(0)" y abre una pestaña
+  // en blanco (about:blank). Lo más probable: el portal manda ahí el archivo y Chromium lo
+  // trata como DESCARGA de esa pestaña nueva (no de la página principal) -- se escucha.
+  const descargasPopup = [];
+  const alAbrirPestana = (p) => p.on('download', (d) => descargasPopup.push(d));
+  context.on('page', alAbrirPestana);
+  const nuevaPaginaP = context.waitForEvent('page', { timeout: 20000 }).catch(() => null);
+  const descargaP = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
+  const href = await link.getAttribute('href').catch(() => null);
+  await link.click({ timeout: 15000 }).catch(() => {});
+  const [nuevaPagina, descarga] = await Promise.all([nuevaPaginaP, descargaP]);
+  const diag = [`href=${href ? href.slice(0, 150) : '(sin href)'}`];
+  let resultado = null;
+  try {
+    if (descarga) {
+      const ruta = await descarga.path().catch(() => null);
+      const buf = ruta ? fs.readFileSync(ruta) : null;
+      diag.push(`descarga directa ${buf ? buf.length : 0} bytes, nombre=${descarga.suggestedFilename()}`);
+      if (tipoArchivo(buf)) resultado = buf;
+    }
+    if (!resultado && nuevaPagina) {
+      await nuevaPagina.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
+      // (3a versión) Esperar hasta 30 s a que la pestaña en blanco se llene (url real,
+      // descarga, o algo adentro) -- antes se revisaba cuando todavía estaba vacía.
+      for (let i = 0; i < 30; i++) {
+        if (descargasPopup.length || candidatos.length) break;
+        if (nuevaPagina.isClosed() || nuevaPagina.url() !== 'about:blank') break;
+        const hayAlgo = await nuevaPagina.evaluate(() => !!document.querySelector('embed, iframe, object, img, a[href]')
+          || (document.body && document.body.innerText.trim().length > 0)).catch(() => false);
+        if (hayAlgo) break;
+        await page.waitForTimeout(1000);
+      }
+      await nuevaPagina.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+      if (descargasPopup.length) {
+        const d = descargasPopup[0];
+        const ruta = await d.path().catch(() => null);
+        const buf = ruta ? fs.readFileSync(ruta) : null;
+        diag.push(`descarga desde la pestaña nueva ${buf ? buf.length : 0} bytes, nombre=${d.suggestedFilename()}`);
+        if (tipoArchivo(buf)) resultado = buf;
+      }
+    }
+    if (!resultado && nuevaPagina && !nuevaPagina.isClosed()) {
+      const url = nuevaPagina.url();
+      diag.push(`pestaña nueva url=${url.slice(0, 200)}`);
+      if (url.startsWith('blob:') || url.startsWith('data:')) {
+        const b64 = await nuevaPagina.evaluate(async (u) => {
+          const r = await fetch(u); const ab = await r.arrayBuffer();
+          let s = ''; const bytes = new Uint8Array(ab);
+          for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          return btoa(s);
+        }, url).catch(() => null);
+        const buf = b64 ? Buffer.from(b64, 'base64') : null;
+        diag.push(`contenido blob/data ${buf ? buf.length : 0} bytes`);
+        if (tipoArchivo(buf)) resultado = buf;
+      } else if (/^https?:/.test(url)) {
+        const r = await context.request.get(url, { timeout: 120000 }).catch((e) => { diag.push(`error al pedirla: ${String(e.message).split('\n')[0]}`); return null; });
+        const buf = r ? await r.body().catch(() => null) : null;
+        if (r) diag.push(`la url respondió status=${r.status()} ${buf ? buf.length : 0} bytes content-type=${r.headers()['content-type'] || '?'}`);
+        if (tipoArchivo(buf)) resultado = buf;
+        else if (buf) diag.push(`inicio: "${buf.slice(0, 200).toString('utf8').replace(/\s+/g, ' ')}"`);
+      }
+      if (!resultado) {
+        const html = await nuevaPagina.content().catch(() => '');
+        const enHtml = extraerArchivoBase64(html);
+        if (enHtml) { resultado = enHtml; diag.push('archivo encontrado en base64 dentro de la pestaña'); }
+        else diag.push(`html de la pestaña (${html.length} car.): "${html.replace(/\s+/g, ' ').slice(0, 300)}"`);
+      }
+      if (!resultado) {
+        // Visor: se busca adentro el archivo real (embed/iframe/object/img o un link de descarga).
+        const fuentes = await nuevaPagina.evaluate(() => {
+          const out = [];
+          document.querySelectorAll('embed[src], iframe[src], object[data], img[src], a[href]').forEach((el) => {
+            const u = el.src || el.data || el.href || '';
+            if (!u || u.startsWith('javascript:')) return;
+            if (el.tagName === 'A' && !/pdf|descarg|download|archivo|file|documento/i.test(u + ' ' + el.textContent)) return;
+            out.push(el.tagName + ' ' + u);
+          });
+          return out.slice(0, 15);
+        }).catch(() => []);
+        diag.push(`dentro de la pestaña: ${fuentes.length ? fuentes.join(' | ').slice(0, 600) : 'nada (sin embed/iframe/img/link)'}`);
+        for (const f of fuentes) {
+          const u = f.slice(f.indexOf(' ') + 1);
+          let buf = null;
+          if (/^(blob|data):/.test(u)) {
+            const b64 = await nuevaPagina.evaluate(async (x) => {
+              const r = await fetch(x); const ab = await r.arrayBuffer();
+              let s = ''; const bytes = new Uint8Array(ab);
+              for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+              return btoa(s);
+            }, u).catch(() => null);
+            buf = b64 ? Buffer.from(b64, 'base64') : null;
+          } else if (/^https?:/.test(u)) {
+            const r = await context.request.get(u, { timeout: 120000 }).catch(() => null);
+            buf = r ? await r.body().catch(() => null) : null;
+          }
+          const t = tipoArchivo(buf);
+          if (t && (t === 'pdf' || buf.length > 30000)) { resultado = buf; diag.push(`archivo encontrado en ${f.slice(0, 150)}`); break; }
+        }
+      }
+      if (!resultado) {
+        await nuevaPagina.screenshot({ path: path.join(__dirname, `debug_adjunto_${sanitizarParaArchivo(etiqueta)}.png`), fullPage: true }).catch(() => {});
+      }
+      await nuevaPagina.close().catch(() => {});
+    }
+    if (!resultado && !descarga && !nuevaPagina) {
+      diag.push('el clic no abrió pestaña ni descarga');
+      await page.waitForTimeout(3000);
+    }
+    if (!resultado && candidatos.length) {
+      const c = candidatos.find((x) => tipoArchivo(x.buf) === 'pdf') || candidatos[0];
+      resultado = c.buf;
+      diag.push(`tomado de una respuesta de red: ${c.url.slice(0, 150)} (${c.ct})`);
+    }
+  } finally {
+    context.off('response', verRespuesta);
+    context.off('page', alAbrirPestana);
+    if (nuevaPagina && !nuevaPagina.isClosed()) await nuevaPagina.close().catch(() => {});
+  }
+  if (!resultado && mostrarDiagnostico) {
+    const onclick = await link.evaluate((el) => (el.getAttribute('onclick') || '') + ' ' + el.outerHTML).catch(() => '');
+    diag.push(`link: ${onclick.replace(/\s+/g, ' ').slice(0, 300)}`);
+    diag.push(`respuestas tras el clic (${vistas.length}): ${vistas.slice(0, 10).join(' | ') || 'ninguna'}`);
+  }
+  if (!resultado && mostrarDiagnostico) {
+    console.log(`      [diagnóstico adjunto ${etiqueta}] ${diag.join(' ; ')}`);
+    if (!descarga && !nuevaPagina) await page.screenshot({ path: path.join(__dirname, `debug_adjunto_${sanitizarParaArchivo(etiqueta)}.png`), fullPage: true }).catch(() => {});
+  }
+  return resultado;
+}
 async function cargarPendientesDelServidor() {
   try {
     const res = await axios.get(`${config.sistema.apiBase}/robot_avisos_sin_pdf.php`, {
@@ -155,6 +347,8 @@ async function cargarPendientesDelServidor() {
       if (m) mapa.set(m[1], p.resumen);
     }
     PENDIENTES_SERVIDOR = mapa;
+    PROMOCIONES_EXISTENTES = new Set(datos.promociones_existentes || []);
+    console.log(`Promociones que ya están en Documentos: ${PROMOCIONES_EXISTENTES.size}.`);
     console.log(`Avisos sin PDF según el sistema: ${mapa.size} por reintentar`
       + (datos.pegados_ya_existentes ? ` (+${datos.pegados_ya_existentes} que ya estaban en Documentos y se pegaron solos).` : '.'));
   } catch (e) {
@@ -242,6 +436,50 @@ async function descargarPdfConReintentos(context, page, locatorLink, etiquetaDeb
   }
   console.log(`      AVISO: se agotaron los ${maxIntentos} intentos para el PDF de ${etiquetaDebug} -- queda pendiente para reintentarse en una corrida futura.`);
   return null;
+}
+
+// (1 dic 2026) Baja todos los "Documento Adjunto" (promociones de las partes) de
+// UNA fila de la lista de acuerdos. Regresa true si quedaron todos guardados
+// (o si el acuerdo no tiene ninguno).
+let PROMO_STATS = { guardadas: 0, fallaron: 0 };
+async function bajarPromocionesDeAcuerdo(context, page, filaAcuerdo, acuerdoId, fechaIso, expedienteSistema, expTexto, esVieja) {
+  const links = filaAcuerdo.locator('text=/Documento\\s+Adjunto/i');
+  const total = await links.count().catch(() => 0);
+  if (!total) return true;
+  const numero = expedienteSistema.exp || expTexto;
+  let completos = 0;
+  for (let k = 1; k <= total; k++) {
+    const yaEsta = ['pdf', 'jpg', 'png'].some((x) => PROMOCIONES_EXISTENTES.has(`${expedienteSistema.id}|${nombrePromocionCdmx(acuerdoId, fechaIso, numero, k, total, x)}`));
+    if (yaEsta) { completos++; continue; }
+    let pdf = null;
+    for (let intento = 1; intento <= 5 && !pdf; intento++) {
+      pdf = await descargarAdjunto(context, page, links.nth(k - 1), `${acuerdoId}_${k}`, intento === 1 || intento === 5);
+      if (!pdf && intento < 5) await page.waitForTimeout(2000 * intento);
+    }
+    const ext = tipoArchivo(pdf);
+    const nombre = nombrePromocionCdmx(acuerdoId, fechaIso, numero, k, total, ext || 'pdf');
+    const clave = `${expedienteSistema.id}|${nombre}`;
+    if (!ext) {
+      PROMO_STATS.fallaron++;
+      console.log(`      Promoción del acuerdo ${acuerdoId}, adjunto ${k} de ${total}: no se pudo bajar -- se reintenta en la siguiente corrida.`);
+      continue;
+    }
+    let documentoId = null;
+    for (let intento = 1; intento <= 3 && !documentoId; intento++) {
+      documentoId = await subirPdfAlSistema(pdf, expedienteSistema.id, nombre, 'promocion');
+      if (!documentoId && intento < 3) await page.waitForTimeout(5000 * intento);
+    }
+    if (documentoId) {
+      PROMOCIONES_EXISTENTES.add(clave);
+      PROMO_STATS.guardadas++;
+      completos++;
+      console.log(`      Promoción guardada en Documentos: ${nombre} (${(pdf.length / 1024 / 1024).toFixed(1)} MB)${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
+    } else {
+      PROMO_STATS.fallaron++;
+      console.log(`      Promoción ${nombre}: se bajó pero no se pudo guardar en el sistema tras 3 intentos.`);
+    }
+  }
+  return completos === total;
 }
 
 // "LISTA DE BUZONES": cada fila trae el expediente (tribunal + número),
@@ -388,6 +626,8 @@ async function procesarCuenta(cuenta, porNumero, estado, browser) {
     await dialog.accept().catch(() => {});
   });
   let reportados = 0;
+  let promoPorTiempo = 0;
+  PROMO_STATS = { guardadas: 0, fallaron: 0 };
   // (24 nov 2026) `estado[cuenta...]` guardaba solo un objeto plano
   // {acuerdoId: true} -- una vez reportado un acuerdo, nunca se volvía a
   // mirar, aunque el PDF no se hubiera podido descargar. Ahora guarda
@@ -402,8 +642,11 @@ async function procesarCuenta(cuenta, porNumero, estado, browser) {
     && Object.prototype.hasOwnProperty.call(estadoPrevio, 'vistos');
   const vistos = tieneFormatoNuevo ? (estadoPrevio.vistos || {}) : (estadoPrevio || {});
   const pendientesPdf = new Set(tieneFormatoNuevo && Array.isArray(estadoPrevio.pendientesPdf) ? estadoPrevio.pendientesPdf : []);
+  // (1 dic 2026) Acuerdos cuyas promociones ("Documento Adjunto") ya quedaron TODAS guardadas.
+  const promosCompletas = (tieneFormatoNuevo && estadoPrevio.promosCompletas && typeof estadoPrevio.promosCompletas === 'object') ? estadoPrevio.promosCompletas : {};
+  let promoViejasMs = 0;
   const persistirEstadoCuenta = () => {
-    estado[cuenta.cdmx_buzon_usuario] = { vistos, pendientesPdf: Array.from(pendientesPdf) };
+    estado[cuenta.cdmx_buzon_usuario] = { vistos, pendientesPdf: Array.from(pendientesPdf), promosCompletas };
   };
 
   try {
@@ -598,6 +841,24 @@ async function procesarCuenta(cuenta, porNumero, estado, browser) {
             const acuerdoId = matchId[1];
             const fechaPublicacion = matchFecha ? matchFecha[1] : null;
 
+            // (1 dic 2026) Promociones de las partes de este acuerdo ("Documento Adjunto").
+            if (!promosCompletas[acuerdoId]) {
+              try {
+                const esVieja = !!vistos[acuerdoId];
+                if (esVieja && promoViejasMs >= PROMO_VIEJAS_MS_POR_CUENTA) {
+                  promoPorTiempo++;
+                } else {
+                  const t0 = Date.now();
+                  const completa = await bajarPromocionesDeAcuerdo(context, page, filaAcuerdo, acuerdoId, fechaPublicacion,
+                    expedienteSistema, fila.expTexto, esVieja);
+                  if (esVieja) promoViejasMs += Date.now() - t0;
+                  if (completa) { promosCompletas[acuerdoId] = true; persistirEstadoCuenta(); guardarProcesados(estado); }
+                }
+              } catch (e) {
+                console.log(`      (promociones del acuerdo ${acuerdoId}: ${e.message} -- se reintenta en la siguiente corrida)`);
+              }
+            }
+
             const esReintentoPendiente = pendientesPdf.has(acuerdoId) || PENDIENTES_SERVIDOR.has(acuerdoId);
             if (vistos[acuerdoId] && !esReintentoPendiente) continue; // ya resuelto del todo en una corrida anterior
 
@@ -693,6 +954,8 @@ async function procesarCuenta(cuenta, porNumero, estado, browser) {
     }
     await context.close();
   }
+  console.log(`  Promociones: ${PROMO_STATS.guardadas} archivo(s) guardado(s), ${PROMO_STATS.fallaron} fallaron`
+    + `${promoPorTiempo ? `, ${promoPorTiempo} acuerdo(s) viejos para la siguiente corrida (tiempo máximo)` : ''}.`);
   console.log(`  ${reportados} aviso(s) nuevo(s) para esta cuenta.`);
   return reportados;
 }

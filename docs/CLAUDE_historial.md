@@ -4945,3 +4945,105 @@ cierres solo con prueba literal y push al abogado) y se acordó revisar 1-2 sema
   emplazamiento (orden), conciliación (fecha del despido), contestación (vencimiento calculado). Buenas: 628 contrarréplica, 780
   prevención, 463, constancias y convenio.
 - La auditoría integral ya tenía en su prompt los ejemplos del 780 y aun así fallaba: solo un candado en código lo resuelve.
+
+## 29-nov-2026 — Revisión del bot (rama claude/blissful-knuth-ad7fu4)
+- Revisión diaria del 27-nov: 20 casos (ids 1746-1783). Falsas alarmas del revisor: 1746 (la fórmula del
+  Art. 48 estaba bien; la cifra salió de `calcular_salarios_caidos`, que no se guarda en `calculos_liquidacion`),
+  1751, 1771, 1773. Ya cubiertos el 28-nov: 1760/1767 ("no tengo dinero"), rescisión con frase de condición.
+- Decisión del Lic.: intereses del Art. 48 = interés SIMPLE (2% mensual × meses sobre 15 meses de salario),
+  y el bot SÍ da la cifra. Cambiado en `salarios_caidos_calculadora.php` y en `assets/app.js` (v=169, sw v93).
+- Arreglos: candado de horarios sin consultar agenda (caso 1783), artículos de otras leyes (1775), "voy a
+  confirmar" recortado (1780), plazo sin fecha de conciliación (1769), contestar primero la duda urgente
+  (1751/1756), Art. 89 sin "4 días" (1778), revisor sin falsas alarmas de "a mano", aviso "Se liberó el horario"
+  en `cron_recordatorio_pago_pendiente.php` (1766/1769; el cron ya estaba en Ferozo cada 10 min).
+- Todo SUBIDO por el Lic. y las 20 revisiones marcadas 'atendida' en phpMyAdmin. 256 pruebas pasan.
+
+## 29-nov-2026 — Revisión diaria del bot del 28-nov (rama claude/elegant-meitner-h834jh)
+- Al empezar se fusionó `claude/blissful-knuth-ad7fu4` (revisión 27-nov, intereses Art. 48; ya contenía las demás ramas).
+- `bot_revisiones_list.php`: 71 conversaciones del 28-nov, 40 con hallazgos (+1786 del 27-nov). Ojo: las reglas de cierre
+  del 28-nov se subieron esa tarde, así que buena parte fue con el bot anterior.
+- Aprobado por el Lic. y SUBIDO (ia_helpers.php, whatsapp_helpers.php, whatsapp_procesar.php):
+  - A1 (1802): el límite de 30 mensajes/24 h cortó a un cliente que pedía su cita "para el lunes ya que tenga el dinero".
+    `whatsapp_texto_es_de_agendar()`: si el mensaje es de horario/pago/asesoría se contesta hasta 60; el aviso de límite
+    se manda una vez en 24 h (antes solo exactamente en el mensaje 31).
+  - Datos del despacho (1844, cliente pidió 3 veces la cédula y no pagó). Decisión del Lic.: NO se dan cédula, domicilio
+    ni datos; `whatsapp_texto_pide_datos_despacho()` antes de la IA: mensaje fijo "Por seguridad, esos datos los revisas
+    directamente con el Lic. Rubén Buerhend...", pausa el bot y push (`[datos_despacho_pausado]`). No cuenta "cédula de
+    notificación" ni el domicilio del cliente. Probado en vivo: OK y push llegó.
+  - A2 (1823 Tijuana): el candado de "cálculo gratis" reemplazaba TODO el mensaje (con montos) por "cuéntame tu caso". Ahora
+    si hay montos solo quita la frase (`ia_texto_quitar_frases_por_linea`, `IA_RX_NIEGA_CALCULO_GRATIS`, log `[calculo_gratis_recortado]`).
+  - B (~22 ventas perdidas: "aquí estoy", "cuando quieras", "me escribes"): candado `[despedida_sin_horarios]` en el ciclo;
+    exige caso real (cálculo o palabras de despido/adeudo/conciliación), sin "¿", sin "no me interesa", sin cita vigente
+    (`ia_telefono_tiene_cita_vigente`: pagada en 30 días o pendiente a futuro). Si el mensaje anterior ya traía horarios,
+    pide UNA pregunta concreta en vez de repetir la lista.
+  - C4 (1849): rescisión con baja de sueldo del 11-sep presentada como "tienes derecho". Param nuevo
+    `fecha_causa_rescision` y `ia_aviso_plazo_rescision()` (Art. 52, 30 días; sin fecha pide preguntarla).
+  - C5 (1801, 1809, 1812, 1820): cierre/recorte/liquidez/fin de proyecto tratados como despido. `ia_conversacion_cierre_o_proyecto()`
+    + aviso en el resultado de la calculadora + candado `[cierre_como_despido:...]` (Arts. 434-436 / 53 fracc. III).
+  - C6 (1817): Art. 37 citado para "termina en la fecha pactada" → `ia_texto_error_fijo` clave `art37` (es 53 fracc. III).
+  - 10: el revisor ya no pide más cautela de tono (decisión del Lic.: prioridad vender) ni marca el mensaje fijo de datos.
+  - Arts. 37, 52, 53 y 436 verificados contra `sql/migraciones/070b_lft_articulos_datos.sql` (DOF 14-05-2026).
+- Sin decidir por el Lic. (no se tocaron): vacaciones negadas como causa análoga de rescisión (Art. 51-X, caso 1833);
+  sueldo facturado con IVA (1828); horarios fuera de 11-18 para quien trabaja 10:30-20:00 (1852).
+- Descartadas: 1813, 1824/1835 (Art. 110 30% ya en prompt), 1840.
+- Las 41 revisiones (1786-1852) se marcaron `atendida` por SQL (41 filas, resuelto_por=1).
+- Pruebas: 289 casos.
+
+## Cursos: speech para lives/videos y cierre de la conversación "cursos" (28-29 nov 2026)
+- Speech aprobado para usar (sin "solo hoy", sin prometer formatos salvo Actas):
+  - Video (30-40 s): "¿Estudias derecho, eres pasante o acabas de salir y te da miedo pararte en tu primera audiencia
+    laboral? Te enseño a litigar el juicio laboral paso a paso: conciliación, demanda, audiencias, pruebas, sentencia y
+    ejecución, con jurisprudencia de la Corte aplicada a casos reales. Tengo tres cursos: Nuevo Procedimiento Laboral,
+    Amparo en materia del trabajo y Actas Administrativas, que trae 6 formatos listos. Compras cualquiera por $299 y te
+    regalo los otros dos: pagas uno y te llevas los tres, acceso de por vida. Escríbeme al WhatsApp 56 5273 6263."
+  - Live (15 s, repetir cada 15-20 min): "Si estudias derecho o ya eres abogado: compra cualquiera de mis cursos
+    (procedimiento laboral, amparo o actas) por $299 y te regalo los otros dos. WhatsApp 56 5273 6263."
+  - Consejos: abrir con la pregunta del miedo, número en pantalla/comentario fijado, un ejemplo real del contenido.
+- Decisiones del Lic.: promoción no retroactiva; revisión diaria marca ventas de cursos perdidas; todo se vende por
+  WhatsApp (páginas de Netlify no publicadas). Paquete $399 queda como plan B (commit 9c76331).
+- 29-nov: esta rama (hopeful-carson) fusionó todas las demás ramas (293 pruebas OK) antes de borrar la conversación.
+
+## 29-nov-2026 — Búsqueda con IA en Expedientes y "sin movimiento" (rama claude/pensive-darwin-4v1l2a)
+- Al empezar se fusionaron hopeful-carson, elegant-meitner, blissful-knuth y las contenidas (289 pruebas OK).
+- El Lic. preguntó si la búsqueda con IA podía encontrar asuntos con términos/vencimientos: NO podía (solo veía datos
+  capturados; sus 3 resultados eran adivinanza por el nombre de la etapa). Pidió "que la IA tenga acceso a todo".
+- Costo discutido (Sonnet 5, $2/$10 por millón de tokens, ~$18 MXN/USD): versión corta ~400 tokens por expediente →
+  ~$1 MXN por cada 50 activos la primera búsqueda, ~$0.25-0.40 las seguidas dentro de 5 min (caché). Versión con Informe
+  ejecutivo completo ~2-3 veces más: descartada. Modelo más barato: el Lic. NO lo quiso.
+- Implementado: `api/busqueda_helpers.php` (nuevo; términos/audiencias de terminos_por_desahogar, otras fechas agendadas,
+  acción sugerida + urgencia del informe, resumen IA del último acuerdo no descartado, preguntas pendientes, acceso por
+  abogado), `busqueda_semantica.php`, `ia_buscar_expedientes()` + `ia_parsear_busqueda()` (línea "RESPUESTA:", descarta ids
+  inventados, cache_control), app.js: solo activos salvo "Incluir concluidos", botones rápidos sin IA. Probado con MariaDB
+  local y datos de ejemplo. SUBIDO por el Lic.; "Vence en 5 días hábiles" mostró bien el 501/2026 (réplica, vence 30-nov).
+- "Sin movimiento hace 60 días" salió en 0 → bug: `fechaUltimaActividad()` contaba el historial, donde la IA/sistema anotan
+  diario (y solo el admin recibía historial, así que admin y abogados veían distinto). Corregido (decisión del Lic.): solo
+  etapas con fecha, último acuerdo (`meta.ultimo_acuerdo_fecha` en expedientes_bootstrap.php), pendiente cumplido, pago
+  cobrado, nota de bitácora; con audiencia/etapa agendada a futuro NO es atraso (el Lic.: "si hay audiencia en marzo 2027 no
+  cuenta como atraso"). Botón extra de 30 días. Afecta también el panel del Tablero "sin movimiento 30+ días".
+  Zip de 4 archivos (bootstrap, app.js v=171, index.html, sw.js v95) ENTREGADO; falta confirmar que lo subió.
+
+## Promociones de las partes en el robot Federal (30 nov 2026, rama claude/sweet-cori-fo5r4a)
+- Pedido del Lic.: los robots bajaban solo acuerdos, no las promociones que también están en los portales.
+  Empezamos por el Federal. Capturas del Lic.: en "Ver Expediente Electrónico" la tabla trae las columnas
+  No. | Fecha de Presentación | Archivo Promoción | Fecha de Acuerdo | Fecha de Publicación | Documento Acuerdo |
+  Constancias Notificaciones. "Archivo Promoción" abre un modal "Promoción" con la misma lista (Número de Orden,
+  Tipo de archivo, Nombre, flechita de descarga y ojito) que el del acuerdo. Hay acuerdos sin promoción (de oficio).
+- Decisiones del Lic.: todas las promociones (nuestras y de la contraparte), también las viejas, aviso al celular
+  si son de la contraparte. Propuesta aceptada: la promoción nunca llena etapas/agenda/términos; solo sirve de prueba.
+- Riesgo detectado y cuidado: las viejas se suben hoy (creado_en = hoy), así que el revisor de términos las habría
+  tomado como prueba reciente. Se usa la fecha de presentación del nombre del archivo y se descarta si es anterior
+  al inicio del término. También se sacaron de los contextos de auditoría/supervisor/QA/Informe (LIMIT 12 por
+  creado_en: 30 promociones viejas habrían tapado los acuerdos).
+- Archivos: robots/federal/federal.js (Paso 3 `procesarPromociones()`), api/ia_helpers.php (prompt corto si
+  categoría = promocion), api/cron_analizar_documentos_ia.php (rama promoción + push), api/cron_terminos_cierre_ia.php,
+  api/documentos_subir_robot.php, api/robot_avisos_sin_pdf.php, api/helpers.php, api/expediente_helpers.php,
+  4 crons/informe (excluir), assets/app.js (etiqueta), migración 080.
+
+
+## 1-dic-2026 — federal.js 6a versión (promociones que fallaban siempre)
+Log de la corrida 00:18Z: "reintento directo respondió: status=200, 2824742 bytes, content-type=application/json" (242 No. 3
+archivo 7) y antes 463 acuerdo 5 (888424 bytes json); otras veces "apiRequestContext.get: Timeout 15000ms exceeded" tras
+"200 OK chunked". El robot tiraba el archivo por no empezar con %PDF. Además las fallas se comían el tiempo y el portal tiraba
+la sesión antes de revisar acuerdos de 296/388/463/501. El Lic. rechazó la lista "bajar a mano". Arreglo: desenvolver JSON
+(base64, data:, lista de bytes), timeout 120 s, tiempo máx. de promociones viejas (5 min sesión / 2 min expediente) y turnos
+(las viejas que fallaron descansan una corrida). Probado el desenvolver con 5 formatos simulados.

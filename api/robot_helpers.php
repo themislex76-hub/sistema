@@ -12,6 +12,8 @@ const ROBOTS_DEF = [
     'cdmx' => ['nombre' => 'Robot CDMX (Boletín Judicial)', 'frecuencia_horas' => 30],
     'cdmx_buzon' => ['nombre' => 'Robot Buzón Electrónico CDMX', 'frecuencia_horas' => 30],
     'edomex_correo' => ['nombre' => 'Robot Edomex (correo de notificaciones)', 'frecuencia_horas' => 30],
+    // (1 dic 2026) Promociones del Tribunal Electrónico de Edomex, con sesión guardada.
+    'edomex_tribunal' => ['nombre' => 'Robot Edomex (Tribunal Electrónico, promociones)', 'frecuencia_horas' => 30],
     'jurisprudencia' => ['nombre' => 'Robot Jurisprudencia (SCJN)', 'frecuencia_horas' => 192],
 ];
 

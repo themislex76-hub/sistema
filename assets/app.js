@@ -144,7 +144,8 @@ let SEGUIMIENTO_IA_BULK = null; // {actual, total} mientras corre "Actualizar to
 let CLIENT_CASE = null; // expediente cargado por el portal de cliente (fuera de CASES_DATA)
 let BUSQUEDA_IA_ACTIVA = false; // true cuando se muestra el cuadro de búsqueda con lenguaje natural en Expedientes
 let BUSQUEDA_IA_PREGUNTA = '';
-let BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:null}; // resultados: [{id, razon}] en orden de relevancia, o null si no se ha buscado
+let BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:null, respuesta:'', etiqueta:''}; // resultados: [{id, razon}] en orden de relevancia, o null si no se ha buscado
+let BUSQUEDA_IA_INCLUIR_CONCLUIDOS = false; // 29 nov 2026: por defecto la IA solo revisa activos (más barato y rápido)
 let RESUMEN_SEMANAL_STATE = {cargando:false, texto:null, error:null, generadoEn:null}; // Resumen semanal del despacho (solo Administrador, ver resumenSemanalHTML())
 // Cursos vendidos por mes -- igual que ASESORIAS_POR_MES, se carga solo
 // desde la base de datos local (compras_curso, las hechas desde el bot).
@@ -993,7 +994,8 @@ function daysBetween(a,b){ return Math.round((b-a)/86400000); }
 // salarios vencidos desde la fecha del despido hasta por un tope máximo de
 // 12 meses. Si al cumplirse ese plazo el juicio no ha concluido, se generan
 // además intereses del 2% mensual, capitalizables, sobre el importe de 15
-// meses de salario. Solo aplica cuando ya hay demanda presentada (etapa
+// meses de salario. Criterio del despacho (Lic. Rubén, 29-nov-2026): interés
+// SIMPLE (2% de los 15 meses por cada mes), que se suma al momento del pago. Solo aplica cuando ya hay demanda presentada (etapa
 // "juicio"), pues antes no existe controversia judicial que los genere.
 // ---------------------------------------------------------------
 // Resuelve qué salario diario integrado usar para cualquier cálculo basado
@@ -1037,7 +1039,7 @@ function computeSalariosCaidos(kase){
   if(excedioTope){
     mesesIntereses = Math.max(0, Math.floor(daysBetween(capDate, refDate) / 30));
     baseIntereses = sdiUsado * 30 * 15; // "importe de quince meses de salario"
-    intereses = mesesIntereses>0 ? baseIntereses * (Math.pow(1.02, mesesIntereses) - 1) : 0; // 2% mensual capitalizable
+    intereses = mesesIntereses>0 ? baseIntereses * 0.02 * mesesIntereses : 0; // 2% mensual simple (criterio del despacho)
   }
   return {diasCaidos, salariosCaidos, capDate, refDate, excedioTope, mesesIntereses, baseIntereses, intereses,
     sdiReal, sdiUsado, sdiSospechoso, total: salariosCaidos + intereses};
@@ -2134,19 +2136,20 @@ function tasaExitoHTML(){
   </div>
   <div class="notice" style="max-width:100%;">El desistimiento del cliente no se cuenta ni a favor ni en contra de la tasa de éxito, porque no refleja el mérito del caso. Para que esta cifra sea confiable, registra el resultado de la sentencia en la pestaña "Etapas del juicio" de cada expediente en cuanto se resuelva.</div>
   `;
-}// Última fecha de actividad registrada en el asunto: la etapa más reciente,
-// un pendiente cumplido, un pago cobrado, o el último cambio en el historial.
-// Sirve para detectar juicios activos sin movimiento reciente.
+}// Última fecha de MOVIMIENTO REAL del asunto (29 nov 2026, decisión del Lic.):
+// etapa con fecha, último acuerdo (boletín no descartado o documento de
+// acuerdo), pendiente cumplido, pago cobrado o nota de bitácora del abogado.
+// YA NO cuenta el historial: ahí también anotan la IA y el sistema todos los
+// días (auditoría, revisor de términos, Google Calendar) y cualquier edición
+// de datos, y eso hacía que ningún asunto saliera "sin movimiento".
 function fechaUltimaActividad(kase){
   const meta = getMeta(kase.id);
   let fechas = [];
-  Object.values(meta.etapas).forEach(e=>{ if(e && e.fecha) fechas.push(e.fecha); });
-  (meta.pendientes||[]).forEach(p=>{ if(p.cumplido && p.fecha_inicio) fechas.push(p.fecha_inicio); });
-  (meta.pagos||[]).forEach(p=>{ if(p.cobrado && p.fecha) fechas.push(p.fecha); });
+  Object.values(meta.etapas).forEach(e=>{ if(e && e.fecha) fechas.push(String(e.fecha).slice(0,10)); });
+  if(meta.ultimo_acuerdo_fecha) fechas.push(String(meta.ultimo_acuerdo_fecha).slice(0,10));
+  (meta.pendientes||[]).forEach(p=>{ if(p.cumplido && p.fecha_inicio) fechas.push(String(p.fecha_inicio).slice(0,10)); });
+  (meta.pagos||[]).forEach(p=>{ if(p.cobrado && p.fecha) fechas.push(String(p.fecha).slice(0,10)); });
   (meta.notas_bitacora||[]).forEach(n=>{ if(n.fecha) fechas.push(dateToISO(new Date(n.fecha))); });
-  if(meta.historial && meta.historial.length){
-    fechas.push(dateToISO(new Date(meta.historial[meta.historial.length-1].ts)));
-  }
   if(kase.fecha_baja) fechas.push(kase.fecha_baja);
   if(!fechas.length) return null;
   return fechas.filter(Boolean).sort().reverse()[0];
@@ -2160,12 +2163,24 @@ function fechaUltimaActividad(kase){
 // caso "olvidado" en conciliación es igual de grave para el cliente.
 function juicioDetenido(kase){
   if(estaConcluido(kase)) return null;
+  // Con una audiencia/etapa agendada a futuro (ej. marzo 2027) NO es atraso:
+  // el asunto está esperando al Tribunal (decisión del Lic., 29 nov 2026).
+  if(proximaFechaAgendada(kase)) return null;
   const ultima = fechaUltimaActividad(kase);
   if(!ultima) return null;
   const today = new Date(); today.setHours(0,0,0,0);
   const dias = daysBetween(parseDate(ultima), today);
   if(dias >= 30) return {ultima, dias};
   return null;
+}
+
+function proximaFechaAgendada(kase){
+  const d = new Date();
+  const hoy = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; // fecha local, no UTC
+  const fechas = Object.values(getMeta(kase.id).etapas || {})
+    .filter(e=> e && !e.fecha && e.fecha_programada && String(e.fecha_programada).slice(0,10) >= hoy)
+    .map(e=> String(e.fecha_programada).slice(0,10)).sort();
+  return fechas[0] || null;
 }
 
 function alertLevel(kase){
@@ -2779,6 +2794,7 @@ const CATEGORIA_DOCUMENTO_LABEL = {
   convenio: 'Convenio',
   acuerdo: 'Acuerdo (boletín)',
   acuerdo_amparo: 'Acuerdo (amparo)',
+  promocion: 'Promoción (de las partes)',
   otro: 'Otro',
 };
 const CATEGORIA_DOCUMENTO_ORDEN = Object.keys(CATEGORIA_DOCUMENTO_LABEL);
@@ -4144,15 +4160,69 @@ function resumenBusquedaCaso(k){
 async function cargarBusquedaIA(){
   const pregunta = BUSQUEDA_IA_PREGUNTA.trim();
   if(!pregunta || BUSQUEDA_IA_STATE.cargando) return;
-  BUSQUEDA_IA_STATE = {cargando:true, resultados:null, error:null};
+  BUSQUEDA_IA_STATE = {cargando:true, resultados:null, error:null, respuesta:'', etiqueta:''};
   renderViewBody();
   try{
-    const casos = visibleCases().map(k=> ({id:k.id, resumen: resumenBusquedaCaso(k)}));
+    // El servidor agrega a cada expediente sus términos, agenda, acción
+    // sugerida del Informe ejecutivo, último acuerdo y preguntas (ver
+    // api/busqueda_helpers.php). Por defecto solo activos.
+    const casos = visibleCases()
+      .filter(k=> BUSQUEDA_IA_INCLUIR_CONCLUIDOS || !estaConcluido(k))
+      .map(k=> ({id:k.id, resumen: resumenBusquedaCaso(k)}));
     const r = await api('POST', 'busqueda_semantica.php', {pregunta, casos});
-    BUSQUEDA_IA_STATE = {cargando:false, resultados:r.resultados || [], error:null};
+    BUSQUEDA_IA_STATE = {cargando:false, resultados:r.resultados || [], error:null, respuesta:r.respuesta || '', etiqueta:pregunta};
   }catch(err){
-    BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:'No se pudo buscar: ' + err.message};
+    BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:'No se pudo buscar: ' + err.message, respuesta:'', etiqueta:''};
   }
+  renderViewBody();
+}
+
+// Botones rápidos (29 nov 2026): filtros directos, SIN IA (costo $0, al
+// instante). Usan las mismas listas que el resto del sistema: TERMINOS
+// (Términos por desahogar), juicioDetenido() y SUPERVISOR_PREGUNTAS.
+const BUSQUEDA_RAPIDA = {
+  vence_semana: 'Vence en 5 días hábiles o menos',
+  audiencias: 'Audiencias próximas',
+  sin_movimiento_30: 'Sin movimiento hace 30 días o más',
+  sin_movimiento: 'Sin movimiento hace 60 días o más',
+  preguntas: 'Con preguntas al abogado sin contestar',
+};
+function busquedaRapidaResultados(tipo){
+  const visibles = new Map(visibleCases().filter(k=> BUSQUEDA_IA_INCLUIR_CONCLUIDOS || !estaConcluido(k)).map(k=> [String(k.id), k.id]));
+  const porId = new Map(); // id -> {orden, razones[]}
+  const agregar = (id, orden, razon) => {
+    if(!visibles.has(String(id))) return;
+    const r = porId.get(String(id)) || {id: visibles.get(String(id)), orden, razones:[]};
+    r.orden = r.orden < orden ? r.orden : orden;
+    r.razones.push(razon);
+    porId.set(String(id), r);
+  };
+  if(tipo === 'vence_semana' || tipo === 'audiencias'){
+    TERMINOS.forEach(t=>{
+      const esAud = t.origen === 'audiencia';
+      if(tipo === 'audiencias' ? !esAud : (esAud || t.restantes > 5)) return;
+      agregar(t.expediente_id, t.vence, `${t.que} — ${fmtDate(t.vence)}${t.hora ? ' ' + t.hora : ''} (${terminoRestantesTxt(t.restantes)})`);
+    });
+  } else if(tipo === 'sin_movimiento' || tipo === 'sin_movimiento_30'){
+    const minimo = tipo === 'sin_movimiento' ? 60 : 30;
+    visibleCases().forEach(k=>{
+      const d = juicioDetenido(k);
+      if(d && d.dias >= minimo) agregar(k.id, String(99999 - d.dias).padStart(6,'0'), `Sin movimiento hace ${d.dias} días (último: ${fmtDate(d.ultima)})`);
+    });
+  } else if(tipo === 'preguntas'){
+    (SUPERVISOR_PREGUNTAS || []).filter(p=> p.estado === 'pendiente').forEach(p=>{
+      agregar(p.expediente_id, String(p.creado_en || ''), 'Pregunta pendiente: ' + truncate(p.pregunta || '', 90));
+    });
+  }
+  return [...porId.values()].sort((a,b)=> a.orden < b.orden ? -1 : a.orden > b.orden ? 1 : 0)
+    .map(r=> ({id:r.id, razon:r.razones.join(' · ')}));
+}
+async function busquedaRapida(tipo){
+  if(tipo === 'vence_semana' || tipo === 'audiencias') await loadTerminos();
+  if(tipo === 'preguntas') await loadSupervisorPreguntas();
+  const resultados = busquedaRapidaResultados(tipo);
+  BUSQUEDA_IA_STATE = {cargando:false, resultados, error:null, etiqueta:BUSQUEDA_RAPIDA[tipo],
+    respuesta: resultados.length ? `${resultados.length} expediente(s).` : 'Ninguno.'};
   renderViewBody();
 }
 
@@ -4188,10 +4258,18 @@ function expedientesHTML(){
         <button class="btn" id="busquedaIABuscarBtn" ${BUSQUEDA_IA_STATE.cargando?'disabled':''}>${BUSQUEDA_IA_STATE.cargando ? 'Buscando <span class="loading-dots"><span></span><span></span><span></span></span>' : 'Buscar'}</button>
         ${BUSQUEDA_IA_STATE.resultados !== null ? `<button class="btn secondary" id="busquedaIALimpiarBtn">Quitar búsqueda</button>` : ''}
       </div>
-      <div style="font-size:11.5px; color:var(--gray); margin-top:10px;">Busca sobre los datos ya capturados de cada expediente (no lee el contenido de los documentos subidos).</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+        <span style="font-size:12px; color:var(--gray);">Rápidas (sin IA, gratis):</span>
+        ${Object.entries(BUSQUEDA_RAPIDA).map(([k,l])=>`<button class="chip busquedaRapidaBtn" data-tipo="${k}" style="border:1px solid var(--border); cursor:pointer;">${escapeHTML(l)}</button>`).join('')}
+      </div>
+      <label style="display:flex; gap:6px; align-items:center; font-size:12px; color:var(--gray); margin-top:10px; cursor:pointer;">
+        <input type="checkbox" id="busquedaIAConcluidos" ${BUSQUEDA_IA_INCLUIR_CONCLUIDOS?'checked':''}> Incluir concluidos
+      </label>
+      <div style="font-size:11.5px; color:var(--gray); margin-top:8px;">La IA revisa datos capturados, términos, agenda, acción sugerida del Informe ejecutivo, último acuerdo y preguntas al abogado de cada expediente (no lee los PDF).</div>
       ${BUSQUEDA_IA_STATE.cargando ? `<div class="notice" style="margin-top:12px; display:flex; align-items:center; gap:10px;"><span class="loading-dots" style="color:var(--brass);"><span></span><span></span><span></span></span> Revisando tus expedientes…</div>` : ''}
       ${BUSQUEDA_IA_STATE.error ? `<div class="notice" style="margin-top:12px; border-left:3px solid var(--red);">${escapeHTML(BUSQUEDA_IA_STATE.error)}</div>` : ''}
-      ${buscando ? `<div style="margin-top:10px; font-size:12.5px; color:var(--gray);">${list.length} resultado(s) para "${escapeHTML(BUSQUEDA_IA_PREGUNTA)}"</div>` : ''}
+      ${buscando && BUSQUEDA_IA_STATE.respuesta ? `<div class="notice" style="margin-top:12px; border-left:3px solid var(--brass);">${escapeHTML(BUSQUEDA_IA_STATE.respuesta)}</div>` : ''}
+      ${buscando ? `<div style="margin-top:10px; font-size:12.5px; color:var(--gray);">${list.length} resultado(s) para "${escapeHTML(BUSQUEDA_IA_STATE.etiqueta || BUSQUEDA_IA_PREGUNTA)}"</div>` : ''}
     </div>
   </div>` : ''}
   <div class="panel">
@@ -8067,7 +8145,10 @@ function bindViewBody(){
   const busquedaIABuscarBtn = document.getElementById('busquedaIABuscarBtn');
   if(busquedaIABuscarBtn) busquedaIABuscarBtn.addEventListener('click', ()=> cargarBusquedaIA());
   const busquedaIALimpiarBtn = document.getElementById('busquedaIALimpiarBtn');
-  if(busquedaIALimpiarBtn) busquedaIALimpiarBtn.addEventListener('click', ()=>{ BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:null}; renderViewBody(); });
+  if(busquedaIALimpiarBtn) busquedaIALimpiarBtn.addEventListener('click', ()=>{ BUSQUEDA_IA_STATE = {cargando:false, resultados:null, error:null, respuesta:'', etiqueta:''}; renderViewBody(); });
+  document.querySelectorAll('.busquedaRapidaBtn').forEach(b=> b.addEventListener('click', ()=> busquedaRapida(b.dataset.tipo)));
+  const busquedaIAConcluidos = document.getElementById('busquedaIAConcluidos');
+  if(busquedaIAConcluidos) busquedaIAConcluidos.addEventListener('change', (e)=>{ BUSQUEDA_IA_INCLUIR_CONCLUIDOS = e.target.checked; });
   const generarResumenSemanalBtn = document.getElementById('generarResumenSemanalBtn');
   if(generarResumenSemanalBtn) generarResumenSemanalBtn.addEventListener('click', ()=> cargarResumenSemanal());
   document.querySelectorAll('[data-curso-mes-toggle]').forEach(el=>{
@@ -9308,7 +9389,7 @@ function modalTabContent(k,p,meta){
     ${conceptoRow('Salarios caídos (' + sc.diasCaidos + ' días desde el despido' + (sc.excedioTope?', tope de 12 meses alcanzado':'') + ')', 'Art. 48 LFT, párr. 2', sc.salariosCaidos)}
     ${sc.excedioTope ? conceptoRow('Intereses (2% mensual capitalizable, ' + sc.mesesIntereses + ' mes(es) sobre 15 meses de salario)', 'Art. 48 LFT, párr. 3', sc.intereses) : `<div class="field" style="margin-top:6px;"><label>Intereses</label><div class="v">No aplican todavía (no se ha superado el tope de 12 meses; vence el ${fmtDate(dateToISO(sc.capDate))})</div></div>`}
     ${conceptoRow('Total salarios caídos + intereses', 'Art. 48 LFT', sc.total, true)}
-    <div class="notice">El interés capitalizado se calculó de forma compuesta (2% mensual sobre saldo) por ser la lectura más común del término "capitalizable" en la práctica; confírmalo si el Tribunal aplica un criterio distinto.</div>
+    <div class="notice">Intereses calculados como interés simple (2% mensual sobre el importe de 15 meses de salario, sin interés sobre interés), que se suma al momento del pago. Criterio del despacho.</div>
     ` : ''}
 
     <div class="divider"></div>

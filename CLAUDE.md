@@ -26,13 +26,14 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=168`, `sw.js ela-shell-v92`). Manda los 3 archivos.
+  (hoy `app.js?v=172`, `sw.js ela-shell-v96`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
-  Siguiente libre: 080.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (240 casos hoy).
+  080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
+  Siguiente libre: 081.**
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (289 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -40,7 +41,9 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 
 ## 3. Varias conversaciones, varias ramas (IMPORTANTE)
 - Ramas: `claude/hola-i5mb6q` ("sistema y bot completo", rama por defecto), `claude/labor-advisory-bot-tiktok-wqsmim`
-  ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio").
+  ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov),
+  `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov), `claude/pensive-darwin-4v1l2a` ("búsqueda IA y sin movimiento",
+  29-nov; tiene fusionadas TODAS las ramas al 29-nov).
   Una conversación nueva tendrá su propia rama.
 - Antes de empezar y **siempre antes de mandar `api/ia_helpers.php` o `assets/app.js`**:
   `git fetch origin` y fusiona las otras ramas (`git merge --no-commit --no-ff origin/<rama>`,
@@ -108,6 +111,8 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   prescritos); se pagan con el salario ACTUAL. Prima de antigüedad: tope con el salario mínimo de la
   FECHA DEL DESPIDO (Arts. 162 y 486); zona libre frontera norte solo en el bot.
 - Bonos anuales ÷ 365 al salario diario. Ingreso variable: Art. 89.
+- Salarios caídos (Art. 48): tope 12 meses; después, interés SIMPLE 2% mensual sobre 15 meses de salario
+  (decisión del Lic. 29-nov, SUBIDO; el bot SÍ da la cifra con `calcular_salarios_caidos`). `app.js` del sistema también simple (v=169).
 - Conciliación PAUSA el plazo; tras la constancia corre lo que quedaba. Plazo de despido: 2 meses
   (Art. 518), siempre con `calcular_plazo_demanda`, nunca "60 días" a mano.
 - Jornada (reforma DOF 01-05-2026) gradual: 2026=48 h y 9 extra; 2027=46/9; 2028=44/10; 2029=42/11;
@@ -210,6 +215,16 @@ Crons en Ferozo: `cron_terminos_cierre_ia.php` (6:50, nuevo 28-nov), `cron_termi
 `cron_recordatorio_abogado.php`, `cron_verificar_robots.php` (11:00). Cualquier cambio que agregue
 info nueva a un expediente debe bumpear `expedientes.actualizado_en` (así se regenera el Informe Ejecutivo).
 
+**Búsqueda con IA en Expedientes (29-nov, decisión del Lic.):** la IA recibe por expediente datos capturados + términos y
+audiencias (misma lista de Términos por desahogar; nunca calcula plazos) + otras fechas agendadas + acción sugerida y urgencia del
+Informe ejecutivo + resumen IA del último acuerdo (no descartado) + preguntas pendientes (`api/busqueda_helpers.php`). Nunca lee PDF.
+Solo activos salvo "Incluir concluidos". Contesta con una línea "RESPUESTA:" arriba. Caché de 5 min (búsquedas seguidas ~10%).
+Costo estimado: ~$1 por cada 50 activos la primera búsqueda. 4 botones rápidos SIN IA ($0): vence ≤5 días hábiles, audiencias,
+sin movimiento 30+ y 60+ días, preguntas pendientes. Log `[busqueda_semantica]` con tokens y caché en ia_debug.log.
+**"Sin movimiento" (29-nov, decisión del Lic.; botones y aviso de 30 días del Tablero):** solo cuenta movimiento real (etapa con
+fecha, último acuerdo = boletín no descartado o documento de acuerdo [`meta.ultimo_acuerdo_fecha` en bootstrap], pendiente
+cumplido, pago cobrado, nota de bitácora). NO cuenta el historial (la IA/sistema anotan diario). Con audiencia/etapa agendada a
+futuro NO es atraso.
 Pantallas clave: "Preguntas al abogado" (preguntas del supervisor, irregularidades, Google Calendar
 en conflicto o sin identificar), Agenda general con Calendario (mes/semana/día), Equipo (actividad IA,
 revisión del bot, credenciales de portales por abogado, robots de monitoreo, validación de tribunal,
@@ -234,12 +249,21 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Edomex correo (Carbonio, sin IMAP): scroll completo de la bandeja en cada corrida, guarda todos los
   ids vistos, el PDF llega en `.zip` (`adm-zip`).
 - Un aviso sin documento se marca en rojo en la tarjeta para que el abogado suba el PDF a mano.
+- **Promociones (30-nov, decisión del Lic.):** el Federal también baja la columna "Archivo Promoción" (mismo modal
+  que el acuerdo) y la guarda en Documentos como `promocion`, nombre `Promocion[_amparo]_No_N_presentada_DD-MM-AAAA_Exp_X.pdf`
+  (la fecha de presentación sale del nombre: `promocion_fecha_presentacion()` en helpers.php). Viejas: máx. 30 por
+  corrida hasta ponerse al día. Sin copias (`promociones_existentes` en robot_avisos_sin_pdf.php + candado en
+  documentos_subir_robot.php). La IA solo resume y dice PROMOVENTE: nunca etapas, agenda ni términos. Push al abogado,
+  abogado 2 y admins si es de la contraparte y se presentó (CDMX: se acordó) hace ≤15 días (`[promocion_contraparte]` en ia_debug.log).
+  El revisor de términos la usa como prueba con su fecha de PRESENTACIÓN (nunca una anterior al término). Auditoría,
+  supervisor, QA e Informe ejecutivo NO las ven (para que las viejas no tapen los acuerdos). Buzón CDMX: hecho 1-dic (ver sección 9). Edomex: pendiente.
 - **Avisos sin PDF (28-nov):** Federal, Buzón CDMX y Edomex correo piden al arrancar
   `api/robot_avisos_sin_pdf.php` (avisos `automatico` sin `documento_id`, no descartados) y los reintentan,
   incluidos los anteriores al arreglo del 24-nov. Ese endpoint también pega solo el PDF que ya estaba en
   Documentos con el nombre del robot (Federal/Buzón). Log: "Avisos sin PDF según el sistema: N".
 - Corridas en schtasks (28-nov, decisión del Lic.): mañana (arriba) + 2a Federal 13:00 y Edomex 15:00 + 3a
-  corrida de noche ("... Noche"): CDMX 19:00, Buzón 19:10, Federal 19:20, Edomex 19:40. CONFIRMADAS las 11 tareas
+  corrida de noche ("... Noche"): CDMX 19:00, Buzón 19:10, Federal 19:20, Edomex 19:40. (30-nov: se borró la tarea duplicada
+  "Robot Federal Control de Expedientes" 6:01.) CONFIRMADAS las 11 tareas
   el 28-nov (`schtasks /query /fo table | findstr /i "Expertos"`). Buzón de noche saca a quien esté en el portal.
   Pendiente: revisar el 29-nov en el panel "Robots de monitoreo" que la corrida de noche reportó.
 
@@ -255,6 +279,92 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Promociones Federal (30-nov):** zip SUBIDO + migración 080 corrida (el Lic.: "ya quedó todo"). Falta ver que la 1a corrida dice
+  "Promociones que ya están en Documentos: N" y "Promoción guardada en Documentos: ...". 1a corrida (30-nov): el portal
+  no respondió (ERR_CONNECTION_TIMED_OUT en serviciossige.oaj.gob.mx, modal en blanco) y una se bajó pero falló al
+  guardar (ECONNRESET); 2a corrida: nada y sin log (la 1a versión daba por revisada en silencio la fila sin botón).
+  2a versión de federal.js (30-nov, zip entregado): olvida `promosHechas`, solo recuerda `promosGuardadas`, línea
+  "<exp> promociones: X guardadas, Y ya estaban, Z sin promoción, W fallaron" por expediente, peso en MB y 3 intentos al
+  guardar. **FUNCIONA (30-nov):** ya hay 45 promociones en Documentos; la corrida con la 2a versión dio "ya estaban" en
+  todos (114, 242, 300, 296, 388, 463, 501, 269, 1146) y las celdas sin botón son de verdad vacías (acuerdos de oficio).
+  Ojo: en el log no salieron las líneas "Promoción guardada" de las corridas que las bajaron (sin explicar; no afecta).
+  Pendiente: confirmar con el Lic. el resumen de la IA en Documentos y el costo de leer 45 PDF (bitácora de gasto).
+  En esa corrida la cuenta buerhend/laboral no cerró la ventana de "Persona Física" (falla suelta del portal).
+  **Copias repetidas de acuerdos (30-nov):** causa = tarea vieja "Robot Federal Control de Expedientes" (6:01, `node
+  federal.js` en ROBOTS\FEDERAL, sin log) que se enciman con la de 6:40 y se pisan `procesados_federal.json`. BORRADA
+  30-nov (quedan: 6:40, 13:00, 19:20 y "Federal Multidespacho" 6:00 del otro sistema, carpeta FEDERAL-MULTIDESPACHO).
+  SQL de limpieza dado (deja MIN(id) por expediente+nombre+tamaño, re-apunta avisos_boletin): CORRIDO 30-nov, la consulta
+  de copias ya sale vacía. **3a versión (30-nov, OK del
+  Lic.):** candado en documentos_subir_robot.php (mismo expediente+nombre+tamaño → regresa el que ya estaba, `ya_existia`)
+  y el robot baja TODOS los archivos del modal de promoción (`contarArchivosModal()`, renglones `tr.renglon`; archivo 1
+  conserva el nombre, los demás `_archivo_K_de_N_`); memoria `promosCompletas` (olvida promosHechas/promosGuardadas).
+  Probado en vivo 30-nov: 114 No. 2 (2 archivos) y No. 4 (6) completadas. **4a versión (30-nov, OK del Lic.):** amparo baja
+  la promoción DIRECTO (sin lista; confirmado por el Lic.) y también la columna "Anexo" (`_anexo_` en el nombre); en el juicio,
+  si no se ve la lista, baja el 1o pero no la da por completa; si fallan 2 expedientes seguidos, vuelve a iniciar sesión UNA vez
+  y salta los ya revisados (`ctl.hechos`). La cuenta buerhend NO tiene asuntos en el portal (dicho por el Lic.): "no cuenta con
+  asuntos autorizados" ahí es normal, no se reintenta. Corrida 30-nov 22:54Z: amparos 269 y 1146 completos (descarga directa
+  OK), 114 completo (12), 242 a medias (portal sin responder), el reinicio de sesión SÍ funcionó. Tras reiniciar, el visor
+  `cjf-downloadfileweb` da ERR_TOO_MANY_REDIRECTS (también pasa sin reinicio, es del portal). **5a versión (30-nov, OK):** ese
+  caso ya se anota como "falló"; y los pendientes locales de PDF que el sistema ya no lista (`PENDIENTES_SERVIDOR_OK`) se borran
+  de la memoria (463 No. 5 y 501 No. 2 se reintentaban 5 veces en cada corrida). Corrida 30-nov 23:31Z: 55 promociones; 300
+  guardó 8 archivos más; el portal pierde la sesión cada ~8-10 min de descargas (tras 242 y tras 300) y el reinicio es solo UNA
+  vez, así que 296/388/463/501 quedan para la siguiente corrida. Se avanza solo en cada corrida; si tarda, subir el número de
+  reinicios (propuesto; el Lic. cree que el portal estaba fallando ese día: se deja igual y se revisa en la próxima corrida). **6a versión (1-dic, OK del Lic.: "que no se baje nada a mano"):** el portal a veces manda el archivo ENVUELTO en JSON
+(application/json, MB) → `extraerPdfDeJson()` saca el PDF de adentro (si no, log "campos: ..."); reintento directo espera 2 min
+(antes 15 s); promociones VIEJAS con tiempo máx. 5 min por sesión y 2 min por expediente, y si fallaron en una corrida
+"descansan" la siguiente (`promoViejasFallaron`) para que los acuerdos de 296/388/463/501 siempre se revisen. Revisar en el log
+"(PDF recuperado: venía envuelto en JSON" y que 242 No. 1/3 y 300 No. 4 se completen.
+**FUNCIONA (corrida 1-dic 01:38Z, v6):** 0 fallas; 242 y 300 completos; por fin se revisaron acuerdos de 296/388/463/501
+(sin avisos nuevos); 463 bajó 4 archivos (faltan 3) y 501 bajó 4 (falta 1), lo demás se completa solo en las siguientes
+corridas por el tope de tiempo. No apareció "envuelto en JSON" (aún sin confirmar ese caso en vivo).
+**Buzón CDMX (1-dic, decisiones del Lic.):** en "LISTA DE ACUERDOS" cada acuerdo trae "Documento Adjunto" (TODOS son promociones
+de las partes); el robot los baja como `promocion`, nombre `Promocion_CDMX_Acuerdo_<id>_acordada_DD-MM-AAAA_adjunto_K_de_N_Exp_X.pdf`.
+Fecha para términos y avisos = FECHA DEL ACUERDO (la tabla no trae fecha de presentación; `promocion_fecha_presentacion()` lee
+`presentada_` o `acordada_`). "Expediente Digital" no deja bajar PDF: no se usa. Viejas: máx. 5 min por cuenta; memoria
+`promosCompletas` por cuenta. Probado con simulación (3 adjuntos, sin repetir). 1a corrida en vivo (1-dic 02:00Z): vio
+los 3 adjuntos del 1139/2026-1 pero NO bajó ninguno (el camino de "Ver acuerdo" no sirve para adjuntos). **2a versión (1-dic, OK
+del Lic.):** `descargarAdjunto()` prueba descarga, pestaña nueva (url http/blob), VISOR con embed/iframe/img adentro y cualquier
+respuesta PDF/imagen tras el clic; acepta PDF, JPG y PNG (`tipoArchivo()`, se guarda con su extensión); 5 intentos también para
+viejas; si falla, log "[diagnóstico adjunto ...]" (url, content-type, inicio del HTML, qué hay adentro) + `debug_adjunto_*.png`.
+Probado con servidor local (imagen, visor, descarga OK; vacío da diagnóstico). 2a corrida en vivo (02:14Z): el
+link es `javascript:void(0)` y abre pestaña `about:blank` vacía. **3a versión (1-dic, OK del Lic.):** escucha DESCARGAS de la
+pestaña nueva (lo más probable: POST a la ventana y Chromium lo baja), espera hasta 30 s a que se llene, busca base64
+(`extraerArchivoBase64()`: JVBERi0 / 9j / iVBOR) en el HTML de la pestaña y en TODAS las respuestas tras el clic (JSON envuelto);
+diagnóstico con onclick del link y lista de respuestas. Probado con 6 casos simulados (POST a ventana, document.write con
+data:, JSON base64, imagen, visor, descarga): 6/6. **FUNCIONA en vivo (1-dic 02:32Z):** 1139/2026-1 guardó sus 3 adjuntos
+(PDF 0.2/0.7/0.1 MB), 0 fallas.
+**Edomex (1-dic, capturas del Lic.):** las promociones están en el portal Tribunal Electrónico (tribunalelectronico.pjedomex.gob.mx):
+Expediente Electrónico → materia LABORAL → Tribunal (Ecatepec 3, Tlalnepantla 22, Naucalpan 20) → expediente → "Árbol" con
+"DD/MM/AAAA -- [N/AAAA-PROMOCIÓN] ..." y sus acuerdos colgando ("[N/AAAA-ACUERDO]"), audiencias; visor con selector "Documento N"
+(varios archivos) y botón de descarga. **Login con reCAPTCHA: NO se brinca.** Propuesta: sesión guardada (el Lic. entra 1 vez en la
+ventana del robot; push cuando expire). La sesión SÍ sobrevive a cerrar y abrir Chrome (1-dic). El Lic. NO quiere
+que se brinque el captcha (se le explicó que no se hace). **Decisión 1-dic: primero medir cuánto dura la sesión** (el Lic. revisa
+cada mañana si entra directo y avisa el día que le pida login); después se decide si se programa el robot.
+**Robot hecho (1-dic, OK del Lic. "trabájala en lo que vemos eso"):** `robots/edomex_tribunal/` (entrar.bat = el Lic. entra a mano
+en ventana visible, se guarda sesión en perfil_navegador + sesion_guardada.json [en .gitignore]; run_diario.bat = revisa sesión y
+baja promociones). Sesión vencida → UN push a admins vía `api/robot_aviso.php` (nuevo) y heartbeat ok=0; anota horas que duró.
+Nombre `Promocion_EDOMEX_<N-AAAA>_presentada_DD-MM-AAAA_doc_K_de_N_Exp_X.pdf` (el Lic. confirmó 1-dic: la fecha del Árbol es la de
+presentación de la promoción / la de dictado del acuerdo). Bajo cada renglón hay flechita con acuerdos/actas/notificaciones/oficios. Solo PROMOCIÓN (acuerdos
+siguen por correo). Viejas (>15 días) con tope 5 min por corrida. Cruce: número + región (Ecatepec / Tlalnepantla-Naucalpan) +
+ordinal si hay duplicado. `edomex_tribunal` agregado a robot_heartbeat.php y ROBOTS_DEF. Probado con portal simulado (sesión viva,
+vencida con un solo aviso, Árbol, 2 documentos, sin repetir). Falta: instalar en la PC, entrar.bat, 1a corrida en vivo y schtasks.
+**La sesión del portal venció a las ~2 h** (prueba del Lic. 1-dic, probable inactividad). **Hecho (1-dic, OK del Lic.):** (1)
+`mantener_sesion.bat` (`--solo-sesion`, abre Inicio + Expediente Electrónico; sin heartbeat si todo bien) para schtasks cada 20 min;
+(2) entrar.bat baja las promociones justo después de entrar. Candado `corriendo.lock` (90 min) para que no choquen. Probado con
+portal simulado + xvfb (entrar, mantener, candado, vencida con 1 solo aviso). **TODO el Árbol (1-dic, OK del Lic. "si dale"):** abre
+todas las flechitas (`abrirTodasLasFlechitas()`, varios selectores, repite mientras aparezcan renglones) y baja cada renglón con
+número: PROMOCIÓN→promocion (`_presentada_`), ACUERDO→acuerdo (`_dictado_`), ACTA→actas, NOTIFICACIÓN/OFICIO/otros→otro (`_fecha_`);
+audiencias (hora en vez de número) se saltan. Memoria `completos` ("TIPO|número"). Tope de viejos 10 min por corrida.
+**Sin copias por contenido:** `documentos_subir_robot.php` ahora también regresa `ya_existia` si en el expediente hay un archivo del
+mismo tamaño y sha256 (con cualquier nombre) -> el acuerdo que ya bajó el correo no se duplica ni se relee con IA (vale para todos
+los robots). Si el portal y el correo entregan PDF distintos (sello), habrá copias: entonces comparar por número de acuerdo.
+Probado con Árbol simulado (flechitas cerradas, 4 tipos, 1 duplicado por contenido, 2a corrida sin repetir). **entrar.bat llena usuario y contraseña solos** (1-dic,
+el Lic. confirmó que el Tribunal Electrónico usa el MISMO usuario/contraseña que "Correo Edomex"): toma de
+`edomex_correo_credenciales_listar.php` la cuenta de la Lic. Lindsay (`config.tribunalCuenta`, por defecto 'Lindsay'; es la que ve los
+acuerdos); la persona solo palomea el captcha e Iniciar sesión.
+- Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
+  y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
+  con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
 - **501/2026 (29-nov):** la IA marcó "Objeciones y réplica presentadas 19-nov" con el acuerdo que solo DABA VISTA, y el revisor
   cerró la réplica (vence 30-nov; NO se ha presentado). Código corregido (6 archivos en zip). SQL dado para borrar la etapa y
   reabrir el término: CORRIDO, la réplica volvió a la lista (vence 30-nov). Contestación → 18-nov y Emplazamiento borrado
@@ -295,11 +405,38 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   114/2026 ("Sindicato de Bomberos...", 05-ago), que es texto y no tiene PDF: el Lic. decide si lo descarta.
 - Cursos: primera venta con promoción (28-nov 10:40, 5215544470517, Actas) recibió los 2 regalos. SQL para revisar
   regalos en `docs/CLAUDE_historial.md` (28-nov; ojo: comparar teléfonos con `COLLATE utf8mb4_unicode_ci`).
+- Cursos: decisión final el **19-dic-2026** (3 semanas). SQL semanal (base `c1361311_exp`; ignorar `vieron_precio`, la
+  asesoría también costó $299). Pendientes del Lic.: miniatura "Compra 1 y llévate 3" (ofrecida, sin respuesta) y usar en
+  lives/videos el speech guardado en `docs/CLAUDE_historial.md` (28-nov, cursos).
+  ```sql
+  SELECT s.semana,
+    (SELECT COUNT(*) FROM prospectos WHERE tipo='interes_curso' AND YEARWEEK(creado_en,1)=s.semana) AS interes,
+    (SELECT COUNT(DISTINCT telefono) FROM compras_curso WHERE YEARWEEK(creado_en,1)=s.semana) AS link_generado,
+    (SELECT COUNT(*) FROM compras_curso WHERE estado='confirmada' AND YEARWEEK(pagado_en,1)=s.semana) AS pagaron
+  FROM (SELECT DISTINCT YEARWEEK(creado_en,1) AS semana FROM whatsapp_conversaciones WHERE creado_en >= '2026-10-01') s
+  ORDER BY s.semana;
+  ```
+  Base antes de la promoción (semanas 40-48): interés 7,7,10,8,12,9,5,7,1; links 7,7,6,6,13,8,3,8,5; pagaron 2,5,2,1,6,3,2,3,1.
 - Cursos (28-nov): medir la promoción cada semana con el SQL de cursos (link_generado vs pagaron; antes
   ~4 de cada 10, 66 interesados y 25 ventas en 60 días). El problema principal es que llega poca gente
   (~7 por semana), no el precio. Prioridad baja (todo se vende por WhatsApp; las páginas de Netlify no están
   publicadas en ningún lado, confirmado 28-nov): el correo que manda la página de Procedimiento dice "Documentos
   reales del juicio laboral" y el de Amparo manda a otro WhatsApp (55 7991 3025).
+- Bot (29-nov, SUBIDO, revisión del 27-nov, 20 casos marcados atendidos): candados `[horarios_sin_agenda]` (ofrece 3+ horas sin
+  consultar agenda), `[error_fijo:otra_ley]` + `[otra_ley_recortada]` (número de artículo de LSS/ISR/Constitución; el 123 sí),
+  `[anuncio_sin_hacer_recortado]`, `[plazo_sin_fecha_conciliacion]` (si mencionó conciliación, el plazo no da días hasta tener la
+  fecha de solicitud o `no_ha_presentado_conciliacion`); regla "contestar primero la duda urgente" (faltas Art. 47-X); Art. 89
+  sin "4 días"; revisor ya no marca "a mano" cifras de salarios caídos/plazo. `cron_recordatorio_pago_pendiente.php` (ya en
+  Ferozo, */10) ahora también avisa UNA vez "Se liberó el horario..." al que no pagó. Revisar en 2-3 días esas etiquetas en
+  ia_debug.log y que el aviso de horario liberado no moleste. Cron probado a mano 29-nov: corre sin error.
+- **Bot, revisión del 28-nov (SUBIDO y probado en vivo 29-nov: cédula → mensaje fijo, pausa y push SÍ llegó al cel del Lic.):** límite de 30 mensajes ya no corta a quien
+  quiere agendar/pagar (hasta 60); quien pide cédula/domicilio/datos del despacho recibe mensaje fijo "Por seguridad, esos
+  datos los revisas directamente con el Lic. Rubén" y el bot se PAUSA (decisión del Lic.); candado de "cálculo gratis" ya
+  no borra montos; candado `[despedida_sin_horarios]` (caso real + "aquí estoy/cuando quieras" sin horarios = se le pide
+  ofrecerlos; respeta "no me interesa" y citas vigentes); rescisión con causa de +30 días avisa Art. 52
+  (`fecha_causa_rescision`); cierre/recorte/fin de proyecto como despido → `[cierre_como_despido]`; Art. 37 → 53-III.
+  Revisor: no pide más cautela de tono (decisión del Lic.). Sin decidir (quedan igual): vacaciones negadas como
+  rescisión, sueldo facturado con IVA, horarios fuera de 11-18. Las 41 revisiones pendientes (ids 1786-1852) marcadas atendidas por SQL 29-nov. Revisar en 2-3 días `[despedida_sin_horarios]` en ia_debug.log.
 - Bot (28-nov, subido): reglas de cierre + candados `[concepto_a_mano]` y `[error_fijo:...]`. Revisar en 2-3 días
   el SQL de ventas y que esos candados aparezcan en `api/ia_debug.log` sin frenar respuestas correctas.
   Sin revisar: revisión 1700 (ofreció 3 pm y luego "ya no está") y 1704 (eligió "5").

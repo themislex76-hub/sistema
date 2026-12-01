@@ -28,6 +28,7 @@ $prestacionesExtraByCase = [];
 $pendientesByCase = [];
 $notasByCase = [];
 $historialByCase = [];
+$ultimoAcuerdoByCase = [];
 
 if ($ids) {
     $in = implode(',', array_fill(0, count($ids), '?'));
@@ -77,6 +78,26 @@ if ($ids) {
             'tipo' => $r['tipo'],
             'cumplido' => (bool)$r['cumplido'],
         ];
+    }
+
+    // Fecha del último acuerdo (29 nov 2026): cuenta como "movimiento" real del
+    // asunto para el aviso de "sin movimiento" (fechaUltimaActividad() en app.js).
+    // Boletín no descartado (fecha del acuerdo o de publicación) y documentos de
+    // acuerdo (fecha del acuerdo o, si no la tiene, el día que se subió).
+    $q = $pdo->prepare("SELECT expediente_id, MAX(COALESCE(ia_fecha_acuerdo, fecha_publicacion)) AS f
+                        FROM avisos_boletin WHERE expediente_id IN ($in) AND estado <> 'descartado' GROUP BY expediente_id");
+    $q->execute($ids);
+    foreach ($q->fetchAll() as $r) {
+        if ($r['f']) $ultimoAcuerdoByCase[$r['expediente_id']] = substr((string)$r['f'], 0, 10);
+    }
+    $q = $pdo->prepare("SELECT expediente_id, MAX(COALESCE(ia_fecha_acuerdo, DATE(creado_en))) AS f
+                        FROM expediente_documentos WHERE expediente_id IN ($in)
+                          AND (categoria IN ('acuerdo','acuerdo_amparo') OR ia_categoria_sugerida IN ('acuerdo','acuerdo_amparo'))
+                        GROUP BY expediente_id");
+    $q->execute($ids);
+    foreach ($q->fetchAll() as $r) {
+        $f = $r['f'] ? substr((string)$r['f'], 0, 10) : '';
+        if ($f !== '' && $f > ($ultimoAcuerdoByCase[$r['expediente_id']] ?? '')) $ultimoAcuerdoByCase[$r['expediente_id']] = $f;
     }
 
     $q = $pdo->prepare("SELECT * FROM expediente_notas WHERE expediente_id IN ($in) ORDER BY creado_en ASC, id ASC");
@@ -136,6 +157,7 @@ foreach ($expedientesRows as $r) {
         'pendientes' => $pendientesByCase[$id] ?? [],
         'notas_bitacora' => $notasByCase[$id] ?? [],
         'historial' => $historialByCase[$id] ?? [],
+        'ultimo_acuerdo_fecha' => $ultimoAcuerdoByCase[$id] ?? '',
     ];
 
     // Estas columnas ya viven aparte en meta.*; no duplicarlas en el nivel superior.

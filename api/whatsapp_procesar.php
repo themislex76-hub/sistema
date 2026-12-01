@@ -471,12 +471,20 @@ function procesar_mensaje_entrante(PDO $pdo, array $msg, ?string $nombrePerfil):
     );
     $stmt->execute([':t' => $telefono, ':desde' => date('Y-m-d H:i:s', time() - 86400)]);
     $mensajesUltimas24h = (int)$stmt->fetch()['n'];
-    if ($mensajesUltimas24h > WHATSAPP_LIMITE_MENSAJES_DIA) {
-        if ($mensajesUltimas24h === WHATSAPP_LIMITE_MENSAJES_DIA + 1) {
-            // Justo se pasó del límite — se avisa UNA sola vez; los
-            // mensajes de después de este se ignoran en silencio (no hace
-            // falta seguir gastando IA ni repitiendo el aviso).
-            $avisoLimite = 'Por hoy ya platicamos bastante — dale chance a que un abogado revise tu caso directo. En cuanto pueda te contacta. ¡Gracias por tu paciencia!';
+    // (29-nov-2026, revisión 1802) Si el mensaje es para apartar o pagar la
+    // asesoría, se contesta aunque ya pasó el límite (hasta el doble, para
+    // que no se gaste IA sin fin): el límite cortó una venta.
+    $pasoLimite = $mensajesUltimas24h > WHATSAPP_LIMITE_MENSAJES_DIA
+        && !($mensajesUltimas24h <= WHATSAPP_LIMITE_MENSAJES_DIA * 2 && whatsapp_texto_es_de_agendar($texto));
+    if ($pasoLimite) {
+        $avisoLimite = 'Por hoy ya platicamos bastante — dale chance a que un abogado revise tu caso directo. En cuanto pueda te contacta. ¡Gracias por tu paciencia!';
+        $stmtAviso = $pdo->prepare(
+            "SELECT 1 FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'saliente' AND texto = :x AND creado_en >= :desde LIMIT 1"
+        );
+        $stmtAviso->execute([':t' => $telefono, ':x' => $avisoLimite, ':desde' => date('Y-m-d H:i:s', time() - 86400)]);
+        if (!$stmtAviso->fetchColumn()) {
+            // Se avisa UNA sola vez en 24 h; los mensajes de después se
+            // ignoran en silencio (no hace falta seguir gastando IA).
             whatsapp_enviar($telefono, $avisoLimite);
             $stmt = $pdo->prepare(
                 "INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'ia')"
@@ -514,6 +522,27 @@ function procesar_mensaje_entrante(PDO $pdo, array $msg, ?string $nombrePerfil):
             }
             return;
         }
+    }
+
+    // (29-nov-2026, decisión del Lic. Rubén, revisión 1844) Cédula
+    // profesional, domicilio del despacho u otros datos del despacho: por
+    // seguridad no se dan por aquí. Mensaje fijo, se pausa el bot y se avisa.
+    if (whatsapp_texto_pide_datos_despacho($texto)) {
+        $mensajeDatos = 'Por seguridad, esos datos los revisas directamente con el Lic. Rubén Buerhend. Ya le avisé para que te conteste personalmente por este mismo WhatsApp. 🙏';
+        whatsapp_enviar($telefono, $mensajeDatos);
+        $stmt = $pdo->prepare(
+            "INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'ia')"
+        );
+        $stmt->execute([':t' => $telefono, ':texto' => $mensajeDatos]);
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [datos_despacho_pausado] tel=$telefono | texto=\"" . mb_strimwidth($texto, 0, 120, '…') . "\"\n", FILE_APPEND);
+        ia_registrar_prospecto_atorado(
+            $pdo, $telefono,
+            ['tipo' => 'asesoria_paga', 'estado' => '', 'nombre' => '', 'resumen' => ''],
+            'Pidió datos del despacho (cédula/domicilio). Bot pausado: contestarle personalmente. Mensaje: "' . mb_strimwidth($texto, 0, 150, '…') . '"',
+            $nombrePerfil
+        );
+        return;
     }
 
     // Respaldo determinístico y GENERAL para reclamos -- no depende de que

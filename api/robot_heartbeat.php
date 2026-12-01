@@ -19,7 +19,7 @@ $robot = trim((string)($in['robot'] ?? ''));
 $ok = !empty($in['ok']) ? 1 : 0;
 $resumen = trim((string)($in['resumen'] ?? ''));
 
-$robotsValidos = ['federal', 'cdmx', 'cdmx_buzon', 'edomex_correo', 'jurisprudencia'];
+$robotsValidos = ['federal', 'cdmx', 'cdmx_buzon', 'edomex_correo', 'edomex_tribunal', 'jurisprudencia'];
 if (!in_array($robot, $robotsValidos, true)) fail('Robot desconocido.', 400);
 
 $pdo = db();
