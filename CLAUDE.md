@@ -224,7 +224,7 @@ llega igual "No hubo acuerdos ese día" (pedido del Lic.). Cuenta la FECHA DE PU
 viejo que bajan los robots no salga): avisos_boletin no descartados con `fecha_publicacion` o `ia_fecha_acuerdo` = ese día + documentos
 `acuerdo` sin aviso con `ia_fecha_acuerdo` o `_dictado_DD-MM-AAAA_` (Edomex Tribunal; varios archivos = 1). `api/acuerdos_dia_helpers.php`,
 `acuerdos_dia_list.php`, `cron_acuerdos_del_dia.php` (`?forzar=1`, `?fecha=`). Pruebas: `php scripts/pruebas_acuerdos_dia.php` (14).
-Zip SUBIDO y panel visto en el Tablero (1-dic). **Cron `0 8 * * *` CREADO en Ferozo 1-dic.** Pendiente: prueba `?forzar=1` (push) y la consulta de acuerdos por fecha para validar que el panel no se salte nada.
+Zip SUBIDO y panel visto en el Tablero (1-dic). **Cron `0 8 * * *` CREADO en Ferozo 1-dic.** Prueba `?forzar=1` (1-dic): "Acuerdos del 2026-11-30: 0. Usuarios avisados: 3" y es correcto (último aviso en avisos_boletin creado 26-nov, acuerdos del 23-25 nov; el Lic. no ubica acuerdos del 26 al 30-nov). **El push NO le llegó al Lic.** (mismo problema que términos 28-nov): pendiente "Probar notificación" y revisar `api/push_debug.log`. Ofrecido selector de fecha en el panel (sin respuesta).
 **Búsqueda con IA en Expedientes (29-nov, decisión del Lic.):** la IA recibe por expediente datos capturados + términos y
 audiencias (misma lista de Términos por desahogar; nunca calcula plazos) + otras fechas agendadas + acción sugerida y urgencia del
 Informe ejecutivo + resumen IA del último acuerdo (no descartado) + preguntas pendientes (`api/busqueda_helpers.php`). Nunca lee PDF.
