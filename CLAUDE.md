@@ -428,7 +428,17 @@ SQL del Lic. (1-dic): ninguno de los 16 números está en `expedientes.exp` (pen
 (ventana cerrada a mano) lo trababa -> ahora el candado se ignora si el proceso que lo dejó ya no existe; entrar.bat muestra el final del log.
 **CAUSA del Árbol vacío (dirección copiada por el Lic.):** la página abre `/dashboard/expediente-electronico/<id>?...&materia=1&idCarpetaJudicial=...`
 (1=CIVIL) -> 403 "sin permisos". Arreglo: si la dirección trae materia=1, el robot la vuelve a abrir con materia=8; y en /api/ también
-se corrige el parámetro `materia` (no solo cveMateria). Falta corrida en vivo.
+se corrige el parámetro `materia` (no solo cveMateria). **Corrida 17:01Z: ya abre con materia=8 pero SIGUE 403** en
+`api/portadas/obtener-carpetas-judiciales` -> la materia no era la causa (la lista sí trae cveMateria "8"). Nuevo `ver.bat` (`--ver`,
+EDOMEX_CUENTA filtra): abre la ventana del robot sin que haga nada; la persona abre un expediente a mano y robot.log anota [dirección]
+y [red] (sin tokens) para ver si a mano carga el Árbol y qué peticiones hace. **ver.bat en vivo (1-dic 17:33Z): A MANO SÍ CARGA** (824/2026,
+2 promociones). A mano la dirección es `.../expediente-electronico/<id>?arbol=laboral&fechaRadicacion=MM/DD/AAAA&...&materia=8&idCarpetaJudicial=<id>`
+(el robot llegaba por `arbol=electronico` = camino civil). Árbol: `api/expedientes-autorizados/arbol-penal-adolescente-laboral?idCarpetaJudicial=
+&tipo=2&quees=1&tipoSistema=laboral`; documento: `api/actuaciones-pdf/obtener/actuaciones-by-sistema/68/<id>/3/1?...cveMateria=8` y el PDF
+`/ExLab//imagenes/<juzgado>/<año>/EXPEDIENTE/<num>/<n>EXP.pdf`. Arreglo: el robot guarda la lista del portal (`CTL_MATERIA.listaPortal`) y
+abre cada expediente con esa dirección armada (`urlExpedienteLaboral()`), sin clics. **FUNCIONA (17:39Z): el Árbol ya carga** (1572: 1,
+1056: 4, 841: 5, 824: 2, 747: 6, 628: 9, 1734: 2, 1296: 1, 1132: 2, 780: 4 renglones) pero el clic al renglón fallaba (texto exacto, timeout)
+-> ahora clic al `.p-treenode-content` que contenga "[<número>-"; flechitas = `button.p-tree-toggler[aria-label="Expand"]` (solo cerradas).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

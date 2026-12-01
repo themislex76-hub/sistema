@@ -32,6 +32,9 @@ const BASE = process.env.EDOMEX_BASE || 'https://tribunalelectronico.pjedomex.go
 const ESTADO_FILE = path.join(__dirname, 'procesados_edomex_tribunal.json');
 const MODO_ENTRAR = process.argv.includes('--entrar');
 const MODO_SOLO_SESION = process.argv.includes('--solo-sesion');
+// (1-dic) ver.bat: abre la ventana del robot con la sesión guardada SIN que el robot haga nada, para que una persona
+// abra un expediente a mano; se anota en robot.log qué le pide la página al portal (sin claves) para comparar.
+const MODO_VER = process.argv.includes('--ver');
 const PROMO_VIEJAS_MS = 10 * 60 * 1000; // tiempo máx. por corrida para ponerse al día con lo viejo (todo el Árbol)
 
 // ---------------- utilidades ----------------
@@ -458,6 +461,7 @@ async function prepararRutaMateria(page) {
       if (!datos) return;
       if (/expedientes-autorizados/i.test(url)) {
         CTL_MATERIA.ultimaRespuesta = { url: url.slice(0, 200), n: Array.isArray(datos.data) ? datos.data.length : '?' };
+        if (Array.isArray(datos.data) && datos.data.length) CTL_MATERIA.listaPortal = datos.data;
         // Diagnóstico (una vez): cómo viene UN expediente en la lista (para ver qué datos usa la página al abrirlo).
         if (!CTL_MATERIA.muestraLista && Array.isArray(datos.data) && datos.data.length) {
           const t = datos.data[0];
@@ -707,11 +711,14 @@ async function contarRenglones(page) {
     .catch(() => 0);
 }
 async function abrirTodasLasFlechitas(page) {
+  // (1-dic, en vivo) El Árbol es un p-tree de PrimeNG: la flechita es <button class="p-tree-toggler" aria-label="Expand">.
+  // Solo se usan selectores de flechitas CERRADAS (un clic en una abierta la cerraría).
   const selectores = [
+    'button.p-tree-toggler[aria-label="Expand"]', '.p-tree-toggler:has(.pi-chevron-right)',
     '[aria-expanded="false"]',
     'button[mattreenodetoggle]', '[mattreenodetoggle]',
     '.mat-tree-node button', 'mat-icon:text-is("chevron_right")', 'mat-icon:text-is("keyboard_arrow_right")',
-    'i.fa-chevron-right', 'i.fa-angle-right', 'i.fa-caret-right', '.pi-chevron-right', '[class*="toggler"]',
+    'i.fa-chevron-right', 'i.fa-angle-right', 'i.fa-caret-right',
   ];
   let antes = await contarRenglones(page);
   const inicial = antes;
@@ -863,7 +870,12 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
     let completos = 0;
     let total = 1;
     try {
-      await page.getByText(ren.texto, { exact: true }).first().click({ timeout: 10000 });
+      // (1-dic, en vivo) Con texto exacto no se encontraba el renglón (timeout): se busca el nodo del p-tree que
+      // contenga "[<número>-" y se le da clic; si no, el texto que lo contenga.
+      let nodo = page.locator('.p-treenode-content').filter({ hasText: `[${ren.numero}-` }).first();
+      if (!(await nodo.count().catch(() => 0))) nodo = page.getByText(`[${ren.numero}-`).first();
+      await nodo.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+      await nodo.click({ timeout: 15000 }).catch(async () => { await clicSeguro(page, nodo); });
       await page.waitForTimeout(2500);
       const docs = await opcionesDocumento(page);
       total = docs.total;
@@ -913,6 +925,24 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
   return r;
 }
 
+// (1-dic, ver.bat con la cuenta de Lindsay) A mano el expediente se abre con
+// /dashboard/expediente-electronico/<id>?arbol=laboral&fechaRadicacion=MM/DD/AAAA&...&materia=8&idCarpetaJudicial=<id>...
+// y el Árbol sí carga (api/expedientes-autorizados/arbol-penal-adolescente-laboral). El robot, al dar clic, llegaba por
+// "arbol=electronico" (camino civil) -> 403. Ahora la dirección se arma con los datos que el portal manda en la lista.
+function urlExpedienteLaboral(t, e) {
+  const f = /^(\d{4})-(\d{2})-(\d{2})/.exec(e.fechaRadicacion || '');
+  const fecha = f ? `${f[2]}/${f[3]}/${f[1]}` : '';
+  const juz = t.desJuzgado || '';
+  const tipo = e.tipoCarpeta || 'EXPEDIENTE';
+  const q = [
+    ['arbol', 'laboral'], ['fechaRadicacion', fecha], ['tipoCarpeta', tipo], ['numero', e.numero], ['anio', e.anio],
+    ['descCarpetaJudicial', ''], ['juzgado', juz], ['numero', e.numero], ['anio', e.anio], ['cveTipoNumero', e.cveTipoNumero],
+    ['cveJuzgado', e.cveJuzgado || t.cveJuzgado], ['materia', e.cveMateria || CTL_MATERIA.forzar || '8'],
+    ['idCarpetaJudicial', e.idCarpetaJudicial], ['tipoCarpeta', tipo], ['Juzgado', juz],
+  ].map(([k, v]) => `${k}=${encodeURIComponent(v == null ? '' : String(v)).replace(/%2F/g, '/')}`).join('&');
+  return `${BASE}/dashboard/expediente-electronico/${e.idCarpetaJudicial}?${q}`;
+}
+
 async function revisarPromociones(context, page, estado, cuenta) {
   const expedientes = (await axios.get(api('expedientes_monitorear.php'), hdr)).data.data.expedientes;
   const porNumero = new Map();
@@ -938,13 +968,17 @@ async function revisarPromociones(context, page, estado, cuenta) {
 
   estado.expedientes = estado.expedientes || {};
   const reloj = { viejasMs: 0 };
+  CTL_MATERIA.listaPortal = null;
   if (!(await abrirListaLaboral(page))) return 'no se pudo abrir la lista laboral';
-  const tribunales = await leerTribunales(page);
+  const lista = Array.isArray(CTL_MATERIA.listaPortal) ? CTL_MATERIA.listaPortal : null;
+  const tribunales = lista ? [...new Set(lista.map((t) => t.desJuzgado).filter(Boolean))] : await leerTribunales(page);
   console.log(`  Tribunales en el portal: ${tribunales.join(' | ') || '(ninguno)'}`);
   let revisados = 0;
   for (const tribunal of tribunales) {
-    if (!(await abrirListaLaboral(page))) break;
-    const numeros = await expedientesDeTribunal(page, tribunal);
+    const delPortal = lista ? lista.filter((t) => t.desJuzgado === tribunal).flatMap((t) => (t.expediente || []).map((e) => ({ t, e }))) : null;
+    let numeros;
+    if (delPortal) numeros = [...new Set(delPortal.map(({ e }) => `${parseInt(e.numero, 10)}/${e.anio}`))];
+    else { if (!(await abrirListaLaboral(page))) break; numeros = await expedientesDeTribunal(page, tribunal); }
     const nuestros = numeros.filter((n) => buscarEnSistema(porNumero, n, tribunal));
     // (1-dic, el Lic.: "algunos de esos sí están en sistema") Si el número existe en el sistema pero no cruzó,
     // se dice con qué Tribunal está capturado ahí, para ver si falta la región o el número viene distinto.
@@ -956,8 +990,8 @@ async function revisarPromociones(context, page, estado, cuenta) {
       + (ajenos.length ? ` No están en el sistema: ${ajenos.slice(0, 25).join(', ')}${ajenos.length > 25 ? '…' : ''}.` : ''));
     for (const numero of nuestros) {
       const match = buscarEnSistema(porNumero, numero, tribunal);
-      if (!(await abrirListaLaboral(page))) break;
-      await expedientesDeTribunal(page, tribunal);
+      const datoPortal = delPortal ? delPortal.find(({ e }) => `${parseInt(e.numero, 10)}/${e.anio}` === numero) : null;
+      if (!datoPortal) { if (!(await abrirListaLaboral(page))) break; await expedientesDeTribunal(page, tribunal); }
       // Diagnóstico: qué le pide la página a su servidor al abrir el expediente (sin cookies ni token).
       const redArbol = [];
       const verArbol = async (resp) => {
@@ -972,8 +1006,10 @@ async function revisarPromociones(context, page, estado, cuenta) {
       };
       page.on('response', verArbol);
       setTimeout(() => page.off('response', verArbol), 90000);
-      const ok = await page.getByText(new RegExp(`EXPEDIENTE:\\s*0*${numero.replace('/', '\\/')}`, 'i')).first()
-        .click({ timeout: 10000 }).then(() => true).catch(() => false);
+      const ok = datoPortal
+        ? await page.goto(urlExpedienteLaboral(datoPortal.t, datoPortal.e), { waitUntil: 'networkidle', timeout: 60000 }).then(() => true).catch(() => true)
+        : await page.getByText(new RegExp(`EXPEDIENTE:\\s*0*${numero.replace('/', '\\/')}`, 'i')).first()
+          .click({ timeout: 10000 }).then(() => true).catch(() => false);
       // (1-dic, dirección copiada por el Lic.) La página abre el expediente con "...&materia=1&idCarpetaJudicial=..."
       // (1 = CIVIL) y el portal contesta "No cuentas con permisos" -> "Sin registros". Si la dirección trae
       // materia=1, se vuelve a abrir la MISMA dirección con la clave de LABORAL (8).
@@ -1026,7 +1062,34 @@ async function main() {
   try { await main2(); } finally { soltarCandado(); }
 }
 
+async function modoVer() {
+  console.log(new Date().toISOString(), 'VER: se abre la ventana del robot para revisar a mano (el robot no hace nada).');
+  const cuentas = await obtenerCuentas();
+  const filtro = (process.env.EDOMEX_CUENTA || '').toLowerCase();
+  for (const cuenta of cuentas) {
+    if (filtro && !cuenta.nombre.toLowerCase().includes(filtro)) continue;
+    console.log(`  ${cuenta.nombre}: ventana abierta. Ciérrela cuando termine para pasar a la siguiente cuenta.`);
+    const context = await abrirNavegador(true, cuenta);
+    const page = await paginaPropia(context);
+    page.on('framenavigated', (f) => { if (f === page.mainFrame()) console.log(`    [dirección] ${f.url().slice(0, 400)}`); });
+    page.on('response', async (resp) => {
+      try {
+        const rq = resp.request();
+        if (!['xhr', 'fetch'].includes(rq.resourceType()) || /google|analytics|chat\//i.test(rq.url())) return;
+        const cuerpo = (await resp.text().catch(() => '')).replace(/\s+/g, ' ').replace(/"(access_token|refresh_token|token)":"[^"]+"/g, '"$1":"…"').slice(0, 220);
+        console.log(`    [red] ${rq.method()} ${rq.url().replace(/^https?:\/\/[^/]+/, '').slice(0, 220)} datos=${(rq.postData() || '').slice(0, 200)} → ${resp.status()} ${cuerpo}`);
+      } catch (e) { /* nada */ }
+    });
+    await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+    for (let i = 0; i < 1800 && !page.isClosed(); i++) await new Promise((r) => setTimeout(r, 1000));
+    await guardarSesion(context, page, cuenta).catch(() => {});
+    await context.close().catch(() => {});
+  }
+  console.log('VER: listo.');
+}
+
 async function main2() {
+  if (MODO_VER) return modoVer();
   if (MODO_ENTRAR) return modoEntrar();
   console.log(new Date().toISOString(), MODO_SOLO_SESION ? 'Mantener vivas las sesiones (Edomex)...' : 'Iniciando robot del Tribunal Electrónico Edomex...');
   const estado = cargarJson(ESTADO_FILE, {});
