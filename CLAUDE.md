@@ -401,6 +401,11 @@ de otro despacho? preguntar al Lic.; ahora el log lista los números que no est�
 con "Cargando" (se leía antes de cargar y quizá la página pide el Árbol con materia 1). Arreglo: se corrige cveMateria=1 en CUALQUIER
 petición /api/ (dirección o JSON), espera hasta 40 s a que cargue el Árbol, con clave conocida solo usa esa (3 intentos; el permiso del
 portal caduca cada 30 min y lo renueva solo), diagnóstico de red solo si falla.
+2a corrida (1-dic 08:32Z): Árbol sigue vacío; al abrir, `api/portadas/obtener-carpetas-judiciales?idCarpetaJudicial=93528` → 403
+"No cuentas con permisos para la carpeta judicial" (y `api/archivados?...&cveSistema=30` → 500). Hipótesis: la página guarda la
+materia CIVIL en otro lado (encabezado o memoria). Se agregó diagnóstico: un expediente de la lista tal como lo manda el portal,
+encabezados de las peticiones al abrir (sin token/cookies) y memoria de la página (localStorage/sessionStorage sin tokens); y se
+corrige cualquier encabezado "materia"=1. Admin: sus 44 son asuntos 2021-2025 que no están en el sistema (preguntado al Lic.).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

@@ -453,6 +453,13 @@ async function prepararRutaMateria(page) {
       if (!datos) return;
       if (/expedientes-autorizados/i.test(url)) {
         CTL_MATERIA.ultimaRespuesta = { url: url.slice(0, 200), n: Array.isArray(datos.data) ? datos.data.length : '?' };
+        // Diagnóstico (una vez): cómo viene UN expediente en la lista (para ver qué datos usa la página al abrirlo).
+        if (!CTL_MATERIA.muestraLista && Array.isArray(datos.data) && datos.data.length) {
+          const t = datos.data[0];
+          const e = Array.isArray(t.expediente) ? t.expediente[0] : t;
+          CTL_MATERIA.muestraLista = true;
+          console.log(`  [diagnóstico lista] tribunal: ${JSON.stringify(Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'expediente'))).slice(0, 300)} | expediente: ${JSON.stringify(e).slice(0, 600)}`);
+        }
         return;
       }
       if (!CTL_MATERIA.catalogo) {
@@ -504,7 +511,10 @@ async function prepararRutaMateria(page) {
           if (toco) cambios.postData = JSON.stringify(j);
         } catch (e) { /* no es JSON */ }
       }
-      if (!esLista && (cambios.url || cambios.postData) && !CTL_MATERIA.avisado) {
+      const hdrs = rq.headers();
+      const hMat = Object.keys(hdrs).filter((k) => /materia/i.test(k) && String(hdrs[k]) === '1');
+      if (hMat.length) { cambios.headers = { ...hdrs }; for (const k of hMat) cambios.headers[k] = f; }
+      if (!esLista && (cambios.url || cambios.postData || cambios.headers) && !CTL_MATERIA.avisado) {
         CTL_MATERIA.avisado = true;
         console.log(`  (también se corrige la materia en: ${u.pathname.slice(-60)})`);
       }
@@ -938,9 +948,11 @@ async function revisarPromociones(context, page, estado, cuenta) {
       const verArbol = async (resp) => {
         try {
           const rq = resp.request();
-          if (!['xhr', 'fetch'].includes(rq.resourceType()) || /expedientes-autorizados/i.test(rq.url())) return;
+          if (!['xhr', 'fetch'].includes(rq.resourceType()) || /expedientes-autorizados|google|analytics/i.test(rq.url())) return;
+          const h = Object.entries(rq.headers()).filter(([k]) => !/^(authorization|cookie|user-agent|accept|accept-language|accept-encoding|referer|origin|sec-|content-length|connection|host)/i.test(k))
+            .map(([k, v]) => `${k}:${String(v).slice(0, 40)}`).join(',');
           const cuerpo = (await resp.text().catch(() => '')).replace(/\s+/g, ' ').replace(/"(access_token|token)":"[^"]+"/g, '"$1":"…"').slice(0, 260);
-          redArbol.push(`${rq.method()} ${rq.url().slice(0, 170)} datos=${(rq.postData() || '').slice(0, 200)} → ${resp.status()} ${cuerpo}`);
+          redArbol.push(`${rq.method()} ${rq.url().replace(/^https?:\/\/[^/]+/, '').slice(0, 150)} [${h}] datos=${(rq.postData() || '').slice(0, 200)} → ${resp.status()} ${cuerpo.slice(0, 160)}`);
         } catch (e) { /* nada */ }
       };
       page.on('response', verArbol);
@@ -965,9 +977,11 @@ async function revisarPromociones(context, page, estado, cuenta) {
       }
       await page.waitForTimeout(1500);
       const rr = await procesarExpediente(context, page, match, numero, tribunal, estado, existentes, reloj);
-      if (rr === 'vacio' && redArbol.length && !estado.redArbolMostrada) {
-        estado.redArbolMostrada = true;
-        console.log(`    [diagnóstico red al abrir ${numero}] ${redArbol.slice(-10).join(' || ')}`);
+      if (rr === 'vacio' && redArbol.length && !CTL_MATERIA.redArbolMostrada) {
+        CTL_MATERIA.redArbolMostrada = true;
+        console.log(`    [diagnóstico red al abrir ${numero}] ${redArbol.slice(-14).join(' || ')}`);
+        const ls = await page.evaluate(() => { const o = {}; for (const st of [localStorage, sessionStorage]) for (let i = 0; i < st.length; i++) { const k = st.key(i); if (!/token|auth|jwt/i.test(k)) o[k] = String(st.getItem(k)).slice(0, 120); } return o; }).catch(() => ({}));
+        console.log(`    [diagnóstico memoria de la página] ${JSON.stringify(ls).slice(0, 900)}`);
       }
       revisados++;
     }
