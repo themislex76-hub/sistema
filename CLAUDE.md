@@ -351,8 +351,14 @@ vencida con un solo aviso, Árbol, 2 documentos, sin repetir). Falta: instalar e
 **La sesión del portal venció a las ~2 h** (prueba del Lic. 1-dic, probable inactividad). **Hecho (1-dic, OK del Lic.):** (1)
 `mantener_sesion.bat` (`--solo-sesion`, abre Inicio + Expediente Electrónico; sin heartbeat si todo bien) para schtasks cada 20 min;
 (2) entrar.bat baja las promociones justo después de entrar. Candado `corriendo.lock` (90 min) para que no choquen. Probado con
-portal simulado + xvfb (entrar, mantener, candado, vencida con 1 solo aviso). El Lic. pidió después "debe tomar TODO lo del Árbol"
-(acuerdos, actas, notificaciones, oficios): propuesto, esperando respuesta sobre acuerdos repetidos con el robot de correo y costo de IA.
+portal simulado + xvfb (entrar, mantener, candado, vencida con 1 solo aviso). **TODO el Árbol (1-dic, OK del Lic. "si dale"):** abre
+todas las flechitas (`abrirTodasLasFlechitas()`, varios selectores, repite mientras aparezcan renglones) y baja cada renglón con
+número: PROMOCIÓN→promocion (`_presentada_`), ACUERDO→acuerdo (`_dictado_`), ACTA→actas, NOTIFICACIÓN/OFICIO/otros→otro (`_fecha_`);
+audiencias (hora en vez de número) se saltan. Memoria `completos` ("TIPO|número"). Tope de viejos 10 min por corrida.
+**Sin copias por contenido:** `documentos_subir_robot.php` ahora también regresa `ya_existia` si en el expediente hay un archivo del
+mismo tamaño y sha256 (con cualquier nombre) -> el acuerdo que ya bajó el correo no se duplica ni se relee con IA (vale para todos
+los robots). Si el portal y el correo entregan PDF distintos (sello), habrá copias: entonces comparar por número de acuerdo.
+Probado con Árbol simulado (flechitas cerradas, 4 tipos, 1 duplicado por contenido, 2a corrida sin repetir).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.

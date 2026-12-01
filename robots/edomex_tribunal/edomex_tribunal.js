@@ -34,7 +34,7 @@ const SESION_FILE = path.join(__dirname, 'sesion_guardada.json'); // cookies + a
 const ESTADO_FILE = path.join(__dirname, 'procesados_edomex_tribunal.json');
 const MODO_ENTRAR = process.argv.includes('--entrar');
 const MODO_SOLO_SESION = process.argv.includes('--solo-sesion');
-const PROMO_VIEJAS_MS = 5 * 60 * 1000; // tiempo máx. por corrida para ponerse al día con las viejas
+const PROMO_VIEJAS_MS = 10 * 60 * 1000; // tiempo máx. por corrida para ponerse al día con lo viejo (todo el Árbol)
 
 // ---------------- utilidades ----------------
 function cargarJson(file, porDefecto) {
@@ -83,13 +83,14 @@ async function avisarCelular(titulo, mensaje) {
   try { await axios.post(api('robot_aviso.php'), { robot: 'edomex_tribunal', titulo, mensaje }, hdr); return true; }
   catch (e) { console.log('  (no se pudo mandar el aviso al celular: ' + e.message + ')'); return false; }
 }
-async function subirAlSistema(buffer, expedienteId, nombre) {
+async function subirAlSistema(buffer, expedienteId, nombre, categoria = 'promocion') {
   for (let intento = 1; intento <= 3; intento++) {
     try {
       const res = await axios.post(api('documentos_subir_robot.php'), {
-        expediente_id: expedienteId, nombre_archivo: nombre, contenido_base64: buffer.toString('base64'), categoria: 'promocion',
+        expediente_id: expedienteId, nombre_archivo: nombre, contenido_base64: buffer.toString('base64'), categoria,
       }, { ...hdr, maxBodyLength: Infinity, maxContentLength: Infinity });
-      return res.data.data.id;
+      const d = res.data.data || {};
+      return d.id ? { id: d.id, yaExistia: !!d.ya_existia } : null;
     } catch (e) {
       console.log(`      (intento ${intento}/3 de guardar en el sistema falló: ${e.message})`);
       await new Promise((r) => setTimeout(r, 5000 * intento));
@@ -285,17 +286,69 @@ async function expedientesDeTribunal(page, tribunal) {
   return [...new Set(textos.map((t) => (/(\d+\/\d{4})/.exec(t) || [])[1]).filter(Boolean))];
 }
 
-// Junta la lista de PROMOCIONES del Árbol: "04/11/2026 -- [17137/2026-PROMOCIÓN] RINDE INFORME".
-async function leerPromocionesDelArbol(page) {
-  const nodos = page.getByText(/\d{2}\/\d{2}\/\d{4}\s*--\s*\[\s*\d+\/\d{4}\s*-\s*PROMOCI/i);
-  const n = await nodos.count().catch(() => 0);
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const t = (await nodos.nth(i).innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-    const m = /(\d{2})\/(\d{2})\/(\d{4})\s*--\s*\[\s*(\d+\/\d{4})\s*-\s*PROMOCI[^\]]*\]\s*(.*)$/i.exec(t);
-    if (m) out.push({ indice: i, fecha: `${m[1]}-${m[2]}-${m[3]}`, numero: m[4], titulo: m[5].slice(0, 80), texto: t });
+// (1 dic 2026, pedido del Lic.: "debe tomar todo lo que está en el Árbol") Abre todas las
+// flechitas del Árbol para que se vean los acuerdos, actas, notificaciones y oficios que cuelgan
+// de cada promoción o audiencia. No se conoce el HTML exacto del portal: se prueban varios tipos de
+// flechita y se repite mientras aparezcan renglones nuevos.
+const RX_RENGLON = /\d{2}\/\d{2}\/\d{4}\s*--\s*\[/;
+async function contarRenglones(page) {
+  // Solo los que se ven (los hijos de una flechita cerrada pueden estar en la página, ocultos).
+  return page.evaluate(() => Array.from(document.querySelectorAll('body *'))
+    .filter((el) => el.children.length === 0 && el.offsetParent !== null && /\d{2}\/\d{2}\/\d{4}\s*--\s*\[/.test(el.textContent || '')).length)
+    .catch(() => 0);
+}
+async function abrirTodasLasFlechitas(page) {
+  const selectores = [
+    '[aria-expanded="false"]',
+    'button[mattreenodetoggle]', '[mattreenodetoggle]',
+    '.mat-tree-node button', 'mat-icon:text-is("chevron_right")', 'mat-icon:text-is("keyboard_arrow_right")',
+    'i.fa-chevron-right', 'i.fa-angle-right', 'i.fa-caret-right', '.pi-chevron-right', '[class*="toggler"]',
+  ];
+  let antes = await contarRenglones(page);
+  const inicial = antes;
+  for (let pasada = 0; pasada < 8; pasada++) {
+    for (const sel of selectores) {
+      const flechas = page.locator(sel);
+      const n = Math.min(await flechas.count().catch(() => 0), 200);
+      for (let i = n - 1; i >= 0; i--) {
+        await flechas.nth(i).click({ timeout: 2000 }).catch(() => {});
+      }
+      if (n) await page.waitForTimeout(800);
+    }
+    const ahora = await contarRenglones(page);
+    if (ahora <= antes) break;
+    antes = ahora;
   }
-  return { nodos, lista: out };
+  return { inicial, final: antes };
+}
+
+// Lee TODOS los renglones del Árbol: "24/11/2026 -- [18535/2026-ACUERDO] ...".
+// Las audiencias ("[09:30:00 - AUDIENCIA ] ...") no traen documento propio: se saltan (sus actas
+// cuelgan debajo como renglones aparte).
+function tipoDeRenglon(t) {
+  const x = sinAcentos(t.replace(/&([a-z])acute;/gi, '$1').replace(/&ntilde;/gi, 'n'));
+  if (/PROMOCI/.test(x)) return { tipo: 'PROMOCION', categoria: 'promocion', etiqueta: 'Promocion' };
+  if (/ACUERDO/.test(x)) return { tipo: 'ACUERDO', categoria: 'acuerdo', etiqueta: 'Acuerdo' };
+  if (/\bACTA/.test(x)) return { tipo: 'ACTA', categoria: 'actas', etiqueta: 'Acta' };
+  if (/NOTIFICACI/.test(x)) return { tipo: 'NOTIFICACION', categoria: 'otro', etiqueta: 'Notificacion' };
+  if (/OFICIO/.test(x)) return { tipo: 'OFICIO', categoria: 'otro', etiqueta: 'Oficio' };
+  return { tipo: 'OTRO', categoria: 'otro', etiqueta: 'Documento' };
+}
+async function leerRenglonesDelArbol(page) {
+  const textos = await page.getByText(RX_RENGLON).allInnerTexts().catch(() => []);
+  const out = [];
+  const vistos = new Set();
+  for (const bruto of textos) {
+    const t = bruto.replace(/\s+/g, ' ').trim();
+    const m = /(\d{2})\/(\d{2})\/(\d{4})\s*--\s*\[\s*(\d+\/\d{4})\s*-\s*([^\]]*)\]\s*(.*)$/i.exec(t);
+    if (!m) continue; // audiencias (hora en vez de número) y otros sin número
+    const info = tipoDeRenglon(m[5]);
+    const clave = `${info.tipo}|${m[4]}`;
+    if (vistos.has(clave)) continue;
+    vistos.add(clave);
+    out.push({ ...info, clave, fecha: `${m[1]}-${m[2]}-${m[3]}`, numero: m[4], titulo: m[6].slice(0, 80), texto: bruto.trim() });
+  }
+  return out;
 }
 
 // Captura el archivo que el visor carga al elegir un nodo/documento: respuesta
@@ -355,46 +408,58 @@ async function opcionesDocumento(page) {
   return { sel, total: Math.max(1, total - 1) }; // el propio selector cuenta como uno
 }
 
-function nombrePromocion(promo, numeroExp, k, total, ext) {
-  // Fecha del Árbol = fecha de PRESENTACIÓN de la promoción (confirmado por el Lic. 1-dic). El
-  // sistema la lee del nombre ("_presentada_") para términos y aviso de contraparte, como el Federal.
-  return `Promocion_EDOMEX_${sanitizar(promo.numero)}_presentada_${promo.fecha}_doc_${k}_de_${total}_Exp_${sanitizar(numeroExp)}.${ext}`;
+function nombreDocumento(ren, numeroExp, k, total, ext) {
+  // Promoción: fecha del Árbol = fecha de PRESENTACIÓN (confirmado por el Lic. 1-dic); el sistema
+  // la lee del nombre ("_presentada_") para términos y aviso de contraparte, como el Federal.
+  // Acuerdo: la fecha del Árbol es la del dictado ("_dictado_"). Demás: "_fecha_".
+  const tag = ren.tipo === 'PROMOCION' ? 'presentada' : ren.tipo === 'ACUERDO' ? 'dictado' : 'fecha';
+  return `${ren.etiqueta}_EDOMEX_${sanitizar(ren.numero)}_${tag}_${ren.fecha}_doc_${k}_de_${total}_Exp_${sanitizar(numeroExp)}.${ext}`;
 }
 
 async function procesarExpediente(context, page, match, numero, tribunal, estado, existentes, reloj) {
   const key = `${match.id}`;
-  const entry = estado.expedientes[key] || { promosCompletas: [] };
-  const { nodos, lista } = await leerPromocionesDelArbol(page);
-  console.log(`    ${numero}: ${lista.length} promoción(es) en el Árbol.`);
-  if (!lista.length) {
-    if (!estado.arbolDiagnosticado) {
-      estado.arbolDiagnosticado = true;
-      const muestra = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 600)).catch(() => '');
-      console.log(`    (diagnóstico: texto de la página: "${muestra}")`);
-      await captura(page, `arbol_${sanitizar(numero)}`);
-    }
-    return;
+  const entry = estado.expedientes[key] || {};
+  // Memoria: renglones ya bajados COMPLETOS ("TIPO|número"). La lista vieja de promociones se respeta.
+  if (!Array.isArray(entry.completos)) entry.completos = (entry.promosCompletas || []).map((n) => `PROMOCION|${n}`);
+  delete entry.promosCompletas;
+  const flechas = await abrirTodasLasFlechitas(page);
+  const lista = await leerRenglonesDelArbol(page);
+  const porTipo = {};
+  for (const r of lista) porTipo[r.tipo] = (porTipo[r.tipo] || 0) + 1;
+  console.log(`    ${numero}: ${lista.length} renglón(es) en el Árbol (${Object.entries(porTipo).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(', ') || 'ninguno'}); `
+    + `flechitas: ${flechas.inicial} renglones visibles al entrar, ${flechas.final} después de abrirlas.`);
+  if (!lista.length || (flechas.final === flechas.inicial && !estado.flechasDiagnosticadas)) {
+    estado.flechasDiagnosticadas = true;
+    const muestra = await page.evaluate(() => {
+      const el = Array.from(document.querySelectorAll('body *')).find((e) => e.children.length === 0 && /\d{2}\/\d{2}\/\d{4}\s*--\s*\[/.test(e.textContent || ''));
+      let p = el;
+      for (let i = 0; i < 3 && p && p.parentElement; i++) p = p.parentElement;
+      return p ? p.outerHTML.replace(/\s+/g, ' ').slice(0, 700) : (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 600);
+    }).catch(() => '');
+    console.log(`    (diagnóstico del Árbol: ${muestra})`);
+    await captura(page, `arbol_${sanitizar(numero)}`);
+    if (!lista.length) return;
   }
-  const r = { guardados: 0, fallaron: 0, porTiempo: 0 };
-  for (const promo of lista) {
-    if (entry.promosCompletas.includes(promo.numero)) continue;
-    // Vieja = presentada hace más de 15 días según la fecha del Árbol: esas tienen tiempo
-    // máximo por corrida (para ponerse al día sin alargar la sesión); las recientes no.
-    const [dd, mm, aa] = promo.fecha.split('-').map(Number);
-    const esVieja = (Date.now() - new Date(aa, mm - 1, dd).getTime()) > 15 * 86400000;
-    if (esVieja && reloj.viejasMs >= PROMO_VIEJAS_MS) { r.porTiempo++; continue; }
+  const r = { guardados: 0, yaEstaban: 0, fallaron: 0, porTiempo: 0 };
+  for (const ren of lista) {
+    if (entry.completos.includes(ren.clave)) continue;
+    // Viejo = fecha del Árbol de hace más de 15 días: tiempo máximo por corrida (para ponerse al día
+    // sin alargar la sesión); lo reciente no tiene tope.
+    const [dd, mm, aa] = ren.fecha.split('-').map(Number);
+    const esViejo = (Date.now() - new Date(aa, mm - 1, dd).getTime()) > 15 * 86400000;
+    if (esViejo && reloj.viejasMs >= PROMO_VIEJAS_MS) { r.porTiempo++; continue; }
     const t0 = Date.now();
     const escucha = escucharArchivos(context);
     const obtenidos = [];
     let completos = 0;
     let total = 1;
     try {
-      await nodos.nth(promo.indice).click({ timeout: 10000 });
+      await page.getByText(ren.texto, { exact: true }).first().click({ timeout: 10000 });
       await page.waitForTimeout(2500);
       const docs = await opcionesDocumento(page);
       total = docs.total;
       for (let k = 1; k <= total; k++) {
-        const yaEsta = ['pdf', 'jpg', 'png'].some((x) => existentes.has(`${match.id}|${nombrePromocion(promo, numero, k, total, x)}`));
+        const yaEsta = ['pdf', 'jpg', 'png'].some((x) => existentes.has(`${match.id}|${nombreDocumento(ren, numero, k, total, x)}`));
         if (k > 1 && docs.sel) {
           await docs.sel.click({ timeout: 5000 }).catch(() => {});
           await page.waitForTimeout(500);
@@ -405,35 +470,37 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
         const archivo = await obtenerArchivoActual(context, page, escucha, obtenidos);
         if (!archivo) {
           r.fallaron++;
-          console.log(`      ${promo.numero} documento ${k} de ${total}: no se pudo bajar. [diagnóstico: respuestas tras el clic: ${escucha.vistas.slice(-8).join(' | ') || 'ninguna'}]`);
-          await captura(page, `promo_${sanitizar(promo.numero)}_${k}`);
+          console.log(`      ${ren.tipo.toLowerCase()} ${ren.numero} documento ${k} de ${total}: no se pudo bajar. [diagnóstico: respuestas tras el clic: ${escucha.vistas.slice(-8).join(' | ') || 'ninguna'}]`);
+          await captura(page, `doc_${sanitizar(ren.numero)}_${k}`);
           continue;
         }
         obtenidos.push(archivo);
-        const nombre = nombrePromocion(promo, numero, k, total, tipoArchivo(archivo));
-        const id = await subirAlSistema(archivo, match.id, nombre);
-        if (id) {
+        const nombre = nombreDocumento(ren, numero, k, total, tipoArchivo(archivo));
+        const res = await subirAlSistema(archivo, match.id, nombre, ren.categoria);
+        if (res) {
           existentes.add(`${match.id}|${nombre}`);
           completos++;
-          r.guardados++;
-          console.log(`      Promoción guardada en Documentos: ${nombre} (${(archivo.length / 1048576).toFixed(1)} MB)${esVieja ? ' (vieja, poniéndose al día)' : ''}.`);
+          if (res.yaExistia) { r.yaEstaban++; console.log(`      Ya estaba en Documentos (mismo archivo): ${nombre}.`); }
+          else { r.guardados++; console.log(`      Guardado en Documentos: ${nombre} (${(archivo.length / 1048576).toFixed(1)} MB)${esViejo ? ' (viejo, poniéndose al día)' : ''}.`); }
         } else {
           r.fallaron++;
         }
       }
     } catch (e) {
       r.fallaron++;
-      console.log(`      ${promo.numero}: ${e.message.split('\n')[0]} -- se reintenta en la siguiente corrida.`);
+      console.log(`      ${ren.tipo.toLowerCase()} ${ren.numero}: ${e.message.split('\n')[0]} -- se reintenta en la siguiente corrida.`);
     } finally {
       escucha.parar();
-      if (esVieja) reloj.viejasMs += Date.now() - t0;
+      if (esViejo) reloj.viejasMs += Date.now() - t0;
     }
-    if (completos === total) entry.promosCompletas.push(promo.numero);
+    if (completos === total) entry.completos.push(ren.clave);
+    estado.expedientes[key] = entry;
+    guardarJson(ESTADO_FILE, estado);
   }
   estado.expedientes[key] = entry;
   guardarJson(ESTADO_FILE, estado);
-  console.log(`    ${numero} promociones: ${r.guardados} archivo(s) guardado(s), ${r.fallaron} fallaron`
-    + (r.porTiempo ? `, ${r.porTiempo} viejas para la siguiente corrida (tiempo máximo)` : '') + '.');
+  console.log(`    ${numero}: ${r.guardados} archivo(s) guardado(s), ${r.yaEstaban} ya estaban (mismo archivo), ${r.fallaron} fallaron`
+    + (r.porTiempo ? `, ${r.porTiempo} renglón(es) viejos para la siguiente corrida (tiempo máximo)` : '') + '.');
   return r;
 }
 
