@@ -314,6 +314,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 (antes 15 s); promociones VIEJAS con tiempo máx. 5 min por sesión y 2 min por expediente, y si fallaron en una corrida
 "descansan" la siguiente (`promoViejasFallaron`) para que los acuerdos de 296/388/463/501 siempre se revisen. Revisar en el log
 "(PDF recuperado: venía envuelto en JSON" y que 242 No. 1/3 y 300 No. 4 se completen.
+**FUNCIONA (corrida 1-dic 01:38Z, v6):** 0 fallas; 242 y 300 completos; por fin se revisaron acuerdos de 296/388/463/501
+(sin avisos nuevos); 463 bajó 4 archivos (faltan 3) y 501 bajó 4 (falta 1), lo demás se completa solo en las siguientes
+corridas por el tope de tiempo. No apareció "envuelto en JSON" (aún sin confirmar ese caso en vivo).
 Después: Buzón CDMX (pedir capturas de dónde salen las promociones).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
