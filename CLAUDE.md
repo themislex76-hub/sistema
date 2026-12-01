@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (323 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (329 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -182,6 +182,11 @@ que el acto YA ocurrió; `ia_evento_cita_invalida()` rechaza sin cita, cita de o
 por una etapa que llenó la IA (`terminos_etapa_la_lleno_ia()`); busca prueba en documentos.
 **Auditoría integral** (`cron_auditoria_expediente_ia.php`, 29-nov): mismo candado; además la CITA debe estar literal en el
 contexto que recibió la IA y traer la fecha (`ia_auditoria_cita_invalida()`, `ia_cita_menciona_fecha()`).
+**Revisión de rechazos (1-dic, OK del Lic.):** de 36 rechazos, 3 tipos eran equivocados y se corrigieron en `ia_helpers.php`: RX_HECHO
+ahora acepta "se tiene a", "contestación" y "dictad(o/a)"; en `prevencion` el "para que… en el término de" no cuenta como orden si la cita
+dice "se previene". Siguen rechazados: constancias solo con número, fechas fuera de orden/futuras, 463 audiencia preliminar (agendada
+12-ene-2027) y 463 contrarréplica sin la palabra. Las etapas mal rechazadas (prevención 824/841/1056, contestación 501, sentencia 114)
+no se llenan solas: a mano o cuando la IA relea.
 **Agenda y términos desde acuerdos (28-nov, decisión del Lic.):** la IA también lee lo que el acuerdo FIJA a
 futuro (PARTE 4 del prompt; `ia_parsear_agenda_y_terminos()`, `ia_aplicar_agenda_y_terminos()`). Audiencia de
 etapa con calendario → "Fecha agendada"; cualquier otra (ej. "conciliatoria" que fije el juez) → Pendiente de
