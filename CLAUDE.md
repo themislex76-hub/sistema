@@ -154,6 +154,9 @@ pagan ~50% de los que apartan. Apartados por día: 11-15 (10-13 nov), 1-7 (14-24
 El link de pago sí llegaba en casi todos (solo 1 caso sin link en 17 días). Causas probables abiertas:
 estimados más bajos (corrección de confianza), tono más cauteloso desde los criterios del 14-nov,
 cierre menos insistente. Documento $49 por semana: 11, 9, 3, 5 (2-26 nov).
+**Recuperación (revisado 1-dic):** apartaron/vieron $499 = 13.6% del 27-nov al 1-dic (vs 3.8% del 17 al 26-nov y 10% del 10 al 13-nov);
+1-dic: 13 apartados. El bot ofrece precio a 83% de los que escriben (antes ~48%). Lo que bajó es el TRÁFICO: 1-dic solo 13 nuevos
+(martes normal ~120; consulta a media tarde, confirmar día completo). Si siguen <50 nuevos/día = marketing (lives), no el bot.
 SQL de ventas por día:
 ```sql
 SELECT d.dia,
@@ -296,6 +299,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Colaboraciones: `generar_colaboracion.js`. Fotos en `marketing/fotos/`.
   Nombre: "Mtro. Rubén Buerhend" (sin t final; desde el LIVE #18, confirmado 27-nov). Las #1-#16 ya
   subidas dicen "Lic.": redibujar una de esas ya no sale idéntica.
+- Gasto IA lectura de documentos (1-dic): 30-nov y 1-dic leyó 227 (203 promociones viejas, 238 MB) ≈ 130-220 pesos una sola vez;
+  normal ~3-14 pesos/día. Sin registro de tokens por documento (el Lic. no lo quiso, 1-dic).
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
