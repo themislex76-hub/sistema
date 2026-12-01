@@ -5047,3 +5047,18 @@ archivo 7) y antes 463 acuerdo 5 (888424 bytes json); otras veces "apiRequestCon
 la sesión antes de revisar acuerdos de 296/388/463/501. El Lic. rechazó la lista "bajar a mano". Arreglo: desenvolver JSON
 (base64, data:, lista de bytes), timeout 120 s, tiempo máx. de promociones viejas (5 min sesión / 2 min expediente) y turnos
 (las viejas que fallaron descansan una corrida). Probado el desenvolver con 5 formatos simulados.
+
+## Revisión del bot del 29 y 30-nov (1-dic-2026, conversación "revisión bot 30-nov", rama claude/happy-noether-f2agbg)
+- 42 hallazgos revisados con el Lic. Falsas alarmas: los "el bot no contestó" de quien escribió después de las 7 pm
+  (1922, 1914, 1919, 1930, 1937, 1864 — este se contestó a las 8:00 confirmado por SQL), 1862 (sí se le atendió al día
+  siguiente), 1959 (plazo bien dado con herramienta), 1975 (horas extra $56.25×2×8 = $900 sí cuadra), 1870 ($399 venía de un
+  mensaje viejo; no hay "$399" en el código que se mande al cliente). 1872 (embarazo, contrato determinado): el Lic. decidió no
+  pedir más cautela.
+- OK del Lic. a: (a) filtro de "sin respuesta" fuera de horario en la revisión; (b) nunca "si quieres, te aparto"; (c) recordatorio
+  el día que tendrá el dinero (migración 081 + herramienta + cron de pago pendiente); (d) "2 meses" sin fecha; horas extra con
+  herramienta (método: salario ÷ 8, lo que pase de 48 h/sem en 2026, 9 al doble y el resto al triple, máximo 1 año, Art. 516; texto
+  vigente de los Arts. 66 y 68 revisado en 070b); A faltas en condicional; B causa que alega el patrón + qué firmó; C Art. 53-I es
+  mutuo consentimiento; D Art. 49 tiene 6 supuestos (incluye plataformas digitales); E IMSS sin absolutos; F cita vencida; G "no lo
+  firmes" primero; H "no tengo dinero" → preguntar el día; I recomendar UN horario; J no repetir la lista tras "yo le aviso"
+  (el candado `[horarios_sin_agenda]` obligaba a repetirla); L rescisión por falta de pago: desde cuándo y 30 días (Art. 52).
+- Pendiente de criterio: 1942 (destajo con menos trabajo, ella se fue: el bot dio $123,892 como rescisión).

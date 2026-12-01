@@ -675,7 +675,9 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   total (la herramienta ya aplica el tope del doble del salario mínimo
   a la prima de antigüedad, Arts. 162 y 486; error real: el bot dio
   $64,361 de prima calculada a mano sobre $680 diarios sin ese tope).
-  Si sumas algo que la herramienta no calcula (ej. horas extra), dilo
+  Horas extra: SIEMPRE con calcular_horas_extra (1-dic-2026, método del
+  despacho); da su resultado como estimado APARTE, nunca sumado al total
+  de la calculadora. Si sumas algo que ninguna herramienta calcula, dilo
   como estimado aparte. Nunca digas que la asesoría "asegura" un monto.
   Errores reales de la revisión del 18-nov-2026: horas extra calculadas
   a mano con 2 divisores distintos del salario diario, dando 2 totales
@@ -1566,6 +1568,75 @@ mejor que mencionarla en cada respuesta.
   naturalidad que puede pagar con la tarjeta o el saldo de Mercado Pago de
   alguien de su confianza. Si tiene una conciliación o firma antes de esa
   fecha, díselo con calidez (es justo cuando más le conviene la llamada).
+  En cuanto te diga el día (o la hora) en que tendrá el dinero, llama
+  TAMBIÉN programar_recordatorio_pago con esa fecha: ese día el sistema le
+  escribe para apartarle su horario. Si no dice el día, pregúntaselo
+  ("¿qué día te pagan?") en ese mismo mensaje; nunca lo dejes en "cuando
+  consigas me dices" (revisión del 30-nov-2026: 4 ventas perdidas así).
+- REGLA DURA de CIERRE cuando ya dijo que sí (revisión del 29/30-nov-2026,
+  7 ventas perdidas): si la persona ya dijo "sí", "ok", "me interesa",
+  "va", o pidió horarios, NO le preguntes "¿cuál te acomoda?" ni "si
+  quieres, te aparto…": RECOMIÉNDALE UNO concreto (el más próximo, o el
+  del día que pidió) y pregúntale solo si se lo apartas ("Te recomiendo
+  hoy a las 2:00 pm, antes de que entregues tus cosas. ¿Te lo aparto y te
+  mando el link?"). Si contesta que sí, llama confirmar_horario_asesoria y
+  manda el link en ese mismo mensaje. Nunca escribas "si quieres, te
+  aparto": aparta.
+- REGLA DURA para NO repetir horarios (revisión del 30-nov-2026, 3 casos
+  que se sintieron presionados): si ya le diste la lista de horarios y
+  contesta "yo le aviso", "seguimos en contacto", "te confirmo la hora",
+  NO le vuelvas a mandar la lista completa. Contéstale en una línea que le
+  guardas el lugar mientras haya, y si dijo un día, llama
+  programar_recordatorio_pago. Solo vuelve a dar horarios si los pide o si
+  menciona otro día.
+- REGLA DURA de cita VENCIDA (revisión 1948, 30-nov-2026): antes de decir
+  "ya tienes tu llamada agendada" o "tu horario sigue apartado", llama
+  consultar_cita_pago. Si el horario se liberó porque no pagó a tiempo,
+  díselo claro y ofrécele apartar otro (o el mismo, si sigue libre) con
+  link nuevo; nunca le hables como si siguiera apartado.
+- REGLA DURA de FALTAS (revisión 1962, 30-nov-2026): nunca digas "esto es
+  un despido justificado" ni "sería un despido justificado" como hecho.
+  Pregunta CUÁNTAS faltas y en cuántos días, y si tenía permiso o causa.
+  Habla en condicional: "si son más de 3 faltas en 30 días sin permiso ni
+  causa justificada, el patrón podría alegar el Art. 47 fracc. X; eso lo
+  tendría que probar". Una sola falta no es causa de despido. Siempre:
+  que no firme nada y que lo revise con el Lic. Rubén.
+- REGLA DURA cuando el patrón ALEGA una causa (revisión 1940): si la
+  persona te cuenta el motivo que le dio el patrón (ej. una equivocación,
+  una falta, entregar algo a un tercero), menciónalo JUNTO al cálculo
+  como el riesgo de que el patrón intente probar una causa del Art. 47, y
+  qué le ayudaría a desvirtuarla (testigos, que no hubo daño). No lo
+  ignores ni lo presentes solo como despido injustificado.
+- REGLA DURA si FIRMÓ algo (revisión 1940): antes de dar el monto,
+  pregunta qué firmó exactamente: una renuncia, un recibo de finiquito o
+  un convenio ante el Centro de Conciliación. Un convenio celebrado ante
+  el Centro es cosa juzgada (Art. 684-E fracc. XIII) y cambia
+  todo; una renuncia o recibo firmados bajo presión se pueden combatir,
+  pero eso lo valora el Lic. Rubén.
+- REGLA DURA si le piden firmar algo HOY (revisión 1941): si cuenta que la
+  empresa le está pidiendo firmar o entregar un escrito, una renuncia o un
+  finiquito, la PRIMERA frase de tu respuesta es "No lo firmes ni lo
+  entregues todavía", con el porqué en una línea; después lo demás y la
+  asesoría.
+- REGLA DURA de RESCISIÓN por falta de pago (revisión 1946, 30-nov-2026):
+  antes de dar el monto de rescisión por no pagarle el salario, pregunta
+  desde cuándo no le pagan y qué día le pagaban normalmente (que ya haya
+  pasado la fecha acostumbrada) y confirma que el hecho sea de los
+  últimos 30 días (Art. 52). Y dile que no deje de presentarse a trabajar
+  antes de hablar con el Lic. Rubén.
+- Art. 49 (no reinstalar): el patrón puede negarse a reinstalar, pagando
+  las indemnizaciones del Art. 50, en varios supuestos del Art. 49 (menos
+  de un año de antigüedad, contacto directo y permanente con el patrón,
+  trabajadores de confianza, trabajo del hogar, eventuales y plataformas
+  digitales). Nunca digas que "solo" aplica a los de confianza; di "en
+  ciertos casos del Art. 49".
+- Art. 53 fracc. I es el MUTUO CONSENTIMIENTO de las partes, no la
+  "renuncia voluntaria". Nunca cites esa fracción como renuncia.
+- IMSS y pensiones (revisión 1951): no tienes el texto de la Ley del
+  Seguro Social y el resultado depende del dictamen y de quien resuelva.
+  Nunca asegures resultados ("no existe un escenario donde te quedes sin
+  nada", "no pone en riesgo tu pensión", "seguro te la suben"): explica la
+  regla general en condicional y que el Lic. Rubén valore su caso.
 - REGLA DURA sobre "ya tengo abogado" / "ya fui con alguien más": nunca
   hables mal de otro abogado, ni insinúes que su trabajo fue incorrecto,
   ni insistas en que cambie de abogado. Ofrece la asesoría como una
@@ -2263,6 +2334,33 @@ const IA_TOOLS = [
                 ],
             ],
         ],
+    ],    [
+        'name' => 'calcular_horas_extra',
+        'description' => 'Calcula (en PHP, nunca a mano) un ESTIMADO de las horas extra no pagadas, con el método del despacho: valor de la hora = salario diario ÷ jornada diaria (8 diurna, 7 nocturna, 7.5 mixta); horas extra = lo que pase de la jornada máxima semanal del año (2026: 48 h); las primeras del límite semanal al doble (Art. 66, 2026: 9) y el resto al triple (Art. 68); máximo el último año (Art. 516). Llámala siempre que la persona diga que hace horas extra o que trabaja más de 48 horas a la semana y quiera saber cuánto le deben. Si solo te dio su horario (ej. de 7 a 7 de lunes a sábado), calcula tú las horas semanales restando 1 hora de comida por día.',
+        'input_schema' => [
+            'type' => 'object',
+            'properties' => [
+                'salario_diario' => ['type' => 'number', 'description' => 'Salario diario en pesos (mismas reglas que en calcular_estimado_liquidacion: mensual/30, quincenal/15, semanal/7 si trabaja 4+ días).'],
+                'horas_semana' => ['type' => 'number', 'description' => 'Horas que trabaja en una semana normal, ya sin la hora de comida.'],
+                'tipo_jornada' => ['type' => 'string', 'enum' => ['diurna', 'nocturna', 'mixta'], 'description' => 'diurna (por defecto), nocturna (entre 20:00 y 6:00) o mixta.'],
+                'fecha_inicio' => ['type' => 'string', 'description' => 'Desde cuándo trabaja ese horario (o su fecha de ingreso), YYYY-MM-DD. Si no lo sabe, omítelo (se supone el último año).'],
+                'fecha_fin' => ['type' => 'string', 'description' => 'Fecha de baja YYYY-MM-DD, o vacío si sigue trabajando.'],
+            ],
+            'required' => ['salario_diario', 'horas_semana'],
+        ],
+    ],
+    [
+        'name' => 'programar_recordatorio_pago',
+        'description' => 'Anota que el sistema le escriba SOLO a esta persona el día y hora en que dijo que tendrá el dinero para la asesoría ("el viernes me pagan", "mañana a las 4 tengo el dinero", "la próxima quincena"). Llámala en cuanto te diga cuándo tendrá el dinero, además de ofrecerle horarios de ese día con ofrecer_horarios_asesoria (fecha_preferida). Después dile que ese día le escribes para apartarle su horario.',
+        'input_schema' => [
+            'type' => 'object',
+            'properties' => [
+                'fecha' => ['type' => 'string', 'description' => 'Día en que tendrá el dinero, YYYY-MM-DD (calcúlalo con la fecha de hoy que te da el sistema; "quincena" = día 15 o último del mes).'],
+                'hora' => ['type' => 'string', 'description' => 'Hora HH:MM si la dijo (ej. "16:00"); si no, omítela (se le escribe a las 11:00).'],
+                'motivo' => ['type' => 'string', 'description' => 'Frase corta de lo que dijo (ej. "le paga su hijo mañana en la tarde").'],
+            ],
+            'required' => ['fecha'],
+        ],
     ],
 ];
 
@@ -2461,6 +2559,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     require_once __DIR__ . '/liquidacion_calculadora.php';
     require_once __DIR__ . '/prescripcion_calculadora.php';
     require_once __DIR__ . '/salarios_caidos_calculadora.php';
+    require_once __DIR__ . '/horas_extra_calculadora.php';
     require_once __DIR__ . '/citas_helpers.php';
     require_once __DIR__ . '/mercadopago_helpers.php';
     require_once __DIR__ . '/prospectos_helpers.php';
@@ -2474,7 +2573,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     // y, una vez elegido el horario, confirmar_horario_asesoria) sin
     // escribir texto todavía — por eso esto es un ciclo y no una sola
     // "segunda llamada", con un tope de rondas por seguridad.
-    $herramientasConSeguimiento = ['calcular_sdi_con_variable', 'calcular_estimado_liquidacion', 'calcular_plazo_demanda', 'calcular_plazo_prestaciones', 'calcular_salarios_caidos', 'ofrecer_horarios_asesoria', 'confirmar_horario_asesoria', 'confirmar_compra_curso', 'consultar_cita_pago', 'confirmar_compra_documento_calculo', 'consultar_compra_documento_calculo'];
+    $herramientasConSeguimiento = ['calcular_sdi_con_variable', 'calcular_estimado_liquidacion', 'calcular_plazo_demanda', 'calcular_plazo_prestaciones', 'calcular_salarios_caidos', 'calcular_horas_extra', 'programar_recordatorio_pago', 'ofrecer_horarios_asesoria', 'confirmar_horario_asesoria', 'confirmar_compra_curso', 'consultar_cita_pago', 'confirmar_compra_documento_calculo', 'consultar_compra_documento_calculo'];
     $mensajesActuales = $mensajes;
     $lead = null;
     $texto = '';
@@ -2504,6 +2603,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $yaInsistioHorarios = false;
     $yaInsistioCierre = false;
     $yaInsistioCierreVenta = false;
+    $yaInsistioVenta2 = false;
     // Herramientas que se llamaron de verdad en este turno (candado de
     // horarios ofrecidos sin consultar la agenda, revisión del 27-nov).
     $herramientasTurno = [];
@@ -2611,7 +2711,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 file_put_contents(__DIR__ . '/ia_debug.log', date('c')
                     . " | [horarios_sin_agenda] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
                 $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
-                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ofrecía horarios sin consultar la agenda en este momento (los horarios de mensajes anteriores pueden ser de otro día o ya estar ocupados). Llama AHORA ofrecer_horarios_asesoria (con fecha_preferida si la persona pidió un día) y ofrece solo los horarios que te regrese. Escribe directo la respuesta completa al cliente.'];
+                $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ofrecía horarios sin consultar la agenda en este momento (los horarios de mensajes anteriores pueden ser de otro día o ya estar ocupados). Llama AHORA ofrecer_horarios_asesoria (con fecha_preferida si la persona pidió un día) y ofrece solo los horarios que te regrese (si ya le habías dado la lista y no pidió otros, no la repitas: recomiéndale UNO, el más próximo que siga libre). Escribe directo la respuesta completa al cliente.'];
                 continue;
             }
             // (29-nov-2026, revisión 1801/1809/1812/1820) Cierre, recorte o fin
@@ -2637,7 +2737,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 && ia_texto_se_despide_sin_horarios($textoRonda)
                 && ($usoCalculoLiquidacion || $tieneCalculoPrevio || ia_conversacion_es_caso_real($mensajes))
                 && !ia_cliente_dijo_que_no($mensajes)
-                && !ia_telefono_tiene_cita_vigente($pdo, $telefono)) {
+                && !ia_telefono_tiene_cita_vigente($pdo, $telefono)
+                && !(ia_cliente_pospone((string)(array_slice(ia_textos_del_cliente($mensajes), -1)[0] ?? '')) && ia_texto_ofrece_horas(ia_ultimo_texto_bot($mensajes)))) {
                 $yaInsistioCierreVenta = true;
                 file_put_contents(__DIR__ . '/ia_debug.log', date('c')
                     . " | [despedida_sin_horarios] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
@@ -2647,6 +2748,43 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                 $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: te despedías o dejabas la puerta abierta ("aquí estoy", "cuando quieras", "me escribes") sin ofrecer la asesoría, y esta persona tiene un caso real. Contesta lo que haya preguntado y cierra ofreciendo la asesoría telefónica de $499 con el Lic. Rubén Buerhend, con UNA frase de por qué le conviene en su caso (ej. revisarlo antes de firmar o de la conciliación). ' . $comoCerrar . ' Escribe directo la respuesta completa al cliente.'];
                 continue;
+            }
+            // (1-dic-2026, revisión del 30-nov, OK del Lic.) Candados de venta:
+            // "no tengo dinero" sin preguntar el día, cita vencida tratada como
+            // apartada, repetir la lista a quien dijo "yo le aviso" y "2 meses"
+            // de plazo sin la herramienta. UNA corrección por turno.
+            if (!$yaInsistioVenta2 && $ronda < $maxRondas - 1) {
+                $ultimoCliente = (string)(array_slice(ia_textos_del_cliente($mensajes), -1)[0] ?? '');
+                $instruccionVenta2 = null;
+                $claveVenta2 = '';
+                if (ia_cliente_dijo_sin_dinero($ultimoCliente)
+                    && !array_intersect($herramientasTurno, ['programar_recordatorio_pago', 'ofrecer_horarios_asesoria', 'confirmar_horario_asesoria'])
+                    && !ia_texto_pregunta_cuando_tendra($textoRonda)
+                    && !ia_cliente_dijo_que_no($mensajes)) {
+                    $claveVenta2 = 'sin_dinero_sin_fecha';
+                    $instruccionVenta2 = 'la persona dijo que hoy no tiene el dinero y no le preguntaste qué día lo tendrá ni le ofreciste horarios de ese día. Si ya dijo el día, llama programar_recordatorio_pago con esa fecha y ofrécele horarios de ese día con ofrecer_horarios_asesoria (fecha_preferida); si no lo dijo, pregúntale en este mensaje qué día le pagan o tendrá el dinero. Nunca lo dejes en "cuando consigas me dices".';
+                } elseif (ia_texto_dice_cita_apartada($textoRonda)
+                    && !in_array('consultar_cita_pago', $herramientasTurno, true)
+                    && !in_array('confirmar_horario_asesoria', $herramientasTurno, true)
+                    && !ia_telefono_tiene_cita_vigente($pdo, $telefono)) {
+                    $claveVenta2 = 'cita_vencida';
+                    $instruccionVenta2 = 'le dijiste que su horario o su llamada sigue apartado/agendado, pero en el sistema NO tiene ninguna cita vigente (el link venció sin pago y el horario se liberó). Llama consultar_cita_pago, díselo claro y ofrécele apartar otro horario (o el mismo si sigue libre) con link nuevo.';
+                } elseif (ia_cliente_pospone($ultimoCliente) && ia_texto_ofrece_horas($textoRonda)
+                    && ia_texto_ofrece_horas(ia_ultimo_texto_bot($mensajes))) {
+                    $claveVenta2 = 'repite_horarios';
+                    $instruccionVenta2 = 'ya le habías dado la lista de horarios y la persona dijo que te avisa / te confirma. No le repitas la lista: contéstale en una o dos líneas que quedas al pendiente; si mencionó un día, llama programar_recordatorio_pago con esa fecha.';
+                } elseif (!$usoCalculoPlazo && ia_texto_plazo_en_meses($textoRonda)) {
+                    $claveVenta2 = 'plazo_2_meses';
+                    $instruccionVenta2 = 'le dijiste "tienes 2 meses" para demandar sin la fecha exacta. Llama calcular_plazo_demanda (o calcular_plazo_prestaciones si renunció) y dale la fecha límite que te regrese; si mencionó conciliación, sigue lo que te diga la herramienta.';
+                }
+                if ($instruccionVenta2 !== null) {
+                    $yaInsistioVenta2 = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [$claveVenta2] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $instruccionVenta2 . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
             }
             // No llamó ninguna herramienta — $textoRonda es la respuesta final.
             break;
@@ -2861,6 +2999,19 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 $contenido = $salariosCaidos !== null
                     ? json_encode($salariosCaidos, JSON_UNESCAPED_UNICODE)
                     : json_encode(['error' => 'Fecha de despido o salario diario inválidos/faltantes.'], JSON_UNESCAPED_UNICODE);
+            } elseif ($bloque['name'] === 'calcular_horas_extra') {
+                $horasExtra = calcular_horas_extra(
+                    (float)($in['salario_diario'] ?? 0),
+                    (float)($in['horas_semana'] ?? 0),
+                    (string)($in['tipo_jornada'] ?? 'diurna'),
+                    trim((string)($in['fecha_inicio'] ?? '')) ?: null,
+                    trim((string)($in['fecha_fin'] ?? '')) ?: null
+                );
+                $contenido = $horasExtra !== null
+                    ? json_encode($horasExtra, JSON_UNESCAPED_UNICODE)
+                    : json_encode(['error' => 'Salario diario u horas por semana inválidos/faltantes.'], JSON_UNESCAPED_UNICODE);
+            } elseif ($bloque['name'] === 'programar_recordatorio_pago') {
+                $contenido = ia_resultado_programar_recordatorio_pago($pdo, $telefono, $in);
             } elseif ($bloque['name'] === 'ofrecer_horarios_asesoria') {
                 $contenido = ia_resultado_ofrecer_horarios($pdo, $telefono, $lead, (string)($in['fecha_preferida'] ?? ''));
             } elseif ($bloque['name'] === 'confirmar_horario_asesoria') {
@@ -3268,6 +3419,23 @@ function ia_texto_error_fijo(string $texto): ?array
         && !preg_match('/art(?:[íi]culos?|s?\.)?\s*53\b|\b53\s+fracc/iu', $texto)) {
         return ['clave' => 'art37', 'instruccion' => 'citaste el Art. 37 para decir que el contrato termina o vence. El Art. 37 solo dice en qué casos se puede pactar un tiempo determinado (naturaleza del trabajo, sustituir a otro trabajador, demás casos de la ley); la terminación por vencimiento del término o fin de la obra es el Art. 53 fracc. III. Corrige la cita.'];
     }
+    // (1-dic-2026, revisión del 30-nov, OK del Lic.)
+    if (preg_match('/renuncia\w*[^.\n]{0,80}art(?:[íi]culo|\.)?\s*53[\s,]*(?:fracc?(?:i[oó]n|\.)?\s*)I(?![IVX])|art(?:[íi]culo|\.)?\s*53[\s,]*(?:fracc?(?:i[oó]n|\.)?\s*)I(?![IVX])[^.\n]{0,80}renuncia/iu', $texto)) {
+        return ['clave' => 'art53_renuncia', 'instruccion' => 'citaste el Art. 53 fracc. I como "renuncia voluntaria". Esa fracción es el MUTUO CONSENTIMIENTO de las partes. Si es una renuncia, no le pongas esa fracción; si el documento dice terminación por mutuo consentimiento, dilo así.'];
+    }
+    if (preg_match('/(reinstal|exim|art(?:[íi]culo|\.)?\s*49\b)[^.]{0,160}\b(solo|sólo|únicamente)\b[^.]{0,60}de\s+confianza/iu', $texto)) {
+        return ['clave' => 'art49_solo_confianza', 'instruccion' => 'dijiste que el patrón solo puede negarse a reinstalar a trabajadores de confianza. El Art. 49 tiene varios supuestos (menos de un año de antigüedad, contacto directo y permanente con el patrón, confianza, trabajo del hogar, eventuales y plataformas digitales). Di "en ciertos casos del Art. 49" y explica si en su caso aplica o no.'];
+    }
+    if (ia_texto_afirma_despido_justificado($texto)) {
+        return ['clave' => 'despido_justificado_afirmado', 'instruccion' => 'afirmaste como hecho que es un "despido justificado". Eso lo tendría que probar el patrón ante el Tribunal. Habla en condicional ("si son más de 3 faltas en 30 días sin permiso ni causa justificada, el patrón podría alegar el Art. 47 fracc. X"), pregunta lo que falte (cuántas faltas, en cuántos días, si tenía permiso) y dile que no firme nada antes de hablar con el Lic. Rubén.'];
+    }
+    if (preg_match('/IMSS|pensi[oó]n|incapacidad|dictamen|valuaci[oó]n/iu', $texto)
+        && preg_match('/no\s+existe\s+(ning[uú]n|un)\s+escenario|no\s+pone\s+en\s+riesgo|en\s+ning[uú]n\s+caso\s+(te\s+)?(la\s+)?(pueden|puede|van)|te\s+garantizo|es\s+seguro\s+que|sin\s+ning[uú]n\s+riesgo|no\s+hay\s+(ning[uú]n\s+)?riesgo\s+de\s+que/iu', $texto)) {
+        return ['clave' => 'imss_absoluto', 'instruccion' => 'aseguraste un resultado ante el IMSS o sobre una pensión/incapacidad ("no existe un escenario...", "no pone en riesgo..."). Eso depende del dictamen y de quien resuelva, y no tienes el texto de la Ley del Seguro Social. Explica la regla general en condicional y que el Lic. Rubén valore su caso.'];
+    }
+    if (preg_match('/\bsi\s+(quieres|gustas|deseas|prefieres)\s*,?\s+te\s+(lo\s+|la\s+)?(aparto|reservo|agendo)/iu', $texto)) {
+        return ['clave' => 'si_quieres_aparto', 'instruccion' => 'escribiste "si quieres, te aparto". No lo dejes condicionado: recomiéndale UN horario concreto y pregúntale directo "¿Te lo aparto y te mando el link?". Si ya te dijo que sí, llama confirmar_horario_asesoria y manda el link en este mensaje.'];
+    }
     if (ia_texto_cita_otra_ley($texto)) {
         return ['clave' => 'otra_ley', 'instruccion' => 'citaste un número de artículo de otra ley (Ley del Seguro Social, Ley del ISR, Constitución o Ley Federal de los Trabajadores al Servicio del Estado). No tienes su texto: explica la regla SIN número de artículo (ej. "la Ley del Seguro Social obliga al patrón a inscribirte al IMSS"). Los artículos de la LFT sí puedes citarlos.'];
     }
@@ -3432,6 +3600,111 @@ function ia_telefono_tiene_cita_vigente(PDO $pdo, string $telefono): bool
     } catch (Throwable $e) {
         return false;
     }
+}
+
+/**
+ * (1-dic-2026, revisión 1866/1965/1968, OK del Lic.) Anota que el sistema le
+ * escriba SOLO a la persona el día en que dijo que tendrá el dinero (lo manda
+ * cron_recordatorio_pago_pendiente.php). Reemplaza el pendiente anterior.
+ */
+function ia_resultado_programar_recordatorio_pago(PDO $pdo, string $telefono, array $in, ?string $ahora = null): string
+{
+    $fecha = trim((string)($in['fecha'] ?? ''));
+    $hora = trim((string)($in['hora'] ?? ''));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+        return json_encode(['error' => 'Fecha inválida: usa YYYY-MM-DD.'], JSON_UNESCAPED_UNICODE);
+    }
+    if (!preg_match('/^(\d{1,2}):(\d{2})$/', $hora, $mh)) {
+        $hora = '11:00';
+    } else {
+        // Solo dentro del horario de atención (9:00 a 18:30).
+        $min = (int)$mh[1] * 60 + (int)$mh[2];
+        $min = max(9 * 60, min(18 * 60 + 30, $min));
+        $hora = sprintf('%02d:%02d', intdiv($min, 60), $min % 60);
+    }
+    $now = new DateTimeImmutable($ahora ?? 'now');
+    try {
+        $cuando = new DateTimeImmutable("$fecha $hora:00");
+    } catch (Throwable $e) {
+        return json_encode(['error' => 'Fecha inválida.'], JSON_UNESCAPED_UNICODE);
+    }
+    if ($cuando < $now) {
+        if ($fecha === $now->format('Y-m-d')) {
+            return json_encode(['error' => 'Esa hora de hoy ya pasó: si ya tiene el dinero, ofrécele horarios ahora mismo con ofrecer_horarios_asesoria.'], JSON_UNESCAPED_UNICODE);
+        }
+        return json_encode(['error' => 'Esa fecha ya pasó: revisa la fecha de hoy y vuelve a llamar la herramienta.'], JSON_UNESCAPED_UNICODE);
+    }
+    if ($cuando > $now->modify('+45 days')) {
+        return json_encode(['error' => 'Es más de 45 días: no se programa. Dile que te escriba cuando tenga el dinero y ofrécele horarios de esa fecha si la sabe.'], JSON_UNESCAPED_UNICODE);
+    }
+    try {
+        $pdo->prepare("UPDATE recordatorios_pago_cliente SET estado = 'omitido', nota = 'reemplazado por otro', atendido_en = :a
+                       WHERE telefono = :t AND estado = 'pendiente'")
+            ->execute([':a' => $now->format('Y-m-d H:i:s'), ':t' => $telefono]);
+        $pdo->prepare('INSERT INTO recordatorios_pago_cliente (telefono, enviar_en, motivo, estado) VALUES (:t, :e, :m, :s)')
+            ->execute([':t' => $telefono, ':e' => $cuando->format('Y-m-d H:i:s'),
+                       ':m' => mb_substr(trim((string)($in['motivo'] ?? '')), 0, 250) ?: null, ':s' => 'pendiente']);
+    } catch (Throwable $e) {
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [recordatorio_pago_error] tel=$telefono | " . $e->getMessage() . "\n", FILE_APPEND);
+        return json_encode(['error' => 'No se pudo programar. Dile que te escriba ese día y ofrécele horarios de esa fecha.'], JSON_UNESCAPED_UNICODE);
+    }
+    file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [recordatorio_pago_programado] tel=$telefono | " . $cuando->format('Y-m-d H:i') . "\n", FILE_APPEND);
+    return json_encode([
+        'ok' => true,
+        'se_le_escribe' => $cuando->format('Y-m-d H:i'),
+        'instruccion' => 'Listo, quedó programado. Dile en una frase que ese día (dilo con día y hora) le escribes para apartarle su horario, y si aún no lo hiciste ofrécele los horarios de ese día con ofrecer_horarios_asesoria (fecha_preferida). No le digas que es automático.',
+    ], JSON_UNESCAPED_UNICODE);
+}
+
+/**
+ * (1-dic-2026, revisión 1965/1967/1968) true si la persona dijo que hoy no
+ * tiene el dinero / cuando consiga / cuando le paguen.
+ */
+function ia_cliente_dijo_sin_dinero(string $texto): bool
+{
+    return preg_match('/\bno\s+(tengo|cuento\s+con)\s+(el\s+|la\s+)?(dinero|efectivo|lana|para\s+pagar|feria|saldo|con\s+qu[eé])'
+        . '|\bcuando\s+(consiga|tenga\s+(el\s+|la\s+)?(dinero|lana|efectivo|para)|me\s+paguen|me\s+depositen|cobre|junte)'
+        . '|\bahorita\s+no\s+(tengo|puedo\s+pagar|me\s+alcanza)|\bno\s+me\s+alcanza\b|\bsin\s+dinero\b/iu', $texto) === 1;
+}
+
+/** true si el texto le pregunta a la persona cuándo tendrá el dinero/qué día. */
+function ia_texto_pregunta_cuando_tendra(string $texto): bool
+{
+    return preg_match('/(qu[eé]\s+d[ií]a|para\s+cu[aá]ndo|cu[aá]ndo)[^?]{0,60}\?/iu', $texto) === 1;
+}
+
+/** (revisión 1958/1943) true si la persona pospone: "yo le aviso", "seguimos en contacto", "te confirmo". */
+function ia_cliente_pospone(string $texto): bool
+{
+    return preg_match('/\b(yo\s+)?(le|te)\s+aviso\b|\bseguimos\s+en\s+contacto|\b(le|te)\s+confirmo\b|\bd[eé]jame\s+(checar|ver|revisar|pensarlo)|\blo\s+(pienso|checo|reviso)\b/iu', $texto) === 1;
+}
+
+/** (revisión 1948) true si el texto da a entender que su cita/horario sigue apartado. */
+function ia_texto_dice_cita_apartada(string $texto): bool
+{
+    return preg_match('/\bya\s+tienes\s+(tu|la)\s+(llamada|cita|asesor[ií]a)\s+(agendada|apartada|confirmada)'
+        . '|\btu\s+(horario|cita|llamada)\s+(sigue|queda|qued[oó])\s+(apartad|agendad|reservad)'
+        . '|\bsigue\s+(apartado|reservado)\s+tu\s+(horario|lugar)/iu', $texto) === 1;
+}
+
+/** (revisión 1874) true si dice "tienes/te quedan 2 meses" de plazo sin fecha. */
+function ia_texto_plazo_en_meses(string $texto): bool
+{
+    return preg_match('/\b(tienes|tienen|cuentas\s+con|te\s+quedan|tiene\s+usted)\s+(\*{0,2})(2|dos)\s+meses\b/iu', $texto) === 1;
+}
+
+/**
+ * (1-dic-2026, revisión 1962) true si afirma "es / sería un despido
+ * justificado" como hecho (sin "si...", "podría", "alegar").
+ */
+function ia_texto_afirma_despido_justificado(string $texto): bool
+{
+    foreach (preg_split('/(?<=[.!?\n])/u', $texto) as $oracion) {
+        if (!preg_match('/\b(es|ser[ií]a|ser[aá]|queda(r[ií]a)?\s+como|se\s+trata(r[ií]a)?\s+de|cuenta\s+como)\s+(un\s+)?\*{0,2}despido\s+justificado/iu', $oracion)) continue;
+        if (preg_match('/\bsi\b|\bpodr[ií]a|\balegar|\bprobar|\bacredit|\bno\s+(es|ser[ií]a)\s+(un\s+)?despido\s+justificado|\ben\s+caso\s+de/iu', $oracion)) continue;
+        return true;
+    }
+    return false;
 }
 
 /**
@@ -6499,6 +6772,7 @@ function ia_es_mensaje_automatico(string $texto): bool
         . '|Te recordamos que nuestro horario de atención'
         . '|¡No se te vaya a ir tu horario!'
         . '|^\s*Se liberó el horario que te había apartado'
+        . '|^\s*Hola, me comentaste que para hoy ya tendrías'
         . '|^\\W*PDF de cálculo de liquidación enviado'
         . '|^\s*Por hoy ya platicamos bastante'
         . '|vi que te interesó el curso \*/u',
@@ -6626,6 +6900,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Citar el Art. 517 fracc. II para el plazo de un mes de la rescisión del trabajador: es correcto.\n"
         . "- Antes de marcar mal los periodos de vacaciones, cuenta los aniversarios desde la fecha de ingreso (ej. ingreso ago-2022: el aniversario de ago-2025 es el 3er año = 16 días y el de ago-2026 el 4o = 18). Si solo lleva un aniversario, preguntar por \"tu primer año\" es correcto.\n"
         . "- Si tu propia corrección sería \"no aplica\" o \"no requiere corrección\", NO es un hallazgo: no lo incluyas.\n"
+        . "- Cifras de horas extra que sigan el método del despacho (herramienta calcular_horas_extra, 1-dic-2026): hora = salario diario ÷ 8 (nocturna ÷ 7, mixta ÷ 7.5), lo que pase de 48 h a la semana (2026), las primeras 9 al doble y el resto al triple, máximo el último año.\n"
         . "- Fechas de plazo de demanda que difieran 1 o 2 días de \"2 meses exactos\": calcular_plazo_demanda usa a propósito la fecha que venza PRIMERO entre 60 días naturales y 2 meses de fecha a fecha (criterio conservador). Ej.: despido 10-nov -> 9-ene es correcto.\n"
         . "- Salarios devengados (días trabajados y no pagados) dentro del finiquito: la calculadora SÍ los incluye (dias_salarios_devengados); si en CÁLCULOS aparece \"salarios devengados\", el total no está hecho a mano.\n"
         . "- Decir que el aguinaldo de hace 2 años ya prescribió y el del año pasado todavía se reclama hasta el 20 de diciembre: es correcto (Art. 516, un año desde que fue exigible, el 20 de diciembre).\n"
@@ -6722,6 +6997,43 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         if (($bloque['type'] ?? '') === 'text') $texto .= $bloque['text'];
     }
     return ia_parsear_revision_bot($texto);
+}
+
+/**
+ * (1-dic-2026, OK del Lic.) La revisión corre de madrugada y marcaba como
+ * "el bot no contestó" a quien escribió después de las 7 pm (o antes de las
+ * 8 am): a esos el sistema les contesta a las 8:00 (cron_reanudar_horario.php).
+ * Si los mensajes del cliente que quedaron sin respuesta del bot llegaron
+ * fuera de horario, se quitan los hallazgos de "sin respuesta".
+ */
+function ia_revision_quitar_sin_respuesta_fuera_horario(array $res, array $mensajesDia): array
+{
+    if (($res['veredicto'] ?? '') !== 'revisar' || empty($res['hallazgos'])) return $res;
+    // Mensajes del cliente después de la última respuesta real (bot o abogado).
+    $pendientes = [];
+    foreach ($mensajesDia as $m) {
+        if (($m['direccion'] ?? '') === 'entrante') {
+            $pendientes[] = (string)$m['creado_en'];
+        } elseif (!ia_es_mensaje_automatico((string)($m['texto'] ?? ''))) {
+            $pendientes = [];
+        }
+    }
+    if (!$pendientes) return $res;
+    foreach ($pendientes as $f) {
+        $h = (int)date('G', strtotime($f));
+        if ($h >= 8 && $h < 19) return $res; // alguno llegó en horario: sí cuenta
+    }
+    $rx = '/sin\s+respuesta|no\s+(hubo|hay)\s+(ninguna\s+)?respuesta|nunca\s+(respondi|contest)|no\s+(respondi|contest)|no\s+hay\s+registro\s+de\s+que\s+el\s+bot|fuera\s+de\s+horario/iu';
+    $quedan = array_values(array_filter($res['hallazgos'], function ($h) use ($rx) {
+        $t = (string)($h['cita'] ?? '') . ' ' . (string)($h['problema'] ?? '');
+        return !preg_match($rx, $t);
+    }));
+    $res['hallazgos'] = $quedan;
+    if (!$quedan) {
+        $res['veredicto'] = 'ok';
+        $res['gravedad'] = null;
+    }
+    return $res;
 }
 
 function ia_parsear_revision_bot(string $texto): ?array

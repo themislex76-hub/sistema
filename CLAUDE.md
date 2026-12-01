@@ -32,8 +32,8 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
-  Siguiente libre: 081.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (289 casos hoy).
+  081 (`recordatorios_pago_cliente`) DADA 1-dic, falta que la corra. Siguiente libre: 082.**
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (323 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -42,7 +42,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 ## 3. Varias conversaciones, varias ramas (IMPORTANTE)
 - Ramas: `claude/hola-i5mb6q` ("sistema y bot completo", rama por defecto), `claude/labor-advisory-bot-tiktok-wqsmim`
   ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov),
-  `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov), `claude/pensive-darwin-4v1l2a` ("búsqueda IA y sin movimiento",
+  `claude/happy-noether-f2agbg` ("revisión bot 30-nov", 1-dic), `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov), `claude/pensive-darwin-4v1l2a` ("búsqueda IA y sin movimiento",
   29-nov; tiene fusionadas TODAS las ramas al 29-nov).
   Una conversación nueva tendrá su propia rama.
 - Antes de empezar y **siempre antes de mandar `api/ia_helpers.php` o `assets/app.js`**:
@@ -115,6 +115,9 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   (decisión del Lic. 29-nov, SUBIDO; el bot SÍ da la cifra con `calcular_salarios_caidos`). `app.js` del sistema también simple (v=169).
 - Conciliación PAUSA el plazo; tras la constancia corre lo que quedaba. Plazo de despido: 2 meses
   (Art. 518), siempre con `calcular_plazo_demanda`, nunca "60 días" a mano.
+- **Horas extra (1-dic, método del Lic.):** `calcular_horas_extra` (`api/horas_extra_calculadora.php`): hora = salario diario ÷ 8
+  (nocturna 7, mixta 7.5); lo que pase de la jornada semanal del año (2026: 48), las primeras 9 al doble y el resto al triple;
+  máximo el último año (Art. 516). Estimado APARTE, nunca sumado a la calculadora.
 - Jornada (reforma DOF 01-05-2026) gradual: 2026=48 h y 9 extra; 2027=46/9; 2028=44/10; 2029=42/11;
   2030=40/12. Horas extra Art. 66 (doble) y 68 (triple). El Art. 67 ya no regula horas extra.
 - Juicios solo en CDMX y Edomex regiones Tlalnepantla y Ecatepec (lista de municipios en el prompt;
@@ -279,6 +282,18 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Bot, revisión del 30-nov (1-dic, OK del Lic., HECHO, falta subir):** zip con `api/ia_helpers.php`, `api/horas_extra_calculadora.php` (nuevo),
+  `api/cron_recordatorio_pago_pendiente.php`, `api/cron_revisar_conversaciones_bot.php` + migración 081 (correrla ANTES de subir).
+  (a) la revisión ya no marca "sin respuesta" a quien escribió fuera de horario (`ia_revision_quitar_sin_respuesta_fuera_horario()`);
+  (c) herramienta `programar_recordatorio_pago` + envío en el cron de pago pendiente (*/10, ya en Ferozo): dentro de 24 h texto
+  libre, fuera la plantilla `despues_de_24_h` (solo si hay cálculo); log `[recordatorio_pago_programado]`; candados `[sin_dinero_sin_fecha]`,
+  `[cita_vencida]`, `[repite_horarios]`, `[plazo_2_meses]`; `[error_fijo:art53_renuncia|art49_solo_confianza|despido_justificado_afirmado|
+  imss_absoluto|si_quieres_aparto]`; reglas en el prompt: recomendar UN horario a quien ya dijo sí, no repetir la lista a quien dijo
+  "yo le aviso", faltas en condicional, causa que alega el patrón, qué firmó (684-E XIII), "no lo firmes" primero, rescisión por falta
+  de pago (desde cuándo, 30 días), Art. 49 completo. Sin decidir: **caso 1942** (costurera a destajo a la que le daban menos trabajo y se
+  fue: ¿rescisión o finiquito como base?). Las 30 revisiones del 30-nov y las 12 del 29-nov siguen "pendiente" en el panel
+  (marcarlas atendidas con SQL cuando el Lic. lo pida). Revisar en 2-3 días esas etiquetas en ia_debug.log y la tabla
+  `recordatorios_pago_cliente`.
 - Caso 5217224092592 (Verónica López, Santander, 30-nov): el link le pedía un código y casi se libera el horario; pagó a las 10:52 (cita 1277, 2 pm). Propuesto y SIN OK aún: push urgente al abogado + 30 min más de apartado cuando alguien ya apartó y no puede pagar; y si se acepta transferencia (hoy solo MP). Tiene compañeros del banco en la misma situación.
 - **Promociones Federal (30-nov):** zip SUBIDO + migración 080 corrida (el Lic.: "ya quedó todo"). Falta ver que la 1a corrida dice
   "Promociones que ya están en Documentos: N" y "Promoción guardada en Documentos: ...". 1a corrida (30-nov): el portal

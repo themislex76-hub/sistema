@@ -144,6 +144,8 @@ foreach ($telefonos as $tel) {
 
     $res = ia_revisar_conversacion_bot($pdo, $mensajes, $previos, $calculos, $citas, $cursos);
     if ($res === null) { $fallidas++; continue; }
+    // 1-dic-2026: quien escribió después de las 7 pm se contesta a las 8 am (no es falla del bot).
+    $res = ia_revision_quitar_sin_respuesta_fuera_horario($res, $mensajes);
 
     $guardar->execute([
         ':t' => $tel, ':f' => $fecha, ':v' => $res['veredicto'], ':g' => $res['gravedad'],
