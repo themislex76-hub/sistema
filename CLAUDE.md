@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=172`, `sw.js ela-shell-v96`). Manda los 3 archivos.
+  (hoy `app.js?v=173`, `sw.js ela-shell-v97`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -218,6 +218,13 @@ Crons en Ferozo: `cron_terminos_cierre_ia.php` (6:50, nuevo 28-nov), `cron_termi
 `cron_recordatorio_abogado.php`, `cron_verificar_robots.php` (11:00). Cualquier cambio que agregue
 info nueva a un expediente debe bumpear `expedientes.actualizado_en` (así se regenera el Informe Ejecutivo).
 
+**Acuerdos del día (1-dic, decisiones del Lic.):** panel "📄 Acuerdos del ..." arriba del Tablero (botones Ayer/Hoy; clic abre Documentos
+del expediente) + push a las **8:00** con los acuerdos de AYER al socio (abogado 1 y 2, solo los suyos) y a los admins (todos); si no hubo,
+llega igual "No hubo acuerdos ese día" (pedido del Lic.). Cuenta la FECHA DE PUBLICACIÓN O DICTADO (no cuando el robot lo bajó, para que lo
+viejo que bajan los robots no salga): avisos_boletin no descartados con `fecha_publicacion` o `ia_fecha_acuerdo` = ese día + documentos
+`acuerdo` sin aviso con `ia_fecha_acuerdo` o `_dictado_DD-MM-AAAA_` (Edomex Tribunal; varios archivos = 1). `api/acuerdos_dia_helpers.php`,
+`acuerdos_dia_list.php`, `cron_acuerdos_del_dia.php` (`?forzar=1`, `?fecha=`). Pruebas: `php scripts/pruebas_acuerdos_dia.php` (14).
+Pendiente: el Lic. sube el zip y da de alta el cron `0 8 * * *` en Ferozo.
 **Búsqueda con IA en Expedientes (29-nov, decisión del Lic.):** la IA recibe por expediente datos capturados + términos y
 audiencias (misma lista de Términos por desahogar; nunca calcula plazos) + otras fechas agendadas + acción sugerida y urgencia del
 Informe ejecutivo + resumen IA del último acuerdo (no descartado) + preguntas pendientes (`api/busqueda_helpers.php`). Nunca lee PDF.
