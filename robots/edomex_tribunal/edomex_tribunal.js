@@ -711,11 +711,14 @@ async function contarRenglones(page) {
     .catch(() => 0);
 }
 async function abrirTodasLasFlechitas(page) {
+  // (1-dic, en vivo) El Árbol es un p-tree de PrimeNG: la flechita es <button class="p-tree-toggler" aria-label="Expand">.
+  // Solo se usan selectores de flechitas CERRADAS (un clic en una abierta la cerraría).
   const selectores = [
+    'button.p-tree-toggler[aria-label="Expand"]', '.p-tree-toggler:has(.pi-chevron-right)',
     '[aria-expanded="false"]',
     'button[mattreenodetoggle]', '[mattreenodetoggle]',
     '.mat-tree-node button', 'mat-icon:text-is("chevron_right")', 'mat-icon:text-is("keyboard_arrow_right")',
-    'i.fa-chevron-right', 'i.fa-angle-right', 'i.fa-caret-right', '.pi-chevron-right', '[class*="toggler"]',
+    'i.fa-chevron-right', 'i.fa-angle-right', 'i.fa-caret-right',
   ];
   let antes = await contarRenglones(page);
   const inicial = antes;
@@ -867,7 +870,12 @@ async function procesarExpediente(context, page, match, numero, tribunal, estado
     let completos = 0;
     let total = 1;
     try {
-      await page.getByText(ren.texto, { exact: true }).first().click({ timeout: 10000 });
+      // (1-dic, en vivo) Con texto exacto no se encontraba el renglón (timeout): se busca el nodo del p-tree que
+      // contenga "[<número>-" y se le da clic; si no, el texto que lo contenga.
+      let nodo = page.locator('.p-treenode-content').filter({ hasText: `[${ren.numero}-` }).first();
+      if (!(await nodo.count().catch(() => 0))) nodo = page.getByText(`[${ren.numero}-`).first();
+      await nodo.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+      await nodo.click({ timeout: 15000 }).catch(async () => { await clicSeguro(page, nodo); });
       await page.waitForTimeout(2500);
       const docs = await opcionesDocumento(page);
       total = docs.total;

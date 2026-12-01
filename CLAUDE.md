@@ -420,7 +420,9 @@ y [red] (sin tokens) para ver si a mano carga el Árbol y qué peticiones hace. 
 (el robot llegaba por `arbol=electronico` = camino civil). Árbol: `api/expedientes-autorizados/arbol-penal-adolescente-laboral?idCarpetaJudicial=
 &tipo=2&quees=1&tipoSistema=laboral`; documento: `api/actuaciones-pdf/obtener/actuaciones-by-sistema/68/<id>/3/1?...cveMateria=8` y el PDF
 `/ExLab//imagenes/<juzgado>/<año>/EXPEDIENTE/<num>/<n>EXP.pdf`. Arreglo: el robot guarda la lista del portal (`CTL_MATERIA.listaPortal`) y
-abre cada expediente con esa dirección armada (`urlExpedienteLaboral()`), sin clics. Falta corrida en vivo.
+abre cada expediente con esa dirección armada (`urlExpedienteLaboral()`), sin clics. **FUNCIONA (17:39Z): el Árbol ya carga** (1572: 1,
+1056: 4, 841: 5, 824: 2, 747: 6, 628: 9, 1734: 2, 1296: 1, 1132: 2, 780: 4 renglones) pero el clic al renglón fallaba (texto exacto, timeout)
+-> ahora clic al `.p-treenode-content` que contenga "[<número>-"; flechitas = `button.p-tree-toggler[aria-label="Expand"]` (solo cerradas).
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
