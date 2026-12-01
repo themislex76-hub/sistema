@@ -372,37 +372,78 @@ async function elegirOpcion(page, campo, valor) {
   if (await input.count().catch(() => 0)) { await input.press('Enter').catch(() => {}); await page.waitForTimeout(600); }
   return false;
 }
+// (1 dic 2026, visto en vivo) Los campos son menús PrimeNG (p-multiselect / p-dropdown). En orden: el 1o es
+// Materia (trae la ficha "CIVIL ⊗"), el 2o es Región (ya viene en TODAS). La versión anterior agarraba el de
+// Región creyendo que era Materia ("campo Materia dice: TODAS").
+async function menusPrime(page) {
+  let l = page.locator('p-multiselect, p-dropdown');
+  if (!(await l.count().catch(() => 0))) l = page.locator('.p-multiselect, .p-dropdown');
+  return l;
+}
+async function panelOpcion(page, valor) {
+  return page.locator('.p-multiselect-panel li, .p-dropdown-panel li, .p-overlay li, li[role="option"], [role="option"]')
+    .filter({ hasText: new RegExp(`^\\s*${valor}\\s*$`, 'i') }).first();
+}
+async function opcionMarcada(op) {
+  return op.evaluate((e) => e.getAttribute('aria-selected') === 'true' || e.classList.contains('p-highlight')
+    || !!e.querySelector('.p-highlight, .pi-check, [data-p-highlight="true"]')).catch(() => false);
+}
 async function abrirListaLaboral(page) {
   await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(2500);
   await cerrarAdvertencias(page);
-  const materia = campoDe(page, 'Materia');
-  const hayMateria = (await materia.count().catch(() => 0)) > 0;
-  if (hayMateria && !/LABORAL/i.test(await textoDe(materia))) {
-    // Quitar CIVIL: la ⊗ junto al valor (ng-select: .ng-value-icon) o el botón de limpiar.
-    const quitar = materia.locator('.ng-value-icon, .ng-clear-wrapper, .mat-chip-remove, [aria-label*="clear" i], [aria-label*="quitar" i], [aria-label*="eliminar" i]');
-    const nq = await quitar.count().catch(() => 0);
-    for (let k = nq - 1; k >= 0; k--) await quitar.nth(k).click({ timeout: 3000 }).catch(() => {});
-    await page.waitForTimeout(600);
+  const menus = await menusPrime(page);
+  const nMenus = await menus.count().catch(() => 0);
+  let materia = nMenus ? menus.nth(0) : campoDe(page, 'Materia');
+  let txt = await textoDe(materia);
+  if (!/LABORAL/i.test(txt) || /CIVIL/i.test(txt)) {
+    // 1) Cerrar CIVIL (y cualquier otra ficha) con su ⊗.
+    const fichas = materia.locator('.p-multiselect-token-icon, .p-multiselect-token .pi, .p-chip-remove-icon, .pi-times-circle, .ng-value-icon');
+    const nf = await fichas.count().catch(() => 0);
+    for (let k = nf - 1; k >= 0; k--) await fichas.nth(k).click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(700);
     await cerrarAdvertencias(page);
-    await elegirOpcion(page, materia, 'LABORAL');
+    // 2) Abrir el menú y escoger LABORAL (si CIVIL sigue marcado en la lista, se desmarca).
+    const disparador = materia.locator('.p-multiselect-trigger, .p-dropdown-trigger, .p-multiselect-label, .p-dropdown-label').first();
+    if (await disparador.count().catch(() => 0)) await disparador.click({ timeout: 5000 }).catch(() => {});
+    else await materia.click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(900);
+    const civil = await panelOpcion(page, 'CIVIL');
+    if ((await civil.isVisible().catch(() => false)) && (await opcionMarcada(civil))) { await civil.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400); }
+    const laboral = await panelOpcion(page, 'LABORAL');
+    if (await laboral.isVisible().catch(() => false)) {
+      if (!(await opcionMarcada(laboral))) await laboral.click({ timeout: 3000 }).catch(() => {});
+    } else {
+      await elegirOpcion(page, materia, 'LABORAL'); // respaldo (otros tipos de menú)
+    }
+    await page.waitForTimeout(600);
     await page.keyboard.press('Escape').catch(() => {});
+    await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await page.waitForTimeout(500);
   }
-  const region = campoDe(page, 'Región');
-  if ((await region.count().catch(() => 0)) && !(await textoDe(region)).replace(/[×✕⊗]/g, '').trim()) {
-    await elegirOpcion(page, region, 'TODAS');
-    await page.keyboard.press('Escape').catch(() => {});
+  // Región: si quedó vacía, TODAS.
+  if (nMenus > 1) {
+    const region = menus.nth(1);
+    if (!(await textoDe(region)).replace(/[×✕⊗]/g, '').trim()) {
+      await region.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(700);
+      const todas = await panelOpcion(page, 'TODAS');
+      if (await todas.isVisible().catch(() => false)) await todas.click({ timeout: 3000 }).catch(() => {});
+      await page.keyboard.press('Escape').catch(() => {});
+    }
   }
-  const materiaTxt = hayMateria ? await textoDe(materia) : '(no se encontró el campo Materia)';
+  txt = await textoDe(materia);
   await page.getByRole('button', { name: /buscar/i }).first().click({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1500);
   await cerrarAdvertencias(page);
   const hayLista = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
   if (!hayLista) {
-    console.log(`  AVISO: no apareció la lista de Tribunales laborales (campo Materia dice: "${materiaTxt}") -- revisa debug_edomex_lista.png.`);
+    console.log(`  AVISO: no apareció la lista de Tribunales laborales (campo Materia dice: "${txt}"; ${nMenus} menú(s) PrimeNG) -- revisa debug_edomex_lista.png.`);
     await captura(page, 'lista');
-    const html = hayMateria ? await materia.evaluate((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 700)).catch(() => '') : '';
+    const html = await materia.evaluate((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 900)).catch(() => '');
     console.log(`  (HTML del campo Materia: ${html || '?'})`);
+    const panel = await page.locator('.p-multiselect-panel, .p-dropdown-panel, .p-overlay').first().evaluate((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 600)).catch(() => '');
+    if (panel) console.log(`  (HTML del menú abierto: ${panel})`);
   }
   return hayLista;
 }
