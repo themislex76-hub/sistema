@@ -430,7 +430,8 @@ alcanzado (lo demás en siguientes corridas). Fallas: 628 con 401 (permiso caduc
 **Causa (corrida 20:46Z):** `documentos_subir_robot.php` contestaba `{"id":0}` en archivos NUEVOS: `lastInsertId()` se leía DESPUÉS del
 `UPDATE expedientes` (que lo deja en 0). El archivo SÍ se guardaba; los robots lo contaban como falla (también explica las líneas
 "Promoción guardada" que faltaban en el Federal 30-nov). Arreglo: se toma el id antes del UPDATE; el robot Edomex acepta id 0 como guardado.
-Promociones en Documentos ya 181.
+Promociones en Documentos ya 181. **schtasks CREADAS 1-dic:** "Expertos Edomex Tribunal Manana" 10:00, "... Tarde" 15:30, "... Noche" 20:00 (run_diario.bat) +
+"... Mantener Sesion" cada 20 min. Pendiente: confirmar que el Lic. subió documentos_subir_robot.php y ver la siguiente corrida.
 - Búsqueda con IA (29-nov, SUBIDA y probada): revisar en ~1 semana el costo real con las líneas `[busqueda_semantica]` de ia_debug.log
   y decírselo al Lic. "Sin movimiento" corregido + botón 30 días: SUBIDO (confirmado por el Lic. 29-nov, app.js v=171); revisar
   con él que el botón y el Tablero muestren asuntos con sentido; si sale uno que sí se movió, revisar qué fecha falta en `fechaUltimaActividad()`.
