@@ -165,17 +165,47 @@ async function estaEnLogin(page) {
   return (await page.locator('input[type="password"]').count().catch(() => 0)) > 0;
 }
 
+// (1 dic 2026) En vivo, la 2a ventana quedó con los campos vacíos: el portal (Angular) terminó de
+// cargar DESPUÉS de que el robot escribió y los borró. Ahora: espera a que cargue, usa solo campos
+// VISIBLES, revisa que sí se quedó escrito y, si no, vuelve a escribir.
+async function camposLogin(page) {
+  const usuario = page.locator('input:visible:not([type="password"]):not([type="hidden"]):not([type="checkbox"])').first();
+  const password = page.locator('input[type="password"]:visible').first();
+  return { usuario, password };
+}
 async function llenarCredenciales(page, cuenta) {
-  try {
-    const campoUsuario = page.locator('input[type="text"], input[type="email"], input[formcontrolname*="usu" i], input[name*="usu" i]').first();
-    const campoPassword = page.locator('input[type="password"]').first();
-    await campoUsuario.waitFor({ state: 'visible', timeout: 30000 });
-    await campoUsuario.fill(cuenta.usuario);
-    await campoPassword.fill(cuenta.password);
-    console.log(`Usuario y contraseña de ${cuenta.nombre} llenados. Falta: palomear "No soy un robot" y dar clic en INICIAR SESIÓN.`);
-  } catch (e) {
-    console.log(`(No se pudieron llenar usuario y contraseña de ${cuenta.nombre}: ${e.message.split('\n')[0]} -- escríbalos a mano.)`);
+  await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
+  for (let intento = 1; intento <= 6; intento++) {
+    try {
+      const { usuario, password } = await camposLogin(page);
+      await usuario.waitFor({ state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(1500);
+      await usuario.fill(cuenta.usuario);
+      await password.fill(cuenta.password);
+      await page.waitForTimeout(1500);
+      if ((await usuario.inputValue()) === cuenta.usuario && (await password.inputValue()) === cuenta.password) {
+        console.log(`  Usuario y contraseña de ${cuenta.nombre} llenados. Falta: palomear "No soy un robot" y dar clic en INICIAR SESIÓN.`);
+        return true;
+      }
+    } catch (e) { /* se reintenta */ }
+    await page.waitForTimeout(1000 * intento);
   }
+  console.log(`  (No se pudieron dejar escritos usuario y contraseña de ${cuenta.nombre}; se seguirá intentando mientras la ventana esté abierta.)`);
+  return false;
+}
+// Mientras se espera a la persona: si los dos campos se vaciaron (el portal recargó), se vuelven a llenar.
+// Si la persona ya escribió algo, no se toca.
+async function rellenarSiSeVacio(page, cuenta) {
+  try {
+    if (!(await estaEnLogin(page))) return;
+    const { usuario, password } = await camposLogin(page);
+    if (!(await usuario.count()) || !(await password.count())) return;
+    if ((await usuario.inputValue()) === '' && (await password.inputValue()) === '') {
+      await usuario.fill(cuenta.usuario);
+      await password.fill(cuenta.password);
+      console.log(`  (los campos de ${cuenta.nombre} se habían vaciado; se volvieron a llenar)`);
+    }
+  } catch (e) { /* nada */ }
 }
 
 // ENTRAR: abre una ventana por cada cuenta cuya sesión NO esté viva (una tras otra), llena usuario y
@@ -206,6 +236,7 @@ async function modoEntrar() {
       await page.waitForTimeout(1000);
       if (page.isClosed()) break;
       entro = /\/dashboard/i.test(page.url()) && !(await estaEnLogin(page));
+      if (!entro && i % 3 === 0) await rellenarSiSeVacio(page, cuenta);
     }
     if (!entro) {
       console.log(`  ${cuenta.nombre}: no se detectó la entrada (se cerró la ventana o pasaron 10 minutos). Se sigue con la siguiente cuenta.`);
