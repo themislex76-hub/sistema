@@ -3056,6 +3056,7 @@ async function refreshBootstrap(){
   }
   await loadDiasInhabiles();
   await loadTerminos();
+  await loadAcuerdosDia();
   syncAvisosAbogado(); // en segundo plano, no bloquea la carga
   await loadConfiguracion();
   await loadPlantillasLib();
@@ -3908,6 +3909,7 @@ function tableroHTML(){
   const detenidos = visibleCases().map(k=>({k, det:juicioDetenido(k)})).filter(x=>x.det);
 
   return `
+  ${acuerdosDiaPanelHTML()}
   ${terminosPanelTableroHTML()}
   ${CURRENT_USER.role==='Administrador' ? resumenSemanalHTML() : ''}
   <div style="display:flex; justify-content:flex-end; margin-bottom:14px;">
@@ -5404,6 +5406,47 @@ function terminosHTML(){
   Réplica y objeciones (8 días, Art. 873-B LFT) si representamos a la actora; contestación (15 días, Art. 873-A) y contrarréplica (5 días, Art. 873-C) si representamos a la demandada.
   Los demás términos salen de la pestaña Pendientes y de Amparo. Aviso al celular cuando faltan 2 días hábiles (audiencias, 3).</div>`;
 }
+// ---------------------------------------------------------------
+// Acuerdos del día (1 dic 2026, pedido del Lic.): acuerdos cuya fecha de publicación o de dictado es ese
+// día (no la fecha en que el robot los bajó). La lista la arma el servidor (api/acuerdos_dia_helpers.php),
+// la misma del aviso al celular de las 8:00 (cron_acuerdos_del_dia.php). Por omisión muestra AYER.
+// ---------------------------------------------------------------
+let ACUERDOS_DIA = {fecha:'', acuerdos:[], cual:'ayer'};
+function fechaISOLocal(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+async function loadAcuerdosDia(cual){
+  if(!CURRENT_USER || CURRENT_USER.role === 'cliente'){ ACUERDOS_DIA = {fecha:'', acuerdos:[], cual:'ayer'}; return; }
+  cual = cual || ACUERDOS_DIA.cual || 'ayer';
+  const d = new Date(); if(cual === 'ayer') d.setDate(d.getDate() - 1);
+  const fecha = fechaISOLocal(d);
+  try{ const r = await api('GET', 'acuerdos_dia_list.php?fecha=' + fecha); ACUERDOS_DIA = {fecha, acuerdos: r.acuerdos || [], cual}; }
+  catch(e){ ACUERDOS_DIA = {fecha, acuerdos:[], cual}; }
+}
+function acuerdosDiaPanelHTML(){
+  const lista = ACUERDOS_DIA.acuerdos || [];
+  const btn = (c, txt)=> `<button class="btn ${ACUERDOS_DIA.cual===c?'':'secondary'}" data-acuerdos-dia="${c}" style="padding:4px 10px; font-size:12px;">${txt}</button>`;
+  const filas = lista.map(a=>`
+    <div data-acuerdo-abrir="${a.expediente_id}" style="display:flex; gap:12px; align-items:flex-start; padding:9px 12px; margin-bottom:8px; border-left:5px solid var(--navy, #1f2a44); background:var(--bg-soft, #f6f4ef); border-radius:6px; cursor:pointer;">
+      <div style="min-width:120px;">
+        <div style="font-weight:700; font-size:13px;">Exp. ${escapeHTML(a.exp || String(a.expediente_id))}</div>
+        <div style="font-size:11.5px; color:var(--gray);">${escapeHTML(a.fuente)}${a.revisado ? ' · revisado' : ''}</div>
+      </div>
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:12.5px; font-weight:600;">${escapeHTML(a.actor || '')}${a.demandado ? ' vs ' + escapeHTML(a.demandado) : ''}</div>
+        <div style="font-size:12.5px; white-space:pre-line;">${escapeHTML(String(a.resumen || '').slice(0, 600))}</div>
+        ${a.abogado ? `<div style="font-size:11.5px; color:var(--gray);">${escapeHTML(a.abogado)}</div>` : ''}
+      </div>
+    </div>`).join('');
+  return `
+  <div class="panel" id="acuerdosDiaPanel">
+    <div class="panel-head"><h3>📄 Acuerdos del ${ACUERDOS_DIA.fecha ? escapeHTML(fmtDate(ACUERDOS_DIA.fecha)) : 'día'}</h3>
+      <span style="display:flex; gap:6px; align-items:center;">${btn('ayer','Ayer')}${btn('hoy','Hoy')}<span class="count">${lista.length}</span></span></div>
+    <div class="panel-body">
+      ${filas || '<div class="empty">No hubo acuerdos ese día.</div>'}
+      <div style="font-size:11.5px; color:var(--gray); margin-top:6px;">Cuenta la fecha de publicación o de dictado del acuerdo (no cuando lo bajó el robot). Cada mañana a las 8:00 llega al celular el resumen del día anterior.</div>
+    </div>
+  </div>`;
+}
+
 function terminosPanelTableroHTML(){
   // 28-nov (pedido del Lic.): todos visibles en el Tablero, sin botón "Ver todos".
   const lista = TERMINOS;
@@ -8008,6 +8051,15 @@ function clientePreviewHTML(){
 // ---------------------------------------------------------------
 function bindViewBody(){
   bindNegocioEmbudo();
+  document.querySelectorAll('[data-acuerdo-abrir]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const k = findCase(parseInt(el.dataset.acuerdoAbrir));
+      if(k) openModal(k, 'documentos');
+    });
+  });
+  document.querySelectorAll('[data-acuerdos-dia]').forEach(el=>{
+    el.addEventListener('click', async ()=>{ await loadAcuerdosDia(el.dataset.acuerdosDia); render(); });
+  });
   document.querySelectorAll('[data-termino-abrir]').forEach(el=>{
     el.addEventListener('click', ()=>{
       const [id, tab] = el.dataset.terminoAbrir.split('|');
@@ -10745,6 +10797,15 @@ async function init(){
   if(new URLSearchParams(location.search).get('revision_bot')){
     history.replaceState(null, '', location.pathname);
     if(CURRENT_USER && CURRENT_USER.role === 'Administrador'){ VIEW = 'equipo'; render(); }
+  }
+
+  // Push de "Acuerdos del día" (cron_acuerdos_del_dia.php, 1 dic 2026): Tablero con el panel de ayer.
+  if(new URLSearchParams(location.search).get('acuerdos')){
+    history.replaceState(null, '', location.pathname);
+    if(CURRENT_USER && CURRENT_USER.role !== 'cliente'){
+      VIEW = 'tablero'; await loadAcuerdosDia('ayer'); render();
+      setTimeout(()=>{ const p = document.getElementById('acuerdosDiaPanel'); if(p) p.scrollIntoView({behavior:'smooth'}); }, 300);
+    }
   }
 
   // Push de "Términos por desahogar" (cron_terminos_avisos.php, 28 nov 2026).
