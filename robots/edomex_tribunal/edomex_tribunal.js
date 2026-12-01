@@ -328,25 +328,70 @@ function buscarEnSistema(porNumero, numero, tribunalPortal) {
   return enRegion.find((c) => ordinalDe(c.tribunal || c.junta) === ord) || null;
 }
 
+// (1 dic 2026, visto en vivo por el Lic.) Al abrir Expediente Electrónico el portal trae "CIVIL" puesto,
+// busca solo y sale una ventana "Advertencia -- No se pudo localizar información..." con botón Aceptar.
+// Hay que: Aceptar, quitar CIVIL con su ⊗, elegir LABORAL (Región: TODAS) y BUSCAR.
+async function cerrarAdvertencias(page) {
+  for (let i = 0; i < 3; i++) {
+    const b = page.getByRole('button', { name: /^\s*aceptar\s*$/i }).first();
+    if (!(await b.isVisible().catch(() => false))) return;
+    await b.click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(700);
+  }
+}
+// El campo (ng-select / mat-select / combobox) que va después de la etiqueta "Materia" o "Región".
+function campoDe(page, etiqueta) {
+  return page.locator(`xpath=(//*[normalize-space(text())="${etiqueta}*" or normalize-space(text())="${etiqueta}" or starts-with(normalize-space(text()),"${etiqueta}")]`
+    + '/following::*[self::ng-select or self::mat-select or @role="combobox" or self::select][1])[1]');
+}
+async function textoDe(loc) { return ((await loc.innerText().catch(() => '')) || '').replace(/\s+/g, ' ').trim(); }
+async function elegirOpcion(page, campo, valor) {
+  await campo.click({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const input = campo.locator('input').first();
+  if (await input.count().catch(() => 0)) await input.fill(valor).catch(() => {});
+  await page.waitForTimeout(600);
+  const candidatos = [
+    page.locator('.ng-dropdown-panel .ng-option, mat-option, [role="option"]').filter({ hasText: new RegExp(`^\\s*${valor}\\s*$`, 'i') }).first(),
+    page.getByText(new RegExp(`^\\s*${valor}\\s*$`, 'i')).last(),
+  ];
+  for (const c of candidatos) {
+    if (await c.isVisible().catch(() => false)) { await c.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(600); return true; }
+  }
+  if (await input.count().catch(() => 0)) { await input.press('Enter').catch(() => {}); await page.waitForTimeout(600); }
+  return false;
+}
 async function abrirListaLaboral(page) {
   await page.goto(`${BASE}/dashboard/expediente-electronico`, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
-  await page.waitForTimeout(2000);
-  // Materia: viene en "CIVIL"; se cambia a LABORAL (ng-select o mat-select).
-  const selector = page.locator('ng-select, mat-select, [role="combobox"]').first();
-  if (await selector.count().catch(() => 0)) await selector.click({ timeout: 8000 }).catch(() => {});
-  else await page.getByText('CIVIL', { exact: false }).first().click({ timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(800);
-  const opcion = page.getByText(/^\s*LABORAL\s*$/).last();
-  const okOpcion = await opcion.click({ timeout: 8000 }).then(() => true).catch(() => false);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(2500);
+  await cerrarAdvertencias(page);
+  const materia = campoDe(page, 'Materia');
+  const hayMateria = (await materia.count().catch(() => 0)) > 0;
+  if (hayMateria && !/LABORAL/i.test(await textoDe(materia))) {
+    // Quitar CIVIL: la ⊗ junto al valor (ng-select: .ng-value-icon) o el botón de limpiar.
+    const quitar = materia.locator('.ng-value-icon, .ng-clear-wrapper, .mat-chip-remove, [aria-label*="clear" i], [aria-label*="quitar" i], [aria-label*="eliminar" i]');
+    const nq = await quitar.count().catch(() => 0);
+    for (let k = nq - 1; k >= 0; k--) await quitar.nth(k).click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    await cerrarAdvertencias(page);
+    await elegirOpcion(page, materia, 'LABORAL');
+    await page.keyboard.press('Escape').catch(() => {});
+  }
+  const region = campoDe(page, 'Región');
+  if ((await region.count().catch(() => 0)) && !(await textoDe(region)).replace(/[×✕⊗]/g, '').trim()) {
+    await elegirOpcion(page, region, 'TODAS');
+    await page.keyboard.press('Escape').catch(() => {});
+  }
+  const materiaTxt = hayMateria ? await textoDe(materia) : '(no se encontró el campo Materia)';
   await page.getByRole('button', { name: /buscar/i }).first().click({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  await cerrarAdvertencias(page);
   const hayLista = await page.getByText(/TRIBUNAL LABORAL/i).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
   if (!hayLista) {
-    console.log(`  AVISO: no apareció la lista de Tribunales laborales (opción LABORAL ${okOpcion ? 'sí' : 'NO'} se pudo elegir) -- revisa debug_edomex_lista.png.`);
+    console.log(`  AVISO: no apareció la lista de Tribunales laborales (campo Materia dice: "${materiaTxt}") -- revisa debug_edomex_lista.png.`);
     await captura(page, 'lista');
-    const combos = await page.evaluate(() => Array.from(document.querySelectorAll('ng-select, mat-select, select, [role="combobox"]'))
-      .map((e) => `${e.tagName}.${e.className}`.slice(0, 80)).join(' | ')).catch(() => '');
-    console.log(`  (selectores en la página: ${combos || 'ninguno'})`);
+    const html = hayMateria ? await materia.evaluate((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 700)).catch(() => '') : '';
+    console.log(`  (HTML del campo Materia: ${html || '?'})`);
   }
   return hayLista;
 }
