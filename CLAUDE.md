@@ -335,7 +335,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   4 sin dinero ese día, 2 confundidos ("¿es videollamada?", "¿cuánto es?"); 6 de 25 apartaron a las 8-9 am. Cambios: apartado de
   **60 min** (`CITAS_HOLD_MINUTOS`, recordatorio a los 50), candado `[link_sin_precio]` (link de MP sin "$" no sale), y tras un "no" el bot
   ofrece el **documento de $49** si hay cálculo (decisión del Lic.: segunda opción más barata). Zip: `api/ia_helpers.php`,
-  `api/citas_helpers.php`, `api/mercadopago_webhook.php`. Medir pagan/apartan (era 37%) y doc_49 por día (era ~0) a partir del 3-dic.
+  `api/citas_helpers.php`, `api/mercadopago_webhook.php` SUBIDOS 2-dic. Medir pagan/apartan (era 37%) y doc_49 por día (era ~0) a partir del 3-dic.
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL CORRIDO 2-dic, 3 filas); revisiones
   del 29/30-nov YA estaban atendidas; las 32 del 1-dic revisadas y atendidas (SQL dado 2-dic); NO quitar la cuenta Administrador del robot Edomex Tribunal.
