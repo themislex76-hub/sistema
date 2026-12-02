@@ -1622,6 +1622,12 @@ mejor que mencionarla en cada respuesta.
   en 30 días sin permiso ni causa justificada, el patrón podría
   despedirla de forma justificada (Art. 47 fracc. X) y perdería la
   indemnización. No existe una "baja automática".
+- LINK QUE NO CARGA (revisión 1995, decisión del Lic. 2-dic-2026: la
+  prioridad es vender): si la persona dice que el link de pago no le
+  carga, no le abre o le marca error, llama en ese mismo turno
+  confirmar_horario_asesoria con el mismo horario y link_nuevo=true, y
+  mándale el link nuevo (tiene otros 30 minutos). Si su horario ya se
+  liberó, apártale el mismo (si sigue libre) u otro con link nuevo.
 - REGLA DURA de cita VENCIDA (revisión 1948, 30-nov-2026): antes de decir
   "ya tienes tu llamada agendada" o "tu horario sigue apartado", llama
   consultar_cita_pago. Si el horario se liberó porque no pagó a tiempo,
@@ -2092,6 +2098,10 @@ const IA_TOOLS = [
                 'nombre' => [
                     'type' => 'string',
                     'description' => 'Nombre de la persona si lo sabes, o cadena vacía si no.',
+                ],
+                'link_nuevo' => [
+                    'type' => 'boolean',
+                    'description' => 'true SOLO si la persona ya tiene ESTE horario apartado y dice que el link de pago no le carga, no le abre o le marca error: se genera un link NUEVO y se le dan otros 30 minutos para pagar (decisión del Lic. Rubén, 2-dic-2026: la prioridad es vender). En cualquier otro caso omítelo.',
                 ],
             ],
             'required' => ['fecha', 'hora_inicio'],
@@ -4339,6 +4349,34 @@ function ia_resultado_confirmar_horario(PDO $pdo, string $telefono, array $in, ?
     );
     $stmt->execute([':t' => $telefono, ':f' => $fecha, ':h' => $horaInicio . ':00']);
     $citaPropiaExistente = $stmt->fetch();
+    // (2-dic-2026, revisión 1995, decisión del Lic.: "dale 30 min extra, la prioridad son las ventas")
+    // "No me carga el link": link NUEVO para el mismo horario y otros 30 minutos (se reinicia creado_en, que es
+    // de donde cuentan la expiración y los recordatorios). Mismo monto que ya tenía apartado.
+    if ($citaPropiaExistente && !empty($in['link_nuevo'])) {
+        try {
+            $montoNuevo = (float)$citaPropiaExistente['monto'];
+            $prefNueva = mercadopago_crear_preferencia_asesoria((int)$citaPropiaExistente['id'], $telefono, MERCADOPAGO_WEBHOOK_URL, $montoNuevo);
+        } catch (Throwable $e) {
+            $prefNueva = null;
+        }
+        if ($prefNueva !== null) {
+            $pdo->prepare(
+                "UPDATE citas_asesoria SET mp_preference_id = :pref, link_pago = :link, creado_en = NOW(), recordatorio_pago_enviado = 0
+                 WHERE id = :id AND estado = 'pendiente_pago'"
+            )->execute([':pref' => $prefNueva['id'], ':link' => $prefNueva['init_point'], ':id' => $citaPropiaExistente['id']]);
+            file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                . " | [link_nuevo] tel=$telefono cita=" . $citaPropiaExistente['id'] . " (otros " . CITAS_HOLD_MINUTOS . " min)\n", FILE_APPEND);
+            return json_encode([
+                'ok' => true,
+                'link_pago' => $prefNueva['init_point'],
+                'horario' => citas_formatear_fecha_hora($fecha, $horaInicio),
+                'vigencia_minutos' => CITAS_HOLD_MINUTOS,
+                'monto' => $montoNuevo,
+                'aviso_cambio_precio' => null,
+                'nota' => 'Se generó un link NUEVO para el mismo horario y tiene otros ' . CITAS_HOLD_MINUTOS . ' minutos para pagar. Mándale el link y dile que si no le abre lo pruebe en Chrome o Safari; solo tarjeta o saldo de Mercado Pago.',
+            ], JSON_UNESCAPED_UNICODE);
+        }
+    }
     if ($citaPropiaExistente && $citaPropiaExistente['link_pago']) {
         return json_encode([
             'ok' => true,

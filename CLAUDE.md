@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (356 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (357 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -320,8 +320,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   momento no tengo dinero" NO es un no). `ia_candado_conversacion_2dic()`: `[insiste_tras_no]`, `[ya_tiene_abogado]`, `[faltas_a_proposito]`,
   `[horas_extra_a_mano]`. `[error_fijo:art73_festivo|art331_prima|art516_despido|esperar_despido|imss_no_paga]`. Prompt: respetar el no,
   ya tiene abogado, contestar primero si lo atienden desde otro estado, faltas a propósito. Zip `api/ia_helpers.php`. Pendiente: SUBIR y
-  revisar en 2-3 días esas etiquetas en ia_debug.log. Sin hacer: 1995 "no me carga el link" (un link nuevo reinicia los 30 min, que el
-  Lic. dijo que no el 1-dic): preguntarle.
+  revisar en 2-3 días esas etiquetas en ia_debug.log. 1995 "no me carga el link" (2-dic, decisión del Lic.: "dales 30 min extra, la prioridad son
+  las ventas"): `confirmar_horario_asesoria` con `link_nuevo=true` genera link NUEVO del mismo horario y reinicia `creado_en` (otros
+  30 min, recordatorio de nuevo); log `[link_nuevo]`. El pago de cualquiera de los 2 links confirma la cita (external_reference = id).
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL CORRIDO 2-dic, 3 filas); revisiones
   del 29/30-nov YA estaban atendidas; quedan 32 pendientes del 1-dic sin revisar; NO quitar la cuenta Administrador del robot Edomex Tribunal.

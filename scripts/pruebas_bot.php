@@ -834,5 +834,8 @@ caso('despido 518 y prestaciones 516: pasa', ia_texto_error_fijo('Para demandar 
 caso('2069: "espera a que ellos tomen la decisión": se frena', (ia_texto_error_fijo('no renuncies tú por tu cuenta — espera a que ellos tomen la decisión')['clave'] ?? '') === 'esperar_despido');
 caso('2059: "no es el IMSS quien debe cubrirlo": se frena', (ia_texto_error_fijo('el Art. 491 LFT obliga al patrón a pagarte el salario íntegro — no es el IMSS quien debe cubrirlo')['clave'] ?? '') === 'imss_no_paga');
 
+$herrConfirmar = array_values(array_filter(IA_TOOLS, fn($h) => ($h['name'] ?? '') === 'confirmar_horario_asesoria'))[0] ?? [];
+caso('1995: confirmar_horario_asesoria acepta link_nuevo (link que no carga, +30 min)', isset($herrConfirmar['input_schema']['properties']['link_nuevo']));
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
