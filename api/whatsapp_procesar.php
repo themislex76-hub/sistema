@@ -46,7 +46,8 @@ const WHATSAPP_LIMITE_MENSAJES_DIA = 30;
 // script (set_time_limit en whatsapp_relay.php/whatsapp_webhook.php).
 const WHATSAPP_ESPERA_AGRUPAR_SEGUNDOS = 30;
 
-// Horario de atención: todos los días, 8:00-19:00 hora de Ciudad de México.
+// Horario en que el bot CONTESTA (2-dic-2026): 7:00 am a 12:00 de la noche, ver bot_contesta_ahora().
+// (Antes: 8:00-19:00.)
 // Domingo tiene el mismo horario que el resto de la semana — cerrarlo
 // perdía leads que escriben en fin de semana sin necesidad, ya que la IA no
 // depende de que haya un humano despierto para contestar bien. Fuera de
@@ -55,7 +56,9 @@ const WHATSAPP_ESPERA_AGRUPAR_SEGUNDOS = 30;
 // igual que cualquier negocio, en vez de simular presencia en tiempo real.
 // dentro_de_horario_atencion() vive en whatsapp_helpers.php (único punto de
 // verdad, también lo usan los crons de seguimiento).
-const WHATSAPP_MENSAJE_FUERA_HORARIO = 'Gracias por escribir a Expertos Laborales Abogados. Te recordamos que nuestro horario de atención es de 8:00 am a 7:00 pm — en cuanto uno de nuestros abogados pueda, con gusto te contestamos.';
+const WHATSAPP_MENSAJE_FUERA_HORARIO = 'Gracias por escribir a Expertos Laborales Abogados. Te recordamos que nuestro horario de atención es de 7:00 am a 12:00 de la noche — en cuanto abramos, con gusto te contestamos.';
+// Texto anterior (hasta el 2-dic-2026): se sigue reconociendo para no confundir avisos viejos con respuestas reales.
+const WHATSAPP_MENSAJE_FUERA_HORARIO_VIEJO = 'Gracias por escribir a Expertos Laborales Abogados. Te recordamos que nuestro horario de atención es de 8:00 am a 7:00 pm — en cuanto uno de nuestros abogados pueda, con gusto te contestamos.';
 
 // Manda el aviso de "fuera de horario" si corresponde (una sola vez cada
 // 6h por número) y devuelve true si el llamador debe cortar aquí sin
@@ -64,7 +67,7 @@ const WHATSAPP_MENSAJE_FUERA_HORARIO = 'Gracias por escribir a Expertos Laborale
 // de archivos para que ambos respeten exactamente el mismo criterio.
 function whatsapp_avisar_fuera_horario_si_aplica(PDO $pdo, string $telefono): bool
 {
-    if (dentro_de_horario_atencion()) {
+    if (bot_contesta_ahora()) {
         return false;
     }
     // Candado por teléfono (GET_LOCK de MySQL): bug real (13-nov-2026) --
@@ -809,7 +812,7 @@ function reanudar_conversacion_fuera_horario(PDO $pdo, string $telefono): array
     // Quita el/los avisos automáticos de "fuera de horario" del final —
     // no son parte real de la conversación, nada más se mandaron mientras
     // estaba cerrado.
-    while ($historial && end($historial)['direccion'] === 'saliente' && end($historial)['texto'] === WHATSAPP_MENSAJE_FUERA_HORARIO) {
+    while ($historial && end($historial)['direccion'] === 'saliente' && in_array(end($historial)['texto'], [WHATSAPP_MENSAJE_FUERA_HORARIO, WHATSAPP_MENSAJE_FUERA_HORARIO_VIEJO], true)) {
         array_pop($historial);
     }
     if (!$historial) {

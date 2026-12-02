@@ -7200,7 +7200,7 @@ function ia_revision_quitar_sin_respuesta_fuera_horario(array $res, array $mensa
     if (!$pendientes) return $res;
     foreach ($pendientes as $f) {
         $h = (int)date('G', strtotime($f));
-        if ($h >= 8 && $h < 19) return $res; // alguno llegó en horario: sí cuenta
+        if ($h >= 7) return $res; // alguno llegó en horario del bot (7:00-24:00 desde el 2-dic-2026): sí cuenta
     }
     $rx = '/sin\s+respuesta|no\s+(hubo|hay)\s+(ninguna\s+)?respuesta|nunca\s+(respondi|contest)|no\s+(respondi|contest)|no\s+hay\s+registro\s+de\s+que\s+el\s+bot|fuera\s+de\s+horario/iu';
     $quedan = array_values(array_filter($res['hallazgos'], function ($h) use ($rx) {

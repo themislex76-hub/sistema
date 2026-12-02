@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (364 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (365 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -336,6 +336,13 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   **60 min** (`CITAS_HOLD_MINUTOS`, recordatorio a los 50), candado `[link_sin_precio]` (link de MP sin "$" no sale), y tras un "no" el bot
   ofrece el **documento de $49** si hay cálculo (decisión del Lic.: segunda opción más barata). Zip: `api/ia_helpers.php`,
   `api/citas_helpers.php`, `api/mercadopago_webhook.php` SUBIDOS 2-dic. Medir pagan/apartan (era 37%) y doc_49 por día (era ~0) a partir del 3-dic.
+- **Bot contesta de 7:00 am a 12:00 de la noche (2-dic, decisión del Lic.):** del 10-nov al 2-dic, 931 de 1,383 nuevos (2 de cada 3)
+  escribieron de noche (774 entre 9 y 11 pm, tras los lives) y pagaban 2.4% vs 4.2% de día por esperar a las 8 am. `bot_contesta_ahora()`
+  (whatsapp_helpers.php, hora >= 7) en `whatsapp_procesar.php` y `cron_reanudar_horario.php`; de 12 a 7 solo el aviso con el horario nuevo
+  (`WHATSAPP_MENSAJE_FUERA_HORARIO`; el texto viejo queda en `..._VIEJO` para reconocerlo). Los mensajes que mandamos PRIMERO siguen
+  8:00-19:00 (`dentro_de_horario_atencion()`). "No es creíble contestar a las 2 am" (el Lic.). Estimado: +$5,500 a +$10,500 al mes.
+  Medir en 2 semanas (~16-dic) con el SQL por hora (nuevos y pagaron por HOUR del primer mensaje); si no mejora, regresar a 8.
+  Zip: `api/whatsapp_helpers.php`, `api/whatsapp_procesar.php`, `api/cron_reanudar_horario.php`, `api/ia_helpers.php`.
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL CORRIDO 2-dic, 3 filas); revisiones
   del 29/30-nov YA estaban atendidas; las 32 del 1-dic revisadas y atendidas (SQL dado 2-dic); NO quitar la cuenta Administrador del robot Edomex Tribunal.

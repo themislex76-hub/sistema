@@ -21,6 +21,16 @@ function dentro_de_horario_atencion(): bool
     return $hora >= 8 && $hora < 19;
 }
 
+// (2-dic-2026, decisión del Lic.: 2 de cada 3 personas nuevas escriben de noche, casi todas de 9 a 11 pm
+// tras los lives, y pagaban casi la mitad por esperar a las 8 am) El bot CONTESTA a quien le escribe de
+// 7:00 am a 12:00 de la noche. Entre 12 y 7 solo el aviso (contestar a las 2 am no es creíble, dijo el Lic.).
+// Los mensajes que el despacho manda PRIMERO (seguimientos, recordatorios, cursos) siguen con
+// dentro_de_horario_atencion() (8:00-19:00): nunca le escribimos primero a nadie de noche.
+function bot_contesta_ahora(): bool
+{
+    return (int)date('G') >= 7;
+}
+
 // WhatsApp solo deja que el despacho le escriba primero a alguien (texto
 // libre, imagen, documento, lo que sea) si esa persona escribió en las
 // últimas 24 horas -- fuera de esa ventana, Meta "acepta" la petición al

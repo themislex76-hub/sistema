@@ -41,7 +41,7 @@ if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
     exit;
 }
 
-if (!dentro_de_horario_atencion()) {
+if (!bot_contesta_ahora()) {
     echo "Fuera de horario de atención — no se hace nada en esta corrida.\n";
     exit;
 }
@@ -60,9 +60,9 @@ $stmt = $pdo->prepare(
     "SELECT telefono FROM whatsapp_conversaciones
      GROUP BY telefono
      HAVING MAX(CASE WHEN direccion = 'entrante' THEN id ELSE 0 END) >
-            MAX(CASE WHEN direccion = 'saliente' AND texto <> :texto THEN id ELSE 0 END)"
+            MAX(CASE WHEN direccion = 'saliente' AND texto <> :texto AND texto <> :texto_viejo THEN id ELSE 0 END)"
 );
-$stmt->execute([':texto' => WHATSAPP_MENSAJE_FUERA_HORARIO]);
+$stmt->execute([':texto' => WHATSAPP_MENSAJE_FUERA_HORARIO, ':texto_viejo' => WHATSAPP_MENSAJE_FUERA_HORARIO_VIEJO]);
 $telefonos = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
 $contestados = 0;

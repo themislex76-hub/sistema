@@ -790,11 +790,13 @@ $resRev = ['veredicto' => 'revisar', 'gravedad' => 'alta', 'resumen' => 'x', 'ha
 $msgsNoche = [
     ['direccion' => 'entrante', 'texto' => 'hola', 'respondido_por' => null, 'creado_en' => '2026-11-30 12:00:00'],
     ['direccion' => 'saliente', 'texto' => 'Hola, ¿en qué te ayudo?', 'respondido_por' => 'ia', 'creado_en' => '2026-11-30 12:01:00'],
-    ['direccion' => 'entrante', 'texto' => 'me corrieron', 'respondido_por' => null, 'creado_en' => '2026-11-30 21:28:00'],
+    ['direccion' => 'entrante', 'texto' => 'me corrieron', 'respondido_por' => null, 'creado_en' => '2026-11-30 02:28:00'],
     ['direccion' => 'saliente', 'texto' => 'Gracias por escribir a Expertos Laborales Abogados. Te recordamos que nuestro horario de atención es de 8:00 am a 7:00 pm', 'respondido_por' => 'ia', 'creado_en' => '2026-11-30 21:28:30'],
 ];
 $f1 = ia_revision_quitar_sin_respuesta_fuera_horario($resRev, $msgsNoche);
-caso('(a) 1922: escribió 21:28 -> ya no se marca "sin respuesta"', $f1['veredicto'] === 'ok' && !$f1['hallazgos']);
+caso('(a) escribió a las 2:28 am -> ya no se marca "sin respuesta"', $f1['veredicto'] === 'ok' && !$f1['hallazgos']);
+$msgs2130 = $msgsNoche; $msgs2130[2]['creado_en'] = '2026-11-30 21:30:00';
+caso('desde el 2-dic: escribió a las 21:30 sin respuesta -> SÍ se marca (el bot ya contesta hasta las 12)', ia_revision_quitar_sin_respuesta_fuera_horario($resRev, $msgs2130)['veredicto'] === 'revisar');
 $msgsDia = $msgsNoche; $msgsDia[2]['creado_en'] = '2026-11-30 15:00:00';
 $f2 = ia_revision_quitar_sin_respuesta_fuera_horario($resRev, $msgsDia);
 caso('(a) escribió a las 15:00 sin respuesta -> SÍ se marca', $f2['veredicto'] === 'revisar');
