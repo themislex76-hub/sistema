@@ -323,6 +323,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   esas etiquetas y `[link_nuevo]` en ia_debug.log (¿pagaron?). 1995 "no me carga el link" (2-dic, decisión del Lic.: "dales 30 min extra, la prioridad son
   las ventas"): `confirmar_horario_asesoria` con `link_nuevo=true` genera link NUEVO del mismo horario y reinicia `creado_en` (otros
   30 min, recordatorio de nuevo); log `[link_nuevo]`. El pago de cualquiera de los 2 links confirma la cita (external_reference = id).
+- **Llamada sin "WhatsApp" (2-dic, pedido del Lic.: la gente cree que es videollamada):** quitado "de WhatsApp" en confirmación de pago
+  (`mercadopago_webhook.php`), recordatorio de 1 h (`cron_recordatorio_asesoria.php`), `debug_agendar_sin_pago.php` y prompt. La
+  plantilla Meta `recordatorio_1_hora` no lo dice. Zip entregado; falta confirmar subido.
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL CORRIDO 2-dic, 3 filas); revisiones
   del 29/30-nov YA estaban atendidas; las 32 del 1-dic revisadas y atendidas (SQL dado 2-dic); NO quitar la cuenta Administrador del robot Edomex Tribunal.

@@ -43,4 +43,4 @@ $upd->execute([':id' => $citaId]);
 echo "Cita #{$citaId} agendada SIN COBRO para " . citas_formatear_fecha_hora($fecha, $hora) . ".\n\n";
 echo "Mensaje sugerido para el cliente:\n";
 echo "Quedó agendada tu asesoría con el Lic. Rubén Buerhend para "
-    . citas_formatear_fecha_hora($fecha, $hora) . ". Te va a llamar a este mismo número de WhatsApp a esa hora.\n";
+    . citas_formatear_fecha_hora($fecha, $hora) . ". Te va a llamar a este mismo número a esa hora.\n";
