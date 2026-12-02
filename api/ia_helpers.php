@@ -3468,6 +3468,11 @@ function ia_texto_error_fijo(string $texto): ?array
     if (preg_match('/art(?:[íi]culo|\.)?\s*67\b.{0,120}(extra|doble)|(extra|doble).{0,120}art(?:[íi]culo|\.)?\s*67\b/isu', $texto)) {
         return ['clave' => 'art67', 'instruccion' => 'citaste el Art. 67 para pagar horas extra. Desde la reforma DOF 01-05-2026 el Art. 67 solo dice que las horas del Art. 65 (siniestro o riesgo inminente) se pagan igual que las ordinarias. El tiempo extra se paga al doble por el Art. 66 y el que exceda el límite semanal al triple por el Art. 68. Corrige la cita.'];
     }
+    // (2-dic-2026, pedido del Lic.) La asesoría es llamada telefónica: decir "WhatsApp" hace creer que es videollamada.
+    if (preg_match('/(llam\w*|marc\w*|contact\w*)[^.\n]{0,40}(por|de|v[ií]a|a\s+(tu|este|su)\s+(mismo\s+)?n[uú]mero\s+de)\s+whats\s?app|videollamada/iu', $texto)
+        && !preg_match('/no\s+es\s+(una\s+)?videollamada/iu', $texto)) {
+        return ['clave' => 'llamada_whatsapp', 'instruccion' => 'dijiste que la llamada de la asesoría es por WhatsApp (o mencionaste videollamada). Di solo que el Lic. Rubén le llama "a este mismo número" por teléfono, sin mencionar WhatsApp: la gente cree que es videollamada.'];
+    }
     // (2-dic-2026, revisión del 1-dic, OK del Lic.) Citas equivocadas reales.
     $art = 'art(?:[íi]culos?|s?\.)?\s*';
     if (preg_match('/(festiv|descanso\s+obligatorio|d[ií]a\s+feriado|16\s+de\s+(noviembre|septiembre)|1[ºo°]?\s+de\s+(enero|mayo)|25\s+de\s+diciembre)[^\n]{0,200}' . $art . '73\b|' . $art . '73\b[^\n]{0,200}(festiv|descanso\s+obligatorio|feriado)/iu', $texto)

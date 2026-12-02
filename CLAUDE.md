@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (357 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (361 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -106,6 +106,9 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
 - **Se salió sin rescisión (2-dic):** si no cumple Arts. 51/52, el bot pregunta "¿renunciaste o solo dejaste de ir?". Renunció →
   calculadora `renuncia` (prima de antigüedad solo 15+ años). Dejó de ir → `despido` tipo `justificado` (finiquito + prima de
   antigüedad, Art. 162-III), en condicional (Art. 47-X). Nunca 3 meses ni 20 días; ofrecer la asesoría en el mismo mensaje.
+- **La asesoría es LLAMADA TELEFÓNICA (2-dic):** nunca decir "llamada/número de WhatsApp" ni "videollamada" en mensajes al cliente
+  (la gente cree que es videollamada); decir "te llama a este mismo número". Candado `[error_fijo:llamada_whatsapp]`. Aplicarlo a
+  cualquier texto nuevo (mensajes automáticos, plantillas, páginas).
 - Despido: los 20 días por año NUNCA se suman (ni de confianza); solo en rescisión Art. 52.
   Ser "de confianza" no es ventaja (riesgo Art. 185).
 - Salario semanal ÷ 7 si trabaja 4+ días; menos de 4 días, salario por día trabajado (Art. 89).
@@ -325,7 +328,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   30 min, recordatorio de nuevo); log `[link_nuevo]`. El pago de cualquiera de los 2 links confirma la cita (external_reference = id).
 - **Llamada sin "WhatsApp" (2-dic, pedido del Lic.: la gente cree que es videollamada):** quitado "de WhatsApp" en confirmación de pago
   (`mercadopago_webhook.php`), recordatorio de 1 h (`cron_recordatorio_asesoria.php`), `debug_agendar_sin_pago.php` y prompt. La
-  plantilla Meta `recordatorio_1_hora` no lo dice. Zip entregado; falta confirmar subido.
+  plantilla Meta `recordatorio_1_hora` no lo dice. + candado `[error_fijo:llamada_whatsapp]`. Zip entregado; falta confirmar subido.
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL CORRIDO 2-dic, 3 filas); revisiones
   del 29/30-nov YA estaban atendidas; las 32 del 1-dic revisadas y atendidas (SQL dado 2-dic); NO quitar la cuenta Administrador del robot Edomex Tribunal.

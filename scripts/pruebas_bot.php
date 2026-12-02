@@ -837,5 +837,10 @@ caso('2059: "no es el IMSS quien debe cubrirlo": se frena', (ia_texto_error_fijo
 $herrConfirmar = array_values(array_filter(IA_TOOLS, fn($h) => ($h['name'] ?? '') === 'confirmar_horario_asesoria'))[0] ?? [];
 caso('1995: confirmar_horario_asesoria acepta link_nuevo (link que no carga, +30 min)', isset($herrConfirmar['input_schema']['properties']['link_nuevo']));
 
+caso('"te llama a este mismo número de WhatsApp": se frena', (ia_texto_error_fijo('El Lic. Rubén te llama a este mismo número de WhatsApp a las 3 pm.')['clave'] ?? '') === 'llamada_whatsapp');
+caso('"te marca por WhatsApp": se frena', (ia_texto_error_fijo('El abogado te marca por WhatsApp a esa hora.')['clave'] ?? '') === 'llamada_whatsapp');
+caso('"te llama a este mismo número": pasa', ia_texto_error_fijo('El Lic. Rubén te llama a este mismo número a las 3 pm.') === null);
+caso('"escríbenos por aquí" (sin llamada): pasa', ia_texto_error_fijo('Cualquier duda, aquí mismo nos escribes.') === null);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
