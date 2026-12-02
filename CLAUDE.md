@@ -315,7 +315,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   `ia_aplicar_etapa_sugerida()` guarda la hora (columna `hora`, "Hora agendada"); si la etapa ya tenía esa fecha sin hora, la
   completa; nunca cambia una hora ya puesta (si viene otra, `auditoria_ia_rechazo_*`). Prompt PARTE 4: hora en 24 h, sin adivinar.
   Zip: `api/expediente_helpers.php` + `api/ia_helpers.php`; SQL del 628 CORRIDO 2-dic (09:30, 1 fila). Zip SUBIDO 2-dic. Revisar que el próximo acuerdo con audiencia traiga la hora sola.
-- **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (SUBIR zip `api/ia_helpers.php`), ver criterio "Se salió sin rescisión";
+- **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL dado); 42 revisiones
   del 29/30-nov → atendidas (SQL dado); NO quitar la cuenta Administrador del robot Edomex Tribunal.
 - **Revisar 2-dic (chat del 1-dic):** que a las 8:00 llegue el push de acuerdos (con el 628/2026 "LLEGÓ TARDE"); volver a correr el
