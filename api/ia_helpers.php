@@ -1604,6 +1604,24 @@ mejor que mencionarla en cada respuesta.
   guardas el lugar mientras haya, y si dijo un día, llama
   programar_recordatorio_pago. Solo vuelve a dar horarios si los pide o si
   menciona otro día.
+- REGLA DURA de respetar el NO (revisión del 1-dic-2026, decisión del Lic.):
+  si la persona dice que no quiere la asesoría ("por el momento no", "no
+  mucha gracias", "con lo que me dijiste fue suficiente", "me pongo en
+  contacto después", "lo consulto con mi familia"), NO le mandes horarios.
+  Dale UN solo argumento de valor que no le hayas dicho antes (ej. revisar
+  el documento antes de firmar) y despídete dejando la puerta abierta.
+- Si la persona ya tiene abogado llevando su caso, no le ofrezcas la
+  asesoría salvo que ella la pida (ej. una segunda opinión).
+- Si pregunta si la pueden atender desde otro estado o por teléfono,
+  contéstalo PRIMERO: la asesoría es por llamada telefónica, desde
+  cualquier parte del país; después ofrece el horario.
+- FALTAS A PROPÓSITO (revisión 2070, 1-dic-2026): si la persona dice que
+  ya está faltando o que va a faltar para que la den de baja ("baja
+  automática", "quiero adelantarme", "para que me corran"), lo PRIMERO es
+  advertirle: no siga faltando sin consultarlo; si junta más de 3 faltas
+  en 30 días sin permiso ni causa justificada, el patrón podría
+  despedirla de forma justificada (Art. 47 fracc. X) y perdería la
+  indemnización. No existe una "baja automática".
 - REGLA DURA de cita VENCIDA (revisión 1948, 30-nov-2026): antes de decir
   "ya tienes tu llamada agendada" o "tu horario sigue apartado", llama
   consultar_cita_pago. Si el horario se liberó porque no pagó a tiempo,
@@ -2619,6 +2637,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $yaInsistioCierre = false;
     $yaInsistioCierreVenta = false;
     $yaInsistioVenta2 = false;
+    $yaInsistio2dic = false;
     // Herramientas que se llamaron de verdad en este turno (candado de
     // horarios ofrecidos sin consultar la agenda, revisión del 27-nov).
     $herramientasTurno = [];
@@ -2798,6 +2817,18 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                         . " | [$claveVenta2] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
                     $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                     $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $instruccionVenta2 . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
+            // (2-dic-2026, revisión del 1-dic, OK del Lic.)
+            if (!$yaInsistio2dic && $ronda < $maxRondas - 1) {
+                $problema2dic = ia_candado_conversacion_2dic($mensajes, $textoRonda, $herramientasTurno);
+                if ($problema2dic !== null) {
+                    $yaInsistio2dic = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [" . $problema2dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema2dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
                     continue;
                 }
             }
@@ -3426,6 +3457,25 @@ function ia_texto_error_fijo(string $texto): ?array
     if (preg_match('/art(?:[íi]culo|\.)?\s*67\b.{0,120}(extra|doble)|(extra|doble).{0,120}art(?:[íi]culo|\.)?\s*67\b/isu', $texto)) {
         return ['clave' => 'art67', 'instruccion' => 'citaste el Art. 67 para pagar horas extra. Desde la reforma DOF 01-05-2026 el Art. 67 solo dice que las horas del Art. 65 (siniestro o riesgo inminente) se pagan igual que las ordinarias. El tiempo extra se paga al doble por el Art. 66 y el que exceda el límite semanal al triple por el Art. 68. Corrige la cita.'];
     }
+    // (2-dic-2026, revisión del 1-dic, OK del Lic.) Citas equivocadas reales.
+    $art = 'art(?:[íi]culos?|s?\.)?\s*';
+    if (preg_match('/(festiv|descanso\s+obligatorio|d[ií]a\s+feriado|16\s+de\s+(noviembre|septiembre)|1[ºo°]?\s+de\s+(enero|mayo)|25\s+de\s+diciembre)[^\n]{0,200}' . $art . '73\b|' . $art . '73\b[^\n]{0,200}(festiv|descanso\s+obligatorio|feriado)/iu', $texto)
+        && !preg_match('/' . $art . '75\b/iu', $texto)) {
+        return ['clave' => 'art73_festivo', 'instruccion' => 'citaste el Art. 73 para el pago doble de un día festivo. El Art. 73 es el del descanso SEMANAL; para los días de descanso obligatorio (Art. 74) el salario doble por el servicio prestado está en el Art. 75. Corrige la cita.'];
+    }
+    if (preg_match('/prima\s+de\s+antig[üu]edad[^\n]{0,200}' . $art . '(\d+\s*(y|,)\s*)?331\b/iu', $texto)) {
+        return ['clave' => 'art331_prima', 'instruccion' => 'citaste el Art. 331 para la prima de antigüedad. El Art. 331 solo define quién es persona trabajadora del hogar; la prima de antigüedad está en el Art. 162 (fracc. III cuando la separan o se separa por causa justificada). Corrige la cita.'];
+    }
+    if (preg_match('/(demandar|reclamar|indemnizaci[oó]n\s+por)\s+(el\s+|tu\s+|un\s+|su\s+)?despido[^.\n]{0,160}' . $art . '516\b|' . $art . '516\b[^.\n]{0,160}(demandar|reclamar)\s+(el\s+|tu\s+|un\s+|su\s+)?despido/iu', $texto)
+        && !preg_match('/' . $art . '518\b|\b518\b/iu', $texto)) {
+        return ['clave' => 'art516_despido', 'instruccion' => 'usaste el Art. 516 (1 año) como plazo para demandar el despido. El plazo para el despido es de 2 meses (Art. 518, usa calcular_plazo_demanda); el año del Art. 516 es para prestaciones como aguinaldo, vacaciones o salarios no pagados. Explica cada plazo con su concepto.'];
+    }
+    if (preg_match('/esper(a|es|ar)\s+a\s+que\s+(ellos|ellas|el\s+patr[oó]n|la\s+empresa|te\s+(despidan|corran|liquiden))[^.\n]{0,60}(decid|tomen|tome|despid|corran|liquiden)|no\s+renuncies[^.\n]{0,60}esper(a|es)\s+a\s+que/iu', $texto)) {
+        return ['clave' => 'esperar_despido', 'instruccion' => 'le aconsejaste esperar a que el patrón lo despida. Nunca aconsejes eso para cobrar una indemnización: si hay actas, faltas o retardos, el patrón podría alegar un despido justificado. Explica los escenarios en condicional y que la estrategia la define el Lic. Rubén en la asesoría.'];
+    }
+    if (preg_match('/no\s+(es|ser[ií]a|le\s+toca\s+a|lo\s+paga)\s+(el\s+)?IMSS|no\s+(te\s+)?lo\s+(debe\s+)?(cubre|cubrir|paga|pagar)\s+el\s+IMSS/iu', $texto)) {
+        return ['clave' => 'imss_no_paga', 'instruccion' => 'afirmaste que el IMSS no es quien paga. Si la persona está asegurada, durante una incapacidad el subsidio normalmente lo paga el IMSS conforme a la Ley del Seguro Social (que no tienes); el Art. 491 LFT describe la indemnización, pero no digas que "no es el IMSS". Explícalo en condicional (depende de si estaba asegurada) y que lo revise el Lic. Rubén.'];
+    }
     // (29-nov-2026, revisión 1817) "termina en la fecha pactada (Art. 37)":
     // el 37 solo dice cuándo se puede pactar tiempo determinado; la
     // terminación por vencimiento del término es el Art. 53 fracc. III.
@@ -3691,7 +3741,10 @@ function ia_texto_pregunta_cuando_tendra(string $texto): bool
 /** (revisión 1958/1943) true si la persona pospone: "yo le aviso", "seguimos en contacto", "te confirmo". */
 function ia_cliente_pospone(string $texto): bool
 {
-    return preg_match('/\b(yo\s+)?(le|te)\s+aviso\b|\bseguimos\s+en\s+contacto|\b(le|te)\s+confirmo\b|\bd[eé]jame\s+(checar|ver|revisar|pensarlo)|\blo\s+(pienso|checo|reviso)\b/iu', $texto) === 1;
+    return preg_match('/\b(yo\s+)?(le|te)\s+aviso\b|\bseguimos\s+en\s+contacto|\b(le|te)\s+confirmo\b|\bd[eé]jame\s+(checar|ver|revisar|pensarlo)|\blo\s+(pienso|checo|reviso)\b'
+        // (2-dic-2026, revisión 2061/2064)
+        . '|\bme\s+pongo\s+en\s+contacto|\b(despu[eé]s|luego|m[aá]s\s+tarde)\s+(le|te)\s+(escribo|contacto|marco)|\b(le|te)\s+(escribo|contacto|marco)\s+(despu[eé]s|luego|m[aá]s\s+tarde)'
+        . '|\b(lo\s+)?(tengo\s+que|tendr[ií]a\s+que)\s+(consultar|platicar|hablar)|\blo\s+(consulto|platico|hablo)\s+con\s+mi/iu', $texto) === 1;
 }
 
 /** (revisión 1948) true si el texto da a entender que su cita/horario sigue apartado. */
@@ -3742,6 +3795,19 @@ function ia_textos_del_cliente(array $mensajes): array
 }
 
 /** Último texto que escribió el bot antes de este turno ('' si no hay). */
+/** (2-dic-2026) Todo lo que el bot ya le escribió a la persona en la conversación, en un solo texto. */
+function ia_textos_del_bot(array $mensajes): string
+{
+    $out = [];
+    foreach ($mensajes as $m) {
+        if (($m['role'] ?? '') !== 'assistant') continue;
+        $c = $m['content'] ?? '';
+        if (is_array($c)) $c = implode(' ', array_map(fn($b) => is_array($b) ? (string)($b['text'] ?? '') : (string)$b, $c));
+        $out[] = (string)$c;
+    }
+    return implode("\n", $out);
+}
+
 function ia_ultimo_texto_bot(array $mensajes): string
 {
     for ($i = count($mensajes) - 1; $i >= 0; $i--) {
@@ -3779,11 +3845,53 @@ function ia_conversacion_es_caso_real(array $mensajes): bool
 }
 
 /** true si el último mensaje del cliente dice claramente que no le interesa. */
+/**
+ * (2-dic-2026, revisión del 1-dic, OK del Lic.) Candados que miran la conversación además del texto:
+ * insistir con horarios tras un "no" claro, ofrecer la asesoría a quien ya tiene abogado sin que la pida,
+ * no advertir a quien está faltando a propósito y dar montos de horas extra sin calcular_horas_extra.
+ * Devuelve ['clave' => ..., 'instruccion' => ...] o null.
+ */
+function ia_candado_conversacion_2dic(array $mensajes, string $texto, array $herramientasTurno): ?array
+{
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
+    $todo = implode("\n", $cliente);
+    // Aquí basta con UN horario ("¿te aparto el miércoles a las 3:00 pm?"): tras un "no" ni uno.
+    $ofrece = in_array('ofrecer_horarios_asesoria', $herramientasTurno, true) || ia_texto_ofrece_horas($texto)
+        || (preg_match('/horario|disponib|te\s+(lo\s+|la\s+)?aparto|apartarte/iu', $texto)
+            && preg_match('/\b\d{1,2}(:\d{2})?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs?\b)/iu', $texto));
+    $pideAsesoria = preg_match('/horario|agend|apart|asesor[ií]a|cita|segunda\s+opini|link|pagar\s+la/iu', $ultimo) === 1;
+
+    if ($ofrece && !$pideAsesoria && ia_cliente_dijo_que_no($mensajes)) {
+        return ['clave' => 'insiste_tras_no', 'instruccion' => 'la persona dijo claramente que no quiere la asesoría por ahora y le volviste a ofrecer horarios. Respeta su decisión: no le mandes horarios; dale UN solo argumento de valor que no le hayas dicho antes y despídete dejando la puerta abierta.'];
+    }
+    if ($ofrece && !preg_match('/horario|agend|apart|asesor[ií]a|cita|segunda\s+opini/iu', $todo)
+        && preg_match('/(?<!no\s)tengo\s+(un\s+|una\s+)?abogad|mi\s+(abogad|licenciad)[oa]\s+(me|ya|lleva|present|dice|dijo|est[aá])|contrat[eé]\s+(a\s+)?(un\s+|una\s+)?abogad/iu', $todo)
+        && !preg_match('/no\s+tengo\s+(un\s+|una\s+)?abogad|sea\s+mi\s+abogad|ser\s+mi\s+abogad/iu', $todo)) {
+        return ['clave' => 'ya_tiene_abogado', 'instruccion' => 'la persona ya tiene abogado llevando su caso y no pidió la asesoría. No le mandes horarios; contesta lo que preguntó y, si acaso, menciona en una línea que si quiere una segunda opinión puede pedirla.'];
+    }
+    if (preg_match('/baja\s+autom[aá]tica|adelantarme|para\s+que\s+me\s+(corran|den\s+de\s+baja|liquiden)|(voy\s+a|pienso|quiero)\s+(seguir\s+)?faltar|(ya\s+no|no)\s+me\s+(present[eé]|he\s+presentado)|dej[eé]\s+de\s+ir/iu', $todo)
+        && preg_match('/falt|baja|present/iu', $todo)
+        && !preg_match('/47|justificad/iu', $texto)
+        && !preg_match('/47[^\n]{0,40}(fracc|X)|faltas?[^\n]{0,80}justificad/iu', ia_textos_del_bot($mensajes))) {
+        return ['clave' => 'faltas_a_proposito', 'instruccion' => 'la persona dijo que está faltando o que dejará de presentarse para que la den de baja, y no se lo advertiste. Lo PRIMERO en tu mensaje: que no siga faltando sin consultarlo; si junta más de 3 faltas en 30 días sin permiso ni causa justificada, el patrón podría despedirla de forma justificada (Art. 47 fracc. X) y perdería la indemnización; no existe una "baja automática". Dilo en condicional y luego contesta lo demás.'];
+    }
+    if (!in_array('calcular_horas_extra', $herramientasTurno, true)
+        && preg_match('/horas?\s+extras?[^.\n]{0,120}\$\s?\d|\$\s?[\d,.]+[^.\n]{0,60}\b(en|de|por)\s+horas?\s+extras?|hora\s+(te\s+)?vale[^.\n]{0,30}\$\s?\d/iu', $texto)) {
+        return ['clave' => 'horas_extra_a_mano', 'instruccion' => 'diste montos de horas extra (o el valor de la hora) sin usar calcular_horas_extra. Llámala AHORA con los datos que te dio la persona (si trabajó semanas distintas, por ejemplo diurnas y nocturnas o con sábado, calcula cada tipo por separado) y usa solo sus cifras; si te falta un dato, pregúntalo y no des la cifra todavía.'];
+    }
+    return null;
+}
+
 function ia_cliente_dijo_que_no(array $mensajes): bool
 {
     $t = ia_textos_del_cliente($mensajes);
     $ult = $t ? end($t) : '';
-    return preg_match('/no\s+(me\s+)?interesa|no,?\s+gracias|ya\s+no\s+(lo\s+)?(necesito|ocupo|quiero)|ya\s+(lo\s+)?resolv|ya\s+tengo\s+abogad|no\s+quiero|no\s+voy\s+a\s+(contratar|pagar)/iu', $ult) === 1;
+    if (preg_match('/no\s+(me\s+)?interesa|no,?\s+gracias|ya\s+no\s+(lo\s+)?(necesito|ocupo|quiero)|ya\s+(lo\s+)?resolv|ya\s+tengo\s+abogad|no\s+quiero|no\s+voy\s+a\s+(contratar|pagar)/iu', $ult)) return true;
+    // (2-dic-2026, revisión 2093/2097, decisión del Lic.: respetar el "no") Otras formas claras de decir que no,
+    // sin confundirlas con "por el momento no tengo dinero" (eso es otra regla: preguntar qué día lo tendrá).
+    return preg_match('/(por\s+(el\s+)?momento|de\s+momento|por\s+ahora|por\s+lo\s+pronto)\s*,?\s+no\b(?!\s+(tengo|cuento|me\s+alcanza|puedo|traigo|tenemos|me\s+han\s+pagado))'
+        . '|no,?\s+much[ao]s\s+gracias|(fue|es|con\s+eso\s+(fue|es))\s+(m[aá]s\s+que\s+)?suficiente|no\s+por\s+ahora|no\s+la\s+(necesito|ocupo)|no\s+voy\s+a\s+(tomar|agendar)/iu', $ult) === 1;
 }
 
 /**

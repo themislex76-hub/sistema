@@ -801,5 +801,38 @@ caso('(a) escribió a las 15:00 sin respuesta -> SÍ se marca', $f2['veredicto']
 $resMixto = $resRev; $resMixto['hallazgos'][] = ['tipo' => 'legal', 'cita' => 'Art. 53 fracc. I', 'problema' => 'cita mal', 'correccion' => 'mutuo consentimiento'];
 caso('(a) otros hallazgos del mismo día se quedan', count(ia_revision_quitar_sin_respuesta_fuera_horario($resMixto, $msgsNoche)['hallazgos']) === 1);
 
+
+// ---- Revisión del 1-dic (2-dic-2026, OK del Lic.) ----
+$u = fn(string $t) => ['role' => 'user', 'content' => $t];
+$b = fn(string $t) => ['role' => 'assistant', 'content' => $t];
+$horas = 'Tengo estos horarios disponibles: 1. Miércoles 2 de diciembre, 1:00 pm 2. Jueves 3 de diciembre, 12:00 pm. ¿Te aparto alguno?';
+caso('2093: "No mucha gracias, fue suficiente" = no', ia_cliente_dijo_que_no([$u('No mucha gracias, con la asesoría que me dio fue suficiente')]));
+caso('2097: "por el momento no" = no', ia_cliente_dijo_que_no([$u('Por el momento no, pero quedo al pendiente')]));
+caso('"por el momento no tengo dinero" NO es un no', !ia_cliente_dijo_que_no([$u('por el momento no tengo dinero, me pagan el viernes')]));
+caso('"de momento no puedo pagar" NO es un no', !ia_cliente_dijo_que_no([$u('de momento no puedo pagarla')]));
+caso('2061: "me pongo en contacto después" = pospone', ia_cliente_pospone('Ok, me pongo en contacto con usted después'));
+caso('2064: "tendría que consultarlo con mi familia" = pospone', ia_cliente_pospone('De momento no, tendría que consultarlo con mi familia'));
+caso('insiste con horarios tras un no: se frena', (ia_candado_conversacion_2dic([$u('No mucha gracias, fue suficiente')], $horas, [])['clave'] ?? '') === 'insiste_tras_no');
+caso('tras un no, despedirse sin horarios: pasa', ia_candado_conversacion_2dic([$u('por el momento no')], 'Claro, aquí estoy cuando lo necesites. Recuerda no firmar nada sin revisarlo.', []) === null);
+caso('"sí, pásame horarios": pasa', ia_candado_conversacion_2dic([$u('si, pásame los horarios')], $horas, ['ofrecer_horarios_asesoria']) === null);
+caso('2080: ya tiene abogado y le ofrece horarios: se frena', (ia_candado_conversacion_2dic([$u('Ya tengo un abogado que lleva mi caso con carta poder'), $u('Ok gracias bendiciones')], $horas, [])['clave'] ?? '') === 'ya_tiene_abogado');
+caso('"no tengo abogado": sí se le ofrece', ia_candado_conversacion_2dic([$u('no tengo abogado, me despidieron ayer')], $horas, []) === null);
+caso('"quiero que usted sea mi abogado": sí se le ofrece', ia_candado_conversacion_2dic([$u('quiero que usted sea mi abogado')], $horas, []) === null);
+caso('ya tiene abogado pero pide segunda opinión: pasa', ia_candado_conversacion_2dic([$u('Ya tengo abogado'), $u('quiero una segunda opinión, ¿qué horarios tiene?')], $horas, ['ofrecer_horarios_asesoria']) === null);
+caso('2070: falta a propósito sin advertir: se frena', (ia_candado_conversacion_2dic([$u('Ayer ya no me presenté, ni hoy. Si junto 4 faltas es baja automática así que quisiera adelantarme')], 'Con tus datos te calculo el finiquito: ...', [])['clave'] ?? '') === 'faltas_a_proposito');
+caso('falta a propósito con advertencia del 47: pasa', ia_candado_conversacion_2dic([$u('si junto 4 faltas es baja automática')], 'Ojo: si juntas más de 3 faltas en 30 días, el patrón podría despedirte justificadamente (Art. 47 fracc. X).', []) === null);
+caso('ya se advirtió antes: no repite', ia_candado_conversacion_2dic([$u('si junto 4 faltas es baja automática'), $b('Si juntas más de 3 faltas el patrón podría alegar el Art. 47 fracc. X.'), $u('ok y cuánto me toca')], 'Te toca tu finiquito: ...', []) === null);
+caso('2055: horas extra con monto a mano: se frena', (ia_candado_conversacion_2dic([$u('trabajo 58 horas')], 'Tu hora vale alrededor de $91.68; de esas 58 horas, 10 serían extra, unos $1,900 en horas extra.', [])['clave'] ?? '') === 'horas_extra_a_mano');
+caso('horas extra con la herramienta: pasa', ia_candado_conversacion_2dic([$u('trabajo 58 horas')], 'Tu hora vale $91.68 y te deben $1,900 en horas extra.', ['calcular_horas_extra']) === null);
+caso('"total sin contar horas extra": pasa', ia_candado_conversacion_2dic([$u('me corrieron')], 'Total estimado: $50,000 (sin contar horas extra).', []) === null);
+caso('2070: festivo con Art. 73: se frena', (ia_texto_error_fijo('El festivo del 16/11: te deben un salario doble extra por el servicio (Art. 73 LFT)')['clave'] ?? '') === 'art73_festivo');
+caso('festivo con Art. 75: pasa', ia_texto_error_fijo('El festivo del 16 de noviembre se paga doble (Art. 75 LFT).') === null);
+caso('descanso semanal con Art. 73: pasa', ia_texto_error_fijo('Si trabajaste tu día de descanso semanal te pagan doble (Art. 73).') === null);
+caso('2068: prima de antigüedad con Art. 331: se frena', (ia_texto_error_fijo('Prima de antigüedad (12 días por año trabajado, Arts. 162 y 331)')['clave'] ?? '') === 'art331_prima');
+caso('2088: plazo de despido con Art. 516: se frena', (ia_texto_error_fijo('el plazo de un año para reclamar prestaciones (Art. 516 LFT) venció, así que demandar el despido ya no procede')['clave'] ?? '') === 'art516_despido');
+caso('despido 518 y prestaciones 516: pasa', ia_texto_error_fijo('Para demandar el despido tienes 2 meses (Art. 518) y para prestaciones 1 año (Art. 516).') === null);
+caso('2069: "espera a que ellos tomen la decisión": se frena', (ia_texto_error_fijo('no renuncies tú por tu cuenta — espera a que ellos tomen la decisión')['clave'] ?? '') === 'esperar_despido');
+caso('2059: "no es el IMSS quien debe cubrirlo": se frena', (ia_texto_error_fijo('el Art. 491 LFT obliga al patrón a pagarte el salario íntegro — no es el IMSS quien debe cubrirlo')['clave'] ?? '') === 'imss_no_paga');
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
