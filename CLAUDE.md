@@ -167,6 +167,8 @@ cierre menos insistente. Documento $49 por semana: 11, 9, 3, 5 (2-26 nov).
 **Recuperación (revisado 1-dic):** apartaron/vieron $499 = 13.6% del 27-nov al 1-dic (vs 3.8% del 17 al 26-nov y 10% del 10 al 13-nov);
 1-dic: 13 apartados. El bot ofrece precio a 83% de los que escriben (antes ~48%). Lo que bajó es el TRÁFICO: 1-dic solo 13 nuevos
 (martes normal ~120; consulta a media tarde, confirmar día completo). Si siguen <50 nuevos/día = marketing (lives), no el bot.
+**Embudo 17-nov a 2-dic (medido 2-dic):** pagos por cada 100 que escriben: 1.5 (17-20 nov), 1.3 (24-27 nov), 2.9 (30-nov y 1-dic);
+apartan/vieron $499: 3.8% → 5.1% → 21%; pagan/apartan: 62% → 42% → 37% (punto débil). Documento $49 casi en 0 desde el 27-nov.
 SQL de ventas por día:
 ```sql
 SELECT d.dia,
