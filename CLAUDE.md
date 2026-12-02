@@ -311,7 +311,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **Hora de audiencias (2-dic, OK del Lic., caso 628/2026):** la IA de acuerdos agendaba el día pero tiraba la hora. Ahora
   `ia_aplicar_etapa_sugerida()` guarda la hora (columna `hora`, "Hora agendada"); si la etapa ya tenía esa fecha sin hora, la
   completa; nunca cambia una hora ya puesta (si viene otra, `auditoria_ia_rechazo_*`). Prompt PARTE 4: hora en 24 h, sin adivinar.
-  Zip: `api/expediente_helpers.php` + `api/ia_helpers.php`; SQL del 628 CORRIDO 2-dic (09:30, 1 fila). Pendiente: confirmar zip subido.
+  Zip: `api/expediente_helpers.php` + `api/ia_helpers.php`; SQL del 628 CORRIDO 2-dic (09:30, 1 fila). Zip SUBIDO 2-dic. Revisar que el próximo acuerdo con audiencia traiga la hora sola.
 - **Revisar 2-dic (chat del 1-dic):** que a las 8:00 llegue el push de acuerdos (con el 628/2026 "LLEGÓ TARDE"); volver a correr el
   SQL de "escribieron/nuevos" para ver el 1-dic completo (si <50 nuevos/día = tráfico/lives); del Lic.: 824 prevención a mano
   (02-07-2026 si es ese acuerdo), 114 sentencia ¿21 o 22-sep?, 463 audiencia preliminar 12-ene-2027 10:00 en Agenda.
