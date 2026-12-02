@@ -103,6 +103,9 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   directo + UNA frase "si se acredita la causa ante el Tribunal; la estrategia la define el Lic. Rubén".
 - Solo Apartado A / LFT. Entidades públicas: A si el decreto dice A, o si dice B pero hay contrato
   colectivo vigente que dice A. Gobiernos estatales/municipales: no se atienden.
+- **Se salió sin rescisión (2-dic):** si no cumple Arts. 51/52, el bot pregunta "¿renunciaste o solo dejaste de ir?". Renunció →
+  calculadora `renuncia` (prima de antigüedad solo 15+ años). Dejó de ir → `despido` tipo `justificado` (finiquito + prima de
+  antigüedad, Art. 162-III), en condicional (Art. 47-X). Nunca 3 meses ni 20 días; ofrecer la asesoría en el mismo mensaje.
 - Despido: los 20 días por año NUNCA se suman (ni de confianza); solo en rescisión Art. 52.
   Ser "de confianza" no es ventaja (riesgo Art. 185).
 - Salario semanal ÷ 7 si trabaja 4+ días; menos de 4 días, salario por día trabajado (Art. 89).
@@ -312,7 +315,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   `ia_aplicar_etapa_sugerida()` guarda la hora (columna `hora`, "Hora agendada"); si la etapa ya tenía esa fecha sin hora, la
   completa; nunca cambia una hora ya puesta (si viene otra, `auditoria_ia_rechazo_*`). Prompt PARTE 4: hora en 24 h, sin adivinar.
   Zip: `api/expediente_helpers.php` + `api/ia_helpers.php`; SQL del 628 CORRIDO 2-dic (09:30, 1 fila). Zip SUBIDO 2-dic. Revisar que el próximo acuerdo con audiencia traiga la hora sola.
-- **Decisiones del Lic. (2-dic):** caso 1942 = si se salió y NO cumple Arts. 51/52, es FINIQUITO (regla de prompt propuesta, esperando OK);
+- **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (SUBIR zip `api/ia_helpers.php`), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL dado); 42 revisiones
   del 29/30-nov → atendidas (SQL dado); NO quitar la cuenta Administrador del robot Edomex Tribunal.
 - **Revisar 2-dic (chat del 1-dic):** que a las 8:00 llegue el push de acuerdos (con el 628/2026 "LLEGÓ TARDE"); volver a correr el
