@@ -319,8 +319,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   `ia_cliente_pospone()` ampliadas: "por el momento no", "fue suficiente", "me pongo en contacto", "lo consulto con mi familia"; "por el
   momento no tengo dinero" NO es un no). `ia_candado_conversacion_2dic()`: `[insiste_tras_no]`, `[ya_tiene_abogado]`, `[faltas_a_proposito]`,
   `[horas_extra_a_mano]`. `[error_fijo:art73_festivo|art331_prima|art516_despido|esperar_despido|imss_no_paga]`. Prompt: respetar el no,
-  ya tiene abogado, contestar primero si lo atienden desde otro estado, faltas a propósito. Zip `api/ia_helpers.php`. Pendiente: SUBIR y
-  revisar en 2-3 días esas etiquetas en ia_debug.log. 1995 "no me carga el link" (2-dic, decisión del Lic.: "dales 30 min extra, la prioridad son
+  ya tiene abogado, contestar primero si lo atienden desde otro estado, faltas a propósito. Zip `api/ia_helpers.php` SUBIDO 2-dic (con link nuevo). Revisar ~5-dic
+  esas etiquetas y `[link_nuevo]` en ia_debug.log (¿pagaron?). 1995 "no me carga el link" (2-dic, decisión del Lic.: "dales 30 min extra, la prioridad son
   las ventas"): `confirmar_horario_asesoria` con `link_nuevo=true` genera link NUEVO del mismo horario y reinicia `creado_en` (otros
   30 min, recordatorio de nuevo); log `[link_nuevo]`. El pago de cualquiera de los 2 links confirma la cita (external_reference = id).
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
