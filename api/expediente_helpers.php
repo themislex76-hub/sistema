@@ -161,8 +161,12 @@ function etapa_fecha_es_futura(string $fecha): bool
 // nunca sobrescribe una fecha que la etapa ya tenía.
 function ia_aplicar_etapa_sugerida(
     PDO $pdo, int $expedienteId, string $etapaKey, ?string $fechaMencionada,
-    ?string $fechaRespaldo, array $etapas, array $usuarioLog, string $origenLog, ?string $cita = null
+    ?string $fechaRespaldo, array $etapas, array $usuarioLog, string $origenLog, ?string $cita = null,
+    ?string $hora = null
 ): bool {
+    // (2 dic 2026, caso 628/2026: el acuerdo decía "NUEVE HORAS CON TREINTA MINUTOS" y solo se guardó el día)
+    // Hora HH:MM que fija el documento para una audiencia agendada; se guarda en "Hora agendada" (columna hora).
+    if ($hora !== null && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $hora)) $hora = null;
     // (29 nov 2026) La cita del documento queda en el historial: así se ve de dónde sacó la IA cada etapa.
     if ($cita !== null && $cita !== '') $origenLog .= ' -- cita: "' . mb_substr($cita, 0, 200) . '"';
     foreach ($etapas as $e) {
@@ -198,14 +202,32 @@ function ia_aplicar_etapa_sugerida(
             );
             return false;
         }
+        // Hora: nunca se cambia una ya capturada; si el documento trae otra distinta, se anota para revisión.
+        $horaActual = null;
+        $hs = $pdo->prepare('SELECT hora FROM expediente_etapas WHERE expediente_id = :eid AND etapa_key = :key');
+        $hs->execute([':eid' => $expedienteId, ':key' => $etapaKey]);
+        $h = $hs->fetchColumn();
+        if ($h) $horaActual = substr((string)$h, 0, 5);
+        if ($yaProgramada === $fechaEtapa && ($hora === null || $horaActual !== null)) {
+            if ($hora !== null && $horaActual !== $hora) {
+                log_historial(
+                    $pdo, $expedienteId, $usuarioLog,
+                    'auditoria_ia_rechazo_' . $etapaKey, null,
+                    "hora $hora ($origenLog) no se aplicó: la etapa ya tenía la hora $horaActual -- posible conflicto, requiere revisión"
+                );
+            }
+            return false; // misma fecha y nada nuevo que agregar
+        }
+        $horaGuardar = $horaActual ?? $hora;
         $pdo->prepare(
-            'INSERT INTO expediente_etapas (expediente_id, etapa_key, fecha_programada)
-             VALUES (:eid, :key, :fecha)
-             ON DUPLICATE KEY UPDATE fecha_programada = VALUES(fecha_programada)'
-        )->execute([':eid' => $expedienteId, ':key' => $etapaKey, ':fecha' => $fechaEtapa]);
+            'INSERT INTO expediente_etapas (expediente_id, etapa_key, fecha_programada, hora)
+             VALUES (:eid, :key, :fecha, :hora)
+             ON DUPLICATE KEY UPDATE fecha_programada = VALUES(fecha_programada), hora = VALUES(hora)'
+        )->execute([':eid' => $expedienteId, ':key' => $etapaKey, ':fecha' => $fechaEtapa, ':hora' => $horaGuardar]);
         log_historial(
             $pdo, $expedienteId, $usuarioLog,
-            'etapa_' . $etapaKey, null, "fecha agendada: $fechaEtapa (llenado automático $origenLog)"
+            'etapa_' . $etapaKey, null, ($yaProgramada === $fechaEtapa ? "hora agendada: $hora" : "fecha agendada: $fechaEtapa"
+                . ($horaGuardar ? " a las $horaGuardar" : '')) . " (llenado automático $origenLog)"
         );
         $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $expedienteId]);
         return true;
@@ -302,7 +324,7 @@ function ia_aplicar_agenda_y_terminos(
         if ($a['fecha'] <= $hoy) continue; // solo lo que viene; nunca marca algo como celebrado
         $hora = $a['hora'] ? ' a las ' . $a['hora'] : '';
         if ($a['tipo'] !== 'otra' && in_array($a['tipo'], ETAPA_CALENDARIO_KEYS, true)) {
-            if (ia_aplicar_etapa_sugerida($pdo, $expId, $a['tipo'], $a['fecha'], null, $etapas, $usuarioLog, $origenLog)) {
+            if (ia_aplicar_etapa_sugerida($pdo, $expId, $a['tipo'], $a['fecha'], null, $etapas, $usuarioLog, $origenLog, null, $a['hora'])) {
                 $avisos[] = (ETAPA_LABELS[$a['tipo']] ?? $a['tipo']) . ' agendada: ' . $fmt($a['fecha']) . $hora;
             }
             continue;

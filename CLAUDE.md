@@ -308,6 +308,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Hora de audiencias (2-dic, OK del Lic., caso 628/2026):** la IA de acuerdos agendaba el día pero tiraba la hora. Ahora
+  `ia_aplicar_etapa_sugerida()` guarda la hora (columna `hora`, "Hora agendada"); si la etapa ya tenía esa fecha sin hora, la
+  completa; nunca cambia una hora ya puesta (si viene otra, `auditoria_ia_rechazo_*`). Prompt PARTE 4: hora en 24 h, sin adivinar.
+  Zip: `api/expediente_helpers.php` + `api/ia_helpers.php`; SQL dado para poner 09:30 al 628. Pendiente: confirmar subido.
 - **Revisar 2-dic (chat del 1-dic):** que a las 8:00 llegue el push de acuerdos (con el 628/2026 "LLEGÓ TARDE"); volver a correr el
   SQL de "escribieron/nuevos" para ver el 1-dic completo (si <50 nuevos/día = tráfico/lives); del Lic.: 824 prevención a mano
   (02-07-2026 si es ese acuerdo), 114 sentencia ¿21 o 22-sep?, 463 audiencia preliminar 12-ene-2027 10:00 en Agenda.

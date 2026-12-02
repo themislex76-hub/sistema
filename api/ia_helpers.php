@@ -5449,7 +5449,9 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         // admite hechos ya ocurridos. Esta parte es aparte: lo que el documento ORDENA a futuro.
         . 'PARTE 4 -- agenda y términos que el documento FIJA a futuro (esto es distinto de la PARTE 2): '
         . '(a) AUDIENCIAS: si el documento SEÑALA día (y en su caso hora) para una audiencia o diligencia, '
-        . 'repórtala con la fecha LITERAL que dice el documento. Tipo: "audiencia_preliminar", "audiencia_juicio", '
+        . 'repórtala con la fecha LITERAL que dice el documento y la HORA en formato de 24 horas HH:MM (ej. "NUEVE '
+        . 'HORAS CON TREINTA MINUTOS" = 09:30, "DIECISÉIS HORAS" = 16:00); si el documento no dice la hora o no es '
+        . 'clara, HORA: (ninguna) -- nunca la adivines. Tipo: "audiencia_preliminar", "audiencia_juicio", '
         . '"conciliacion_primer_citatorio" o "conciliacion_segundo_citatorio" SOLO si el documento la nombra así '
         . 'con claridad; cualquier otra audiencia o diligencia (ej. una audiencia de conciliación dentro del juicio, '
         . 'una inspección, un desahogo de prueba) va como "otra" con una descripción breve. '
