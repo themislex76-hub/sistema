@@ -842,5 +842,10 @@ caso('"te marca por WhatsApp": se frena', (ia_texto_error_fijo('El abogado te ma
 caso('"te llama a este mismo número": pasa', ia_texto_error_fijo('El Lic. Rubén te llama a este mismo número a las 3 pm.') === null);
 caso('"escríbenos por aquí" (sin llamada): pasa', ia_texto_error_fijo('Cualquier duda, aquí mismo nos escribes.') === null);
 
+caso('link de pago sin precio: se frena', (ia_candado_conversacion_2dic([$u('si, el de las 3')], 'Listo, te aparté el miércoles a las 3:00 pm. Paga aquí: https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=123', ['confirmar_horario_asesoria'])['clave'] ?? '') === 'link_sin_precio');
+caso('link de pago con $499: pasa', ia_candado_conversacion_2dic([$u('si, el de las 3')], 'Listo, te aparté el miércoles a las 3:00 pm. Son $499 y tienes 60 minutos: https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=123', ['confirmar_horario_asesoria']) === null);
+require_once __DIR__ . '/../api/citas_helpers.php';
+caso('apartado de 60 minutos', CITAS_HOLD_MINUTOS === 60);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

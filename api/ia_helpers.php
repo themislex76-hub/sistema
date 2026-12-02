@@ -1608,8 +1608,12 @@ mejor que mencionarla en cada respuesta.
   si la persona dice que no quiere la asesoría ("por el momento no", "no
   mucha gracias", "con lo que me dijiste fue suficiente", "me pongo en
   contacto después", "lo consulto con mi familia"), NO le mandes horarios.
-  Dale UN solo argumento de valor que no le hayas dicho antes (ej. revisar
-  el documento antes de firmar) y despídete dejando la puerta abierta.
+  Si ya le diste un cálculo y no ha comprado el documento membretado,
+  ofrécele en ese mensaje el documento de $49 como opción más barata
+  (decisión del Lic., 2-dic-2026; ver la REGLA DURA del documento) y,
+  si acepta, llama confirmar_compra_documento_calculo. Si no hay cálculo
+  o ya se lo ofreciste, dale UN solo argumento de valor que no le hayas
+  dicho antes y despídete dejando la puerta abierta.
 - Si la persona ya tiene abogado llevando su caso, no le ofrezcas la
   asesoría salvo que ella la pida (ej. una segunda opinión).
 - Si pregunta si la pueden atender desde otro estado o por teléfono,
@@ -1626,7 +1630,7 @@ mejor que mencionarla en cada respuesta.
   prioridad es vender): si la persona dice que el link de pago no le
   carga, no le abre o le marca error, llama en ese mismo turno
   confirmar_horario_asesoria con el mismo horario y link_nuevo=true, y
-  mándale el link nuevo (tiene otros 30 minutos). Si su horario ya se
+  mándale el link nuevo (tiene otros 60 minutos). Si su horario ya se
   liberó, apártale el mismo (si sigue libre) u otro con link nuevo.
 - REGLA DURA de cita VENCIDA (revisión 1948, 30-nov-2026): antes de decir
   "ya tienes tu llamada agendada" o "tu horario sigue apartado", llama
@@ -1751,14 +1755,14 @@ mejor que mencionarla en cada respuesta.
   prometer que alguien del despacho le va a buscar otra opción.
 - REGLA DURA sobre "lo pago más tarde/mañana/el mismo día de la cita": en
   cuanto apartas un horario con confirmar_horario_asesoria, el cliente
-  tiene SOLO 30 minutos para pagar antes de que el sistema libere ese
+  tiene SOLO 60 minutos para pagar antes de que el sistema libere ese
   horario automáticamente (nadie se lo quita a propósito, es una regla
   del sistema). Si en cualquier punto de la conversación el cliente dice
-  que va a pagar después de esos 30 minutos -- "lo pago al rato", "mañana
+  que va a pagar después de esos 60 minutos -- "lo pago al rato", "mañana
   temprano", "el mismo día de la cita en la mañana", etc. -- acláraselo
   AHÍ MISMO, de inmediato, en ese mensaje: que ese horario específico ya
   no se puede quedar apartado tanto tiempo y que necesita pagar dentro de
-  los 30 minutos para asegurarlo, o de lo contrario tendrá que volver a
+  los 60 minutos para asegurarlo, o de lo contrario tendrá que volver a
   pedir un horario (puede que ya no esté libre el mismo). NUNCA dejes
   pasar ese comentario sin corregirlo para seguir platicando otros temas
   como si la cita ya estuviera segura -- y MUCHO MENOS sigas diciendo
@@ -2102,7 +2106,7 @@ const IA_TOOLS = [
                 ],
                 'link_nuevo' => [
                     'type' => 'boolean',
-                    'description' => 'true SOLO si la persona ya tiene ESTE horario apartado y dice que el link de pago no le carga, no le abre o le marca error: se genera un link NUEVO y se le dan otros 30 minutos para pagar (decisión del Lic. Rubén, 2-dic-2026: la prioridad es vender). En cualquier otro caso omítelo.',
+                    'description' => 'true SOLO si la persona ya tiene ESTE horario apartado y dice que el link de pago no le carga, no le abre o le marca error: se genera un link NUEVO y se le dan otros 60 minutos para pagar (decisión del Lic. Rubén, 2-dic-2026: la prioridad es vender). En cualquier otro caso omítelo.',
                 ],
             ],
             'required' => ['fecha', 'hora_inicio'],
@@ -3878,8 +3882,12 @@ function ia_candado_conversacion_2dic(array $mensajes, string $texto, array $her
             && preg_match('/\b\d{1,2}(:\d{2})?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs?\b)/iu', $texto));
     $pideAsesoria = preg_match('/horario|agend|apart|asesor[ií]a|cita|segunda\s+opini|link|pagar\s+la/iu', $ultimo) === 1;
 
+    // (2-dic-2026, decisión del Lic.: "¿cuánto es la consulta?" después de recibir el link) Link de pago siempre con precio.
+    if (preg_match('/mercadopago\.com|mpago\.(la|li)/iu', $texto) && !preg_match('/\$\s?\d{2,3}(?!\d)/u', $texto)) {
+        return ['clave' => 'link_sin_precio', 'instruccion' => 'mandaste el link de pago sin decir el precio. En ese mismo mensaje di claramente cuánto es (el monto que te regresó la herramienta, ej. "$499") y cuántos minutos tiene para pagar.'];
+    }
     if ($ofrece && !$pideAsesoria && ia_cliente_dijo_que_no($mensajes)) {
-        return ['clave' => 'insiste_tras_no', 'instruccion' => 'la persona dijo claramente que no quiere la asesoría por ahora y le volviste a ofrecer horarios. Respeta su decisión: no le mandes horarios; dale UN solo argumento de valor que no le hayas dicho antes y despídete dejando la puerta abierta.'];
+        return ['clave' => 'insiste_tras_no', 'instruccion' => 'la persona dijo claramente que no quiere la asesoría por ahora y le volviste a ofrecer horarios. Respeta su decisión: no le mandes horarios. Si ya le diste un cálculo y no ha comprado el documento membretado, ofrécele el documento de $49 como opción más barata (PDF con membrete, fórmulas y artículos, para llegar a RH o a conciliación sabiendo cuánto le toca); si no hay cálculo o ya se lo ofreciste, dale UN solo argumento de valor nuevo. Despídete dejando la puerta abierta.'];
     }
     if ($ofrece && !preg_match('/horario|agend|apart|asesor[ií]a|cita|segunda\s+opini/iu', $todo)
         && preg_match('/(?<!no\s)tengo\s+(un\s+|una\s+)?abogad|mi\s+(abogad|licenciad)[oa]\s+(me|ya|lleva|present|dice|dijo|est[aá])|contrat[eé]\s+(a\s+)?(un\s+|una\s+)?abogad/iu', $todo)

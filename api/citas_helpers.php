@@ -10,7 +10,8 @@ declare(strict_types=1);
 // Minutos que se le da a un cliente para pagar antes de que el horario
 // que apartó se libere de nuevo — evita que un horario quede "atorado"
 // para siempre si alguien pide el link y nunca paga.
-const CITAS_HOLD_MINUTOS = 30;
+// (2-dic-2026, decisión del Lic.: muchos apartan a las 8-9 am y no alcanzan a pagar en 30 min) 60 minutos.
+const CITAS_HOLD_MINUTOS = 60;
 
 // Mínimo de horas de anticipación para poder apartar una cita, sin
 // importar si viene del flujo normal del bot o de un agendado manual --

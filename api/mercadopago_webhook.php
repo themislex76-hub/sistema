@@ -305,7 +305,7 @@ $citaYaPaso = strtotime($cita['fecha'] . ' ' . $cita['hora_inicio']) < time();
 
 // Bug real detectado en producción (nov-2026): el link de pago de
 // Mercado Pago dura hasta 2 días, pero el apartado del horario solo dura
-// CITAS_HOLD_MINUTOS (30 minutos) -- si alguien paga tarde, para una
+// CITAS_HOLD_MINUTOS (60 minutos desde el 2-dic-2026) -- si alguien paga tarde, para una
 // fecha que TODAVÍA no pasa, el horario que apartó ya pudo habérselo
 // quedado otra persona mientras tanto (confirmada o también apartada de
 // nuevo). Confirmar esta cita igual habría dejado dos citas distintas

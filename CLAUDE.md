@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (361 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (364 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -76,7 +76,7 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
 **Productos y precios**
 - Asesoría telefónica 1 h con el Lic. Rubén Buerhend: **$499**, siempre el precio vigente (nunca respetar
   $299/$399 viejos; explicar que subió en oct-2026). Disponibilidad L-V 11:00-18:00. Link de Mercado
-  Pago con 30 min para pagar. Solo tarjeta o saldo MP.
+  Pago con 60 min para pagar (desde 2-dic; `CITAS_HOLD_MINUTOS`). Solo tarjeta o saldo MP.
 - Documento membretado del cálculo: **$49**. Correcciones gratis 30 días a la misma persona
   (el bot escala y el abogado lo manda con `api/debug_enviar_pdf_calculo.php`; sin `&enviar=1` es
   vista previa; `&aguinaldo_dias=30` para aguinaldo pactado). Para OTRA persona, `para_otra_persona=true`.
@@ -331,6 +331,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **Llamada sin "WhatsApp" (2-dic, pedido del Lic.: la gente cree que es videollamada):** quitado "de WhatsApp" en confirmación de pago
   (`mercadopago_webhook.php`), recordatorio de 1 h (`cron_recordatorio_asesoria.php`), `debug_agendar_sin_pago.php` y prompt. La
   plantilla Meta `recordatorio_1_hora` no lo dice. + candado `[error_fijo:llamada_whatsapp]`. Zip SUBIDO 2-dic.
+- **Pago de la asesoría (2-dic, OK del Lic., tras revisar 32 apartados sin pago):** 10 no volvieron a escribir, 7 "ok/gracias",
+  4 sin dinero ese día, 2 confundidos ("¿es videollamada?", "¿cuánto es?"); 6 de 25 apartaron a las 8-9 am. Cambios: apartado de
+  **60 min** (`CITAS_HOLD_MINUTOS`, recordatorio a los 50), candado `[link_sin_precio]` (link de MP sin "$" no sale), y tras un "no" el bot
+  ofrece el **documento de $49** si hay cálculo (decisión del Lic.: segunda opción más barata). Zip: `api/ia_helpers.php`,
+  `api/citas_helpers.php`, `api/mercadopago_webhook.php`. Medir pagan/apartan (era 37%) y doc_49 por día (era ~0) a partir del 3-dic.
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL CORRIDO 2-dic, 3 filas); revisiones
   del 29/30-nov YA estaban atendidas; las 32 del 1-dic revisadas y atendidas (SQL dado 2-dic); NO quitar la cuenta Administrador del robot Edomex Tribunal.
