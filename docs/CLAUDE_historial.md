@@ -5062,3 +5062,18 @@ la sesión antes de revisar acuerdos de 296/388/463/501. El Lic. rechazó la lis
   firmes" primero; H "no tengo dinero" → preguntar el día; I recomendar UN horario; J no repetir la lista tras "yo le aviso"
   (el candado `[horarios_sin_agenda]` obligaba a repetirla); L rescisión por falta de pago: desde cuándo y 30 días (Art. 52).
 - Pendiente de criterio: 1942 (destajo con menos trabajo, ella se fue: el bot dio $123,892 como rescisión).
+
+## Chat del 2-dic-2026 (rama claude/elegant-clarke-4i0m4e)
+- Fusionadas todas las ramas (happy-noether ya traía todo).
+- Hora de audiencias (628/2026): `ia_aplicar_etapa_sugerida()` tiraba la hora de la PARTE 4. Ahora la guarda en `expediente_etapas.hora`,
+  completa la hora si la fecha ya estaba, nunca cambia una hora puesta (conflicto -> `auditoria_ia_rechazo_*`); prompt pide HH:MM 24 h.
+  Probado con SQLite simulando ON DUPLICATE KEY. SQL del 628 (09:30) corrido. Subido.
+- Caso 1942 (costurera a destajo, "se fue"): criterio del Lic. -> si no cumple 51/52: renunció = finiquito (prima solo 15+ años);
+  dejó de ir = despido justificado (finiquito + prima, Art. 162-III, condicional 47-X). El Lic. preguntó "¿ella renunció?": la
+  conversación (r.id 1942) salió truncada en phpMyAdmin y no se terminó de revisar (pedir "Textos completos" si se retoma).
+- Preguntas al abogado insertadas (claves lic_824_prevencion, lic_114_sentencia, lic_114_aviso_bomberos). Revisiones 29/30-nov ya
+  estaban atendidas; las 32 del 1-dic revisadas (12 reales) y marcadas atendidas.
+- Revisión 1-dic: falsas alarmas = cliente no contestó (2062, 2074, 2084, 2085, 2008), más cautela de tono (2076, 2079, 2082, 2092,
+  2098, 2099, 2065, 2071, 2075; el Lic. ya dijo que no), 2064 (cubierto por regla de finiquito), 2089 (link Netlify = acceso de regalo).
+- Link que no carga (1995): el Lic. cambió de opinión respecto al 1-dic: "dales 30 min extra, la prioridad son las ventas".
+- DonWeb panel (micuenta.donweb.com) dio error 521 el 2-dic: es del proveedor; el sistema siguió funcionando.

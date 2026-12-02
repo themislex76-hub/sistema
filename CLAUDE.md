@@ -43,7 +43,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
 - Ramas: `claude/hola-i5mb6q` ("sistema y bot completo", rama por defecto), `claude/labor-advisory-bot-tiktok-wqsmim`
   ("Bot"), `claude/magical-albattani-ephif7` ("chats"), `claude/vibrant-lamport-cn8qp1` ("negocio"), `claude/elegant-meitner-h834jh` ("revisión bot 28-nov", 29-nov),
   `claude/happy-noether-f2agbg` ("revisión bot 30-nov", 1-dic), `claude/hopeful-carson-ocy53z` ("cursos", promoción 28-nov), `claude/pensive-darwin-4v1l2a` ("búsqueda IA y sin movimiento",
-  29-nov; tiene fusionadas TODAS las ramas al 29-nov). `claude/sweet-cori-fo5r4a` ("robots Edomex, acuerdos del día, rechazos IA", 1-dic).
+  29-nov; tiene fusionadas TODAS las ramas al 29-nov). `claude/sweet-cori-fo5r4a` ("robots Edomex, acuerdos del día, rechazos IA", 1-dic). `claude/elegant-clarke-4i0m4e` ("revisión bot 1-dic, hora de audiencias, finiquito", 2-dic; tiene fusionadas TODAS las ramas al 2-dic).
   Una conversación nueva tendrá su propia rama.
 - Antes de empezar y **siempre antes de mandar `api/ia_helpers.php` o `assets/app.js`**:
   `git fetch origin` y fusiona las otras ramas (`git merge --no-commit --no-ff origin/<rama>`,
