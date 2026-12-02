@@ -342,7 +342,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (`WHATSAPP_MENSAJE_FUERA_HORARIO`; el texto viejo queda en `..._VIEJO` para reconocerlo). Los mensajes que mandamos PRIMERO siguen
   8:00-19:00 (`dentro_de_horario_atencion()`). "No es creíble contestar a las 2 am" (el Lic.). Estimado: +$5,500 a +$10,500 al mes.
   Medir en 2 semanas (~16-dic) con el SQL por hora (nuevos y pagaron por HOUR del primer mensaje); si no mejora, regresar a 8.
-  Zip: `api/whatsapp_helpers.php`, `api/whatsapp_procesar.php`, `api/cron_reanudar_horario.php`, `api/ia_helpers.php`.
+  Zip: `api/whatsapp_helpers.php`, `api/whatsapp_procesar.php`, `api/cron_reanudar_horario.php`, `api/ia_helpers.php` SUBIDOS 2-dic.
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL CORRIDO 2-dic, 3 filas); revisiones
   del 29/30-nov YA estaban atendidas; las 32 del 1-dic revisadas y atendidas (SQL dado 2-dic); NO quitar la cuenta Administrador del robot Edomex Tribunal.
