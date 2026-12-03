@@ -370,7 +370,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **Revisor afinado (3-dic, OK del Lic.: "es importante tener números para tomar decisiones"):** cada hallazgo guarda su `tipo` y su
   `gravedad` en orden fijo; ya no cuenta como legal: temas extra que el cliente no preguntó, tono seguro, equivalencias, ni problemas de venta.
   Revisión a mano del 2-dic: de 55 hallazgos "legales", ~18-20 conversaciones con error real (~15-17 por cada 100; vacaciones es el más común).
-  Zip `api/ia_helpers.php`. Medir desde el 3-dic con:
+  Zip `api/ia_helpers.php` SUBIDO 3-dic. 1a fila limpia = 3-dic (se revisa la madrugada del 4). Medir con:
   `SELECT fecha, COUNT(*) revisadas, SUM(hallazgos LIKE '%"tipo":"legal"%') legal, SUM(hallazgos LIKE '%"tipo":"legal","gravedad":"alta"%') legal_grave,
   SUM(hallazgos LIKE '%"tipo":"venta"%') venta FROM c1361311_exp.bot_revisiones WHERE fecha >= '2026-12-03' GROUP BY fecha;`
 - **MEDIR lunes 8 / martes 9-dic (acordado con el Lic.):** SQL de ventas por día (vieron_499, apartaron, pagaron, doc_49) del 1 al 9-dic vs
