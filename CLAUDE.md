@@ -359,7 +359,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   libre lo re-aparta (misma cita y link, otros 60 min) y si no ofrece 2 horarios (`citas_mensaje_rescate()` en citas_helpers.php,
   prefijo `CITAS_PREFIJO_RESCATE`); "Se liberó" solo con `bot_contesta_ahora()`. Excluye pagados/re-apartados/pausados/"no"/
   recordatorio de dinero/fuera de 24 h. PROBADO en MariaDB local 3-dic (re-apartado, horario pasado, ocupado, pagó después, dijo no,
-  pausado, 2a corrida sin repetir). Texto APROBADO por el Lic. 3-dic; zip entregado (cron + citas_helpers + ia_helpers). Falta confirmar subido.
+  pausado, 2a corrida sin repetir). Texto APROBADO por el Lic. 3-dic; zip (cron + citas_helpers + ia_helpers) SUBIDO 3-dic. Revisar `[rescate_9am]` en ia_debug.log y si pagan.
   Mismo zip: asesorías se venden hasta **1 hora antes** (decisión del Lic. 3-dic; antes 3 h): default de `citas_calcular_horarios_disponibles()` =
   `CITAS_ANTICIPACION_MINIMA_HORAS` (1); prompt: si el horario empieza en <2 h, pedir pagar en ese momento.
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
