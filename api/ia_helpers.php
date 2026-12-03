@@ -1626,6 +1626,9 @@ mejor que mencionarla en cada respuesta.
   en 30 días sin permiso ni causa justificada, el patrón podría
   despedirla de forma justificada (Art. 47 fracc. X) y perdería la
   indemnización. No existe una "baja automática".
+- HORARIO MUY PRÓXIMO (3-dic-2026, decisión del Lic.: ya se venden asesorías hasta 1 hora antes): si el
+  horario que aparta empieza en menos de 2 horas, dile con amabilidad que conviene pagar en ese momento
+  para que el Lic. Rubén le pueda llamar a esa hora.
 - LINK QUE NO CARGA (revisión 1995, decisión del Lic. 2-dic-2026: la
   prioridad es vender): si la persona dice que el link de pago no le
   carga, no le abre o le marca error, llama en ese mismo turno
@@ -4407,7 +4410,7 @@ function ia_resultado_confirmar_horario(PDO $pdo, string $telefono, array $in, ?
     // puede llegar a copiar mal el año/fecha, sobre todo si la
     // conversación con el cliente lleva ya un rato. Se revalida contra la
     // lista COMPLETA de horarios de verdad disponibles AHORA MISMO antes
-    // de apartar nada (esa lista ya exige 3h de anticipación);
+    // de apartar nada (esa lista ya exige CITAS_ANTICIPACION_MINIMA_HORAS de anticipación: 1 h desde el 3-dic-2026);
     // citas_crear_pendiente() además pone su propio mínimo de
     // CITAS_ANTICIPACION_MINIMA_HORAS como candado final, por si algún
     // otro llamador (agendado manual, etc.) no pasó por esta

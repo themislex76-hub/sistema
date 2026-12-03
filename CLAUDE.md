@@ -75,7 +75,7 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
 
 **Productos y precios**
 - Asesoría telefónica 1 h con el Lic. Rubén Buerhend: **$499**, siempre el precio vigente (nunca respetar
-  $299/$399 viejos; explicar que subió en oct-2026). Disponibilidad L-V 11:00-18:00. Link de Mercado
+  $299/$399 viejos; explicar que subió en oct-2026). Disponibilidad L-V 11:00-18:00; se vende hasta 1 h antes (3-dic). Link de Mercado
   Pago con 60 min para pagar (desde 2-dic; `CITAS_HOLD_MINUTOS`). Solo tarjeta o saldo MP.
 - Documento membretado del cálculo: **$49**. Correcciones gratis 30 días a la misma persona
   (el bot escala y el abogado lo manda con `api/debug_enviar_pdf_calculo.php`; sin `&enviar=1` es
@@ -353,13 +353,15 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Zip: `api/mercadopago_webhook.php`, `api/mercadopago_helpers.php`, `api/ia_helpers.php` SUBIDOS 3-dic. Revisar `[pago_rechazado_aviso]` en ia_debug.log y si los avisados pagan.
   Rechazos 1-nov a 3-dic: 11 personas (52 intentos), 7 pagaron al final, 4 perdidas (~$2,000): fondos 3, CVV 2 (16 intentos),
   fecha 1, high_risk 1 (8), tarjeta no activada 1 (8), límite 1, other 1, revisión manual 1. Repiten la MISMA tarjeta muchas veces.
-- **Rescate 9 am de apartados sin pago (3-dic, EN CURSO, falta OK del Lic. al texto; NO entregado):** los seguimientos de la
+- **Rescate 9 am de apartados sin pago (3-dic, OK del Lic.):** los seguimientos de la
   calculadora saltan a quien apartó, así que quien apartó y no pagó solo recibía "Se liberó el horario" (incluso de madrugada).
   Hecho en código (rama): `cron_recordatorio_pago_pendiente.php` a las 9 am, una vez, a quien apartó AYER y no pagó: si su horario sigue
   libre lo re-aparta (misma cita y link, otros 60 min) y si no ofrece 2 horarios (`citas_mensaje_rescate()` en citas_helpers.php,
   prefijo `CITAS_PREFIJO_RESCATE`); "Se liberó" solo con `bot_contesta_ahora()`. Excluye pagados/re-apartados/pausados/"no"/
   recordatorio de dinero/fuera de 24 h. PROBADO en MariaDB local 3-dic (re-apartado, horario pasado, ocupado, pagó después, dijo no,
-  pausado, 2a corrida sin repetir). Falta solo el OK del Lic. al texto para mandar zip (cron + citas_helpers + ia_helpers).
+  pausado, 2a corrida sin repetir). Texto APROBADO por el Lic. 3-dic; zip entregado (cron + citas_helpers + ia_helpers). Falta confirmar subido.
+  Mismo zip: asesorías se venden hasta **1 hora antes** (decisión del Lic. 3-dic; antes 3 h): default de `citas_calcular_horarios_disponibles()` =
+  `CITAS_ANTICIPACION_MINIMA_HORAS` (1); prompt: si el horario empieza en <2 h, pedir pagar en ese momento.
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
   (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
   Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,

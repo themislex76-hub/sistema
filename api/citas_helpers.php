@@ -67,7 +67,8 @@ function citas_expirar_pendientes_vencidas(PDO $pdo): void
  * momento de confirmar (ver citas_crear_pendiente).
  * Devuelve un arreglo de ['fecha'=>'Y-m-d', 'hora_inicio'=>'H:i', 'hora_fin'=>'H:i', 'texto'=>'lunes 10 de agosto, 9:00 am'].
  */
-function citas_calcular_horarios_disponibles(PDO $pdo, int $diasAdelante = 12, int $maxOpciones = 5, int $anticipacionMinimaHoras = 3): array
+// (3-dic-2026, decisión del Lic.: "que se puedan vender asesorías una hora antes, tres horas es mucho") Antes 3 h.
+function citas_calcular_horarios_disponibles(PDO $pdo, int $diasAdelante = 12, int $maxOpciones = 5, int $anticipacionMinimaHoras = CITAS_ANTICIPACION_MINIMA_HORAS): array
 {
     citas_expirar_pendientes_vencidas($pdo);
 
