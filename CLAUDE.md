@@ -94,6 +94,10 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   equivocado de Netlify); también en el archivo del servidor. Nunca ponerlos en el repo. Apagar: `CURSOS_PROMO_REGALO_ACTIVA = false`
   en `mercadopago_helpers.php`. Prueba de 3 semanas: si pagan menos de 6 de cada 10 que reciben link,
   cambiar al paquete de los 3 a $399 (idea del Lic., commit 9c76331 como borrador).
+- **Curso Procesal (Netlify thriving-madeleine, 3-dic, decisión del Lic.):** su `index.html` ya NO verifica el pago: abre con CUALQUIER
+  `?llave=` o `?payment_id=` y lo recuerda en localStorage (arreglo porque nadie podía entrar). Así se queda: prioridad = que ningún
+  cliente pierda acceso; la página no la ve el público (solo llega quien recibe el link). NO ponerle verificación sin el Lic.
+  Su portada dice "+20 Formatos" y "2025" (el bot dice que Procesal no trae formatos): pendiente si se corrige.
 - El despacho SÍ asesora empresas/patrones.
 
 **Criterios del despacho ya decididos (no reabrir sin el Lic.)**
