@@ -351,6 +351,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   al cliente "Tu banco no aceptó el pago de tu asesoría ($499): <motivo>" (`mp_motivo_rechazo_texto()`, mercadopago_helpers.php), reinicia
   `creado_en` (otros 60 min, mismo horario) y reenvía el mismo link. 1 vez cada 10 min, máx. 3 intentos; log `[pago_rechazado_aviso]`.
   Zip: `api/mercadopago_webhook.php`, `api/mercadopago_helpers.php`, `api/ia_helpers.php`. Pendiente: confirmar subido.
+  Rechazos 1-nov a 3-dic: 11 personas (52 intentos), 7 pagaron al final, 4 perdidas (~$2,000): fondos 3, CVV 2 (16 intentos),
+  fecha 1, high_risk 1 (8), tarjeta no activada 1 (8), límite 1, other 1, revisión manual 1. Repiten la MISMA tarjeta muchas veces.
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
   (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
   Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,

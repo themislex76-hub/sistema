@@ -729,6 +729,7 @@ function mp_motivo_rechazo_texto(string $detalle): string
         'cc_rejected_high_risk' => 'el sistema de seguridad no lo aceptó con esa tarjeta',
         'cc_rejected_duplicated_payment' => 'parece un pago repetido',
         'cc_rejected_blacklist' => 'el sistema de seguridad no lo aceptó con esa tarjeta',
+        'cc_amount_rate_limit_exceeded' => 'la tarjeta llegó a su límite de compras por ahora',
     ];
     return $mapa[$detalle] ?? 'tu banco no lo aceptó';
 }
