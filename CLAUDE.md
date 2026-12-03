@@ -324,8 +324,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   casos 5215537028074 (se le liberó MIENTRAS mandaba sus datos) y 5213339470383 (dos "se liberó"). `citas_expirar_pendientes_vencidas()`
   no libera si la persona escribió en los últimos 30 min (`CITAS_GRACIA_ACTIVO_MINUTOS`; el link de MP dura 2 días); "te quedan 10 min"
   solo tras 20 min callado; "Se liberó" se mide desde el vencimiento real (`citas_momento_vencimiento()`) y una vez cada 24 h por persona.
-  NO se hizo (B, rechazado): aceptar "pago un día antes". Probado en MariaDB local. Zip: `api/citas_helpers.php`,
-  `api/cron_recordatorio_pago_pendiente.php`. Escribirle a mano al 5215527279297 (cita 1307, 8 intentos con CVV mal).
+  NO se hizo (B, rechazado): aceptar "pago un día antes". Probado en MariaDB local. Zip SUBIDO 3-dic (`api/citas_helpers.php`,
+  `api/cron_recordatorio_pago_pendiente.php`). Medir: de los que apartan de noche, ¿cuántos pagan? (era 1 de 19).
+  3-dic tarde: caída momentánea del hosting (login "No se pudo conectar", panel Ferozo colgado); volvió sola. Escribirle a mano al 5215527279297 (cita 1307, 8 intentos con CVV mal).
 - **Hora en la Agenda (3-dic, OK del Lic.):** pagos programados y pendientes/términos llevan "Hora (opcional)" (`hora_valida_o_null()`
   en expediente_helpers.php). Calendario: primero lo de "todo el día" (ficha con contorno, sin barra) y luego lo que tiene hora, en orden.
   La IA solo pone hora si el acuerdo la dice (audiencias "otra" guardadas como pendiente ya llevan su hora). 082 corrida y zip SUBIDO 3-dic
