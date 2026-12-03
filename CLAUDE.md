@@ -343,7 +343,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   8:00-19:00 (`dentro_de_horario_atencion()`). "No es creíble contestar a las 2 am" (el Lic.). Estimado: +$5,500 a +$10,500 al mes.
   Medir en 2 semanas (~16-dic) con el SQL por hora (nuevos y pagaron por HOUR del primer mensaje); si no mejora, regresar a 8.
   Zip: `api/whatsapp_helpers.php`, `api/whatsapp_procesar.php`, `api/cron_reanudar_horario.php`, `api/ia_helpers.php` SUBIDOS 2-dic.
-  OJO (3-dic): en Ferozo `cron_reanudar_horario.php` estaba programado a las 8; se pidió al Lic. cambiar la hora a 7 (o rango que empiece en 7). Confirmar.
+  Ferozo (3-dic, captura): `cron_reanudar_horario.php` corre */15 a TODAS las horas -> no hay que cambiar nada. 1a noche (2-dic):
+  182 nuevos de 8 pm a 12 am, 182 contestados en <10 min, 13 apartaron, 1 pagó esa noche; revisar si pagan los otros 12.
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
   (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
   Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,
