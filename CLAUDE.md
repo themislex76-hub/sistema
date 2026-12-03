@@ -402,7 +402,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   inventó "por seguridad el link solo..."); (2) código de herramienta como texto (`<invoke ...>` le llegó a un cliente) → candado `[codigo_herramienta]`
   + filtro final `[codigo_herramienta_quitado]`; (3) `programar_recordatorio_pago` suelta EN SILENCIO el apartado pendiente (estado `cancelada`, log
   `[apartado_soltado_por_recordatorio]`; si paga ese link igual se confirma); (4) "te quedan 10 min" no sale de 12 a 7, el rescate de las 9 incluye lo
-  apartado hasta las 7 am y no se le encima a quien escribió en las últimas 2 h. Zip: `api/ia_helpers.php`, `api/cron_recordatorio_pago_pendiente.php`.
+  apartado hasta las 7 am y no se le encima a quien escribió en las últimas 2 h. Zip `api/ia_helpers.php` + `api/cron_recordatorio_pago_pendiente.php` SUBIDO 3-dic. Revisar ~5-dic `[link_otra_persona]`,
+  `[codigo_herramienta]`, `[apartado_soltado_por_recordatorio]` y `[rescate_9am]` en ia_debug.log.
   **SPEI/OXXO siguen APAGADOS (decisión del Lic.):** la gente transfería mal, quedaba pendiente y reclamaban que se les agendara. 3 de 7 no pudieron
   pagar con tarjeta (Banorte sin vigencia, banco bloquea, "no me permite"). Investigado 3-dic: SPEI tarda hasta 2 h hábiles; el pendiente era porque el cliente no terminaba la transferencia y presionaba con la
   pantalla. Recomendado y aceptado: NO prender SPEI. Propuesta "meter saldo a su Mercado Pago y pagar con saldo": el Lic. dijo NO (no reproponer).
