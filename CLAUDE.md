@@ -353,6 +353,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Zip: `api/mercadopago_webhook.php`, `api/mercadopago_helpers.php`, `api/ia_helpers.php` SUBIDOS 3-dic. Revisar `[pago_rechazado_aviso]` en ia_debug.log y si los avisados pagan.
   Rechazos 1-nov a 3-dic: 11 personas (52 intentos), 7 pagaron al final, 4 perdidas (~$2,000): fondos 3, CVV 2 (16 intentos),
   fecha 1, high_risk 1 (8), tarjeta no activada 1 (8), límite 1, other 1, revisión manual 1. Repiten la MISMA tarjeta muchas veces.
+- **Rescate 9 am de apartados sin pago (3-dic, EN CURSO, falta OK del Lic. al texto; NO entregado):** los seguimientos de la
+  calculadora saltan a quien apartó, así que quien apartó y no pagó solo recibía "Se liberó el horario" (incluso de madrugada).
+  Hecho en código (rama): `cron_recordatorio_pago_pendiente.php` a las 9 am, una vez, a quien apartó AYER y no pagó: si su horario sigue
+  libre lo re-aparta (misma cita y link, otros 60 min) y si no ofrece 2 horarios (`citas_mensaje_rescate()` en citas_helpers.php,
+  prefijo `CITAS_PREFIJO_RESCATE`); "Se liberó" solo con `bot_contesta_ahora()`. Excluye pagados/re-apartados/pausados/"no"/
+  recordatorio de dinero/fuera de 24 h. Probar en MariaDB local antes de mandar zip (cron + citas_helpers + ia_helpers).
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
   (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
   Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,

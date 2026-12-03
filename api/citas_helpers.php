@@ -282,3 +282,21 @@ function citas_crear_pendiente(PDO $pdo, string $telefono, string $fecha, string
         throw $e;
     }
 }
+
+// (3-dic-2026, decisión del Lic.) Rescate a las 9 am de quien apartó AYER y no pagó. El Lic. pidió que sea
+// "muy amable y cálida, que no sientan que les estamos vendiendo". Texto mostrado al Lic. 3-dic (pendiente su OK).
+const CITAS_PREFIJO_RESCATE = '¡Buenos días! 😊 Vi que ayer ya no alcanzaste a completar tu pago';
+function citas_mensaje_rescate(?string $horarioTexto, ?string $link, float $monto, array $alternativas): ?string
+{
+    $costo = '$' . number_format($monto > 0 ? $monto : 499, 0);
+    if ($horarioTexto !== null && $link) {
+        return CITAS_PREFIJO_RESCATE . ', no te preocupes, a veces pasa. Para que no te quedes sin tu asesoría, te guardé tu lugar con el Lic. Rubén Buerhend para el '
+            . $horarioTexto . '. Si todavía te interesa, aquí puedes confirmarla (el costo es de ' . $costo . ') y te la tengo apartada una hora: '
+            . $link . '. Y si ese horario ya no te queda, con toda confianza dime y te busco otro que te acomode mejor.';
+    }
+    $alts = array_values(array_slice($alternativas, 0, 2));
+    if (!$alts) return null;
+    $lista = count($alts) === 2 ? 'el ' . $alts[0] . ' o el ' . $alts[1] : 'el ' . $alts[0];
+    return CITAS_PREFIJO_RESCATE . ', no te preocupes, a veces pasa. Si todavía quieres platicar tu caso con el Lic. Rubén Buerhend, tengo lugar '
+        . $lista . '. Dime cuál te acomoda y te lo guardo.';
+}

@@ -123,6 +123,10 @@ $stmtEscribio = $pdo->prepare(
      WHERE telefono = :t AND direccion = 'entrante' AND creado_en >= :v"
 );
 $vistos = [];
+if (!bot_contesta_ahora()) {
+    // (3-dic-2026, decisión del Lic.) De 12 a 7 no le escribimos a nadie; lo vencido de madrugada lo cubre el rescate de las 9.
+    $liberadas = [];
+}
 foreach ($liberadas as $cita) {
     $tel = (string)$cita['telefono'];
     if (isset($vistos[$tel])) continue;
@@ -250,3 +254,88 @@ foreach ($recordatorios as $r) {
     }
 }
 echo "Recordatorios 'el día que tenga el dinero': $recEnviados enviado(s), $recOmitidos omitido(s), $recFallidos fallido(s).\n";
+
+// ---------------------------------------------------------------------
+// (3-dic-2026, decisión del Lic.: "la prioridad es vender") RESCATE de las 9 am: a quien apartó AYER y no
+// pagó (la 1a noche con el bot en el live: 13 apartaron, 1 pagó). Antes solo recibía UNA vez "Se liberó el
+// horario" y los seguimientos de la calculadora lo saltaban por haber apartado. Si su horario sigue libre y
+// en el futuro, se le vuelve a apartar (misma cita, mismo link, otros CITAS_HOLD_MINUTOS); si no, se le
+// ofrecen 2 horarios reales. Una vez por persona. No a quien ya pagó, volvió a apartar, está pausado, dijo
+// que no, tiene recordatorio de "el día que tenga el dinero" o está fuera de la ventana de 24 h.
+// ---------------------------------------------------------------------
+if ((int)date('G') === 9) {
+    require_once __DIR__ . '/ia_helpers.php';
+    $stmtRes = $pdo->query(
+        "SELECT * FROM citas_asesoria
+         WHERE estado = 'expirada' AND link_pago IS NOT NULL
+           AND creado_en >= CURDATE() - INTERVAL 1 DAY AND creado_en < CURDATE()
+         ORDER BY creado_en DESC"
+    );
+    $resEnviados = 0; $resOmitidos = 0; $resVistos = [];
+    $stmtDespues = $pdo->prepare(
+        "SELECT COUNT(*) FROM citas_asesoria WHERE telefono = :t AND id <> :id
+           AND (creado_en > :c OR (estado = 'confirmada' AND fecha >= CURDATE()))"
+    );
+    $stmtYaRes = $pdo->prepare(
+        "SELECT COUNT(*) FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'saliente' AND texto LIKE :p AND creado_en >= :c"
+    );
+    $stmtUlt = $pdo->prepare("SELECT texto FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'entrante' ORDER BY id DESC LIMIT 1");
+    $stmtOcup = $pdo->prepare(
+        "SELECT 1 FROM citas_asesoria WHERE usuario_id = :u AND fecha = :f AND hora_inicio = :h AND id <> :id
+           AND estado IN ('confirmada', 'pendiente_pago') LIMIT 1"
+    );
+    foreach ($stmtRes->fetchAll() as $cita) {
+        $tel = (string)$cita['telefono'];
+        if (isset($resVistos[$tel])) continue;
+        $resVistos[$tel] = true;
+        $stmtDespues->execute([':t' => $tel, ':id' => $cita['id'], ':c' => $cita['creado_en']]);
+        if ((int)$stmtDespues->fetchColumn() > 0) { $resOmitidos++; continue; }
+        $stmtYaRes->execute([':t' => $tel, ':p' => CITAS_PREFIJO_RESCATE . '%', ':c' => $cita['creado_en']]);
+        if ((int)$stmtYaRes->fetchColumn() > 0) { $resOmitidos++; continue; }
+        $stmtPausado->execute([':t' => $tel]);
+        $p = $stmtPausado->fetch();
+        if ($p && (int)$p['pausado_bot'] === 1) { $resOmitidos++; continue; }
+        $stmtUlt->execute([':t' => $tel]);
+        $ult = (string)($stmtUlt->fetchColumn() ?: '');
+        if (ia_cliente_dijo_que_no([['role' => 'user', 'content' => $ult]])) { $resOmitidos++; continue; }
+        try {
+            $rp = $pdo->prepare("SELECT COUNT(*) FROM recordatorios_pago_cliente WHERE telefono = :t AND estado = 'pendiente'");
+            $rp->execute([':t' => $tel]);
+            if ((int)$rp->fetchColumn() > 0) { $resOmitidos++; continue; }
+        } catch (Throwable $e) { /* sin migración 081: se sigue */ }
+        if (!whatsapp_dentro_ventana_24h($pdo, $tel)) { $resOmitidos++; continue; }
+
+        // ¿Su mismo horario sigue libre y en el futuro (con la anticipación mínima)?
+        $horario = null;
+        $inicio = strtotime($cita['fecha'] . ' ' . $cita['hora_inicio']);
+        if ($inicio > time() + CITAS_ANTICIPACION_MINIMA_HORAS * 3600) {
+            $stmtOcup->execute([':u' => $cita['usuario_id'], ':f' => $cita['fecha'], ':h' => $cita['hora_inicio'], ':id' => $cita['id']]);
+            if (!$stmtOcup->fetchColumn()) {
+                $upd = $pdo->prepare(
+                    "UPDATE citas_asesoria SET estado = 'pendiente_pago', creado_en = NOW(), recordatorio_pago_enviado = 0
+                     WHERE id = :id AND estado = 'expirada'"
+                );
+                try {
+                    $upd->execute([':id' => $cita['id']]);
+                    if ($upd->rowCount() === 1) $horario = citas_formatear_fecha_hora((string)$cita['fecha'], substr((string)$cita['hora_inicio'], 0, 5));
+                } catch (Throwable $e) { $horario = null; }
+            }
+        }
+        $alts = [];
+        if ($horario === null) {
+            foreach (citas_calcular_horarios_disponibles($pdo, 12, 2) as $h) $alts[] = $h['texto'];
+        }
+        $mensaje = citas_mensaje_rescate($horario, $horario !== null ? (string)$cita['link_pago'] : null, (float)($cita['monto'] ?? 0), $alts);
+        if ($mensaje === null) { $resOmitidos++; continue; }
+        if (whatsapp_enviar($tel, $mensaje)) {
+            $resEnviados++;
+            $pdo->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'ia')")
+                ->execute([':t' => $tel, ':texto' => $mensaje]);
+            file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [rescate_9am] tel=$tel cita={$cita['id']} " . ($horario !== null ? 'reapartado' : 'horarios') . "\n", FILE_APPEND);
+        } elseif ($horario !== null) {
+            $pdo->prepare("UPDATE citas_asesoria SET estado = 'expirada' WHERE id = :id AND estado = 'pendiente_pago'")->execute([':id' => $cita['id']]);
+        }
+    }
+    echo "Rescate 9 am: $resEnviados enviado(s), $resOmitidos omitido(s).\n";
+}
+
