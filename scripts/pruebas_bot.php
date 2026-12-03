@@ -859,5 +859,27 @@ caso('rescate 9 am: dos horarios del mismo día se juntan', str_contains((string
 caso('rescate 9 am: sin horarios no se manda nada', citas_mensaje_rescate(null, null, 499, []) === null);
 caso('rescate 9 am = mensaje automático', ia_es_mensaje_automatico((string)citas_mensaje_rescate(null, null, 499, ['jueves 3 de diciembre, 11:00 am'])));
 
+// (3-dic-2026) revisión del 2-dic
+$mie = new DateTimeImmutable('2026-12-02 23:39:00');
+$lista = 'Tengo lugar mañana jueves a las 11:00 am, a las 4:00 pm o el viernes a las 12:00 pm. ¿Cuál te acomoda mejor?';
+caso('escogió "la de las 4" y le pregunta "¿te lo aparto?": se frena', (ia_candado_conversacion_3dic([$b($lista), $u('la de las 4')], 'Perfecto, la de las 4:00 pm. ¿Te lo aparto y te mando el link?', [], null, $mie)['clave'] ?? '') === 'eligio_sin_apartar');
+caso('escogió y se apartó con la herramienta: pasa', ia_candado_conversacion_3dic([$b($lista), $u('la de las 4')], 'Listo, te aparté mañana jueves a las 4:00 pm. El costo es de $499: https://mpago.la/x', ['confirmar_horario_asesoria'], null, $mie) === null);
+caso('dijo "sí" y le da horarios a escoger: pasa', ia_candado_conversacion_3dic([$u('Sí, por favor')], $lista, ['ofrecer_horarios_asesoria'], null, $mie) === null);
+caso('2150: "hoy jueves" escrito el miércoles en la noche: se frena', (ia_candado_conversacion_3dic([$u('si')], 'Tengo disponible hoy jueves a las 11:00 am o a las 2:00 pm. ¿Cuál te acomoda?', [], null, $mie)['clave'] ?? '') === 'hoy_equivocado');
+caso('"hoy a las 11" de noche: se frena', ia_texto_dia_relativo_equivocado('Tengo horario disponible hoy a las 11:00 am.', $mie) !== null);
+caso('"mañana jueves" el miércoles: pasa', ia_texto_dia_relativo_equivocado($lista, $mie) === null);
+caso('"mañana viernes" el miércoles: se frena', ia_texto_dia_relativo_equivocado('Tengo lugar mañana viernes a las 11:00 am.', $mie) !== null);
+caso('"hoy miércoles a las 4" a mediodía del miércoles: pasa', ia_texto_dia_relativo_equivocado('Tengo horario hoy miércoles a las 4:00 pm.', new DateTimeImmutable('2026-12-02 12:00:00')) === null);
+caso('"quedó listo tu horario" sin cita: lo detecta', ia_texto_dice_cita_apartada('Ya quedó listo tu horario del lunes a las 11:00 am.'));
+caso('"te dejo el horario apartado": lo detecta', ia_texto_dice_cita_apartada('Te dejo el horario apartado para el viernes.'));
+caso('"¿te lo aparto?": no lo confunde con apartado', !ia_texto_dice_cita_apartada('¿Te lo aparto y te mando el link?'));
+caso('pregunta vacaciones anteriores y da total: se frena', (ia_candado_conversacion_3dic([$u('me corrieron')], "Aguinaldo: \$2,000\nVacaciones: \$1,500\nTotal estimado: \$30,000\n¿Tomaste completas tus vacaciones de años anteriores?", ['calcular_estimado_liquidacion'], null, $mie)['clave'] ?? '') === 'vacaciones_pregunta_con_total');
+caso('pregunta vacaciones sin total: pasa', ia_candado_conversacion_3dic([$u('me corrieron')], '¿Tomaste completas tus vacaciones de años anteriores? Con eso te doy la cifra completa.', [], null, $mie) === null);
+caso('2208: "me deben 32 días de vacaciones" -> 32', ia_cliente_dias_vacaciones_pendientes([$u('me deben 32 días de vacaciones')]) === 32);
+caso('"tengo derecho a 12 días de vacaciones" no cuenta', ia_cliente_dias_vacaciones_pendientes([$u('tengo derecho a 12 días de vacaciones al año')]) === null);
+$calc2181 = ['modo' => 'despido', 'aguinaldo_monto' => 2000, 'vacaciones_monto' => 1500, 'prima_vacacional_monto' => 375, 'prima_antiguedad_monto' => 3470, 'indemnizacion_90_dias_monto' => 27000, 'indemnizacion_20_dias_monto' => 0];
+caso('2181: total sin la prima de antigüedad: se frena', (ia_candado_conversacion_3dic([$u('me corrieron')], "Indemnización de 3 meses: \$27,000\nAguinaldo: \$2,000\nVacaciones: \$1,500\nPrima vacacional: \$375\nTotal: \$30,875", ['calcular_estimado_liquidacion'], $calc2181, $mie)['clave'] ?? '') === 'concepto_omitido');
+caso('total con todos los conceptos: pasa', ia_candado_conversacion_3dic([$u('me corrieron')], "Indemnización de 3 meses: \$27,000\nAguinaldo: \$2,000\nVacaciones: \$1,500\nPrima vacacional: \$375\nPrima de antigüedad: \$3,470\nTotal: \$34,345", ['calcular_estimado_liquidacion'], $calc2181, $mie) === null);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

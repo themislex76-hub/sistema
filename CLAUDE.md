@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (372 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (389 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -362,6 +362,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   pausado, 2a corrida sin repetir). Texto APROBADO por el Lic. 3-dic; zip (cron + citas_helpers + ia_helpers) SUBIDO 3-dic. Revisar `[rescate_9am]` en ia_debug.log y si pagan.
   Mismo zip: asesorías se venden hasta **1 hora antes** (decisión del Lic. 3-dic; antes 3 h): default de `citas_calcular_horarios_disponibles()` =
   `CITAS_ANTICIPACION_MINIMA_HORAS` (1); prompt: si el horario empieza en <2 h, pedir pagar en ese momento.
+- **Bot, revisión del 2-dic (3-dic, OK del Lic.):** al "sí" el bot da 2-3 horarios A ESCOGER (decisión del Lic.: apartar uno que no pidió
+  es invasivo; reemplaza la regla del 30-nov de "recomendar UNO"); cuando escoge, aparta y manda link sin volver a preguntar. Candados
+  `ia_candado_conversacion_3dic()`: `[eligio_sin_apartar]`, `[hoy_equivocado]` ("hoy jueves" el miércoles de noche), `[vacaciones_pregunta_con_total]`,
+  `[concepto_omitido]` (concepto de la calculadora con monto fuera del mensaje); `[cita_vencida]` ahora atrapa "quedó listo tu horario" y
+  "te dejo apartado"; aviso si el cliente dijo "me deben N días de vacaciones" y se pasó 0. Zip `api/ia_helpers.php`. Revisar esas etiquetas ~6-dic.
 - **MEDIR lunes 8 / martes 9-dic (acordado con el Lic.):** SQL de ventas por día (vieron_499, apartaron, pagaron, doc_49) del 1 al 9-dic vs
   semana anterior; SQL por hora del primer mensaje (nuevos / apartaron / pagaron, noche vs día); `[rescate_9am]`, `[pago_rechazado_aviso]`,
   `[link_nuevo]` en ia_debug.log y si esos pagaron; cursos de noche (compras_curso HOUR>=20). Decirle al Lic. con números si mejoró.

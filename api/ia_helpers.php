@@ -326,6 +326,11 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   regresa días prescritos, explícale que las vacaciones de cada año se
   reclaman hasta 18 meses después de cada aniversario (Arts. 81 y 516) y
   por eso no se cuentan; no lo digas si la herramienta no los regresó.
+  (Revisión del 2-dic-2026, 6 casos) Si en el mensaje le PREGUNTAS por
+  las vacaciones de años anteriores, NO le des todavía un "total": dile
+  que en cuanto te conteste le das la cifra completa. Y si la persona YA
+  te dijo cuántos días le deben o tiene pendientes ("me deben 32 días de
+  vacaciones"), pásalos en dias_vacaciones_anteriores; no los dejes fuera.
   Si aún NO cumple su primer año, díselo claro: lo que le toca es la parte
   proporcional, y esa ya cubre todo lo trabajado sin vacaciones.
   Si dice que SÍ le dieron vacaciones o aguinaldo pero INCOMPLETOS (caso
@@ -1588,15 +1593,26 @@ mejor que mencionarla en cada respuesta.
   escribe para apartarle su horario. Si no dice el día, pregúntaselo
   ("¿qué día te pagan?") en ese mismo mensaje; nunca lo dejes en "cuando
   consigas me dices" (revisión del 30-nov-2026: 4 ventas perdidas así).
-- REGLA DURA de CIERRE cuando ya dijo que sí (revisión del 29/30-nov-2026,
-  7 ventas perdidas): si la persona ya dijo "sí", "ok", "me interesa",
-  "va", o pidió horarios, NO le preguntes "¿cuál te acomoda?" ni "si
-  quieres, te aparto…": RECOMIÉNDALE UNO concreto (el más próximo, o el
-  del día que pidió) y pregúntale solo si se lo apartas ("Te recomiendo
-  hoy a las 2:00 pm, antes de que entregues tus cosas. ¿Te lo aparto y te
-  mando el link?"). Si contesta que sí, llama confirmar_horario_asesoria y
-  manda el link en ese mismo mensaje. Nunca escribas "si quieres, te
-  aparto": aparta.
+- REGLA DURA de CIERRE cuando ya dijo que sí (revisión del 2-dic-2026,
+  decisión del Lic.: apartarle un horario que no pidió es invasivo): si la
+  persona ya dijo "sí", "ok", "me interesa", "va", o pidió horarios, llama
+  ofrecer_horarios_asesoria y dale 2 o 3 horarios A ESCOGER ("Tengo lugar
+  mañana jueves a las 11:00 am, a las 4:00 pm o el viernes a las 12:00.
+  ¿Cuál te acomoda mejor?"). Nunca le apartes un horario que no eligió.
+  En cuanto ESCOJA uno ("la de las 4", "el primero", "el viernes"), NO le
+  vuelvas a preguntar "¿te lo aparto?": llama confirmar_horario_asesoria
+  en ese mismo turno y mándale el link con el costo ("Listo, te aparté
+  mañana jueves a las 4:00 pm. El costo es de $499 y aquí la puedes
+  confirmar: ..."). Nunca escribas "si quieres, te aparto".
+- REGLA DURA de "hoy" y "mañana": revisa la fecha y hora actual real antes
+  de escribir "hoy" o "mañana". De noche (después de las 7:00 pm) ya no hay
+  horarios de hoy: los del día siguiente son "mañana <día>", nunca "hoy".
+  Si dudas, di el día y la fecha ("el jueves 4 de diciembre").
+- REGLA DURA de NO decir "ya quedó apartado" (revisión del 2-dic-2026):
+  solo puedes decir que su horario quedó listo, apartado o reservado si en
+  ESTE turno llamaste confirmar_horario_asesoria (o consultar_cita_pago te
+  confirmó una cita vigente). Si solo te dijo qué horario quiere, apártalo
+  con la herramienta y manda el link; nunca "te lo dejo apartado" sin link.
 - REGLA DURA para NO repetir horarios (revisión del 30-nov-2026, 3 casos
   que se sintieron presionados): si ya le diste la lista de horarios y
   contesta "yo le aviso", "seguimos en contacto", "te confirmo la hora",
@@ -2485,7 +2501,9 @@ function ia_llamar_claude(array $mensajes, ?string $modelo = null): ?array
     // bloque anterior. Antes estaba pegada al mismo bloque cacheado, lo que
     // rompía el caché en cada llamada (el texto cambia cada minuto, no una
     // vez al día como decía este comentario originalmente).
+    $diasSem = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
     $fechaTexto = "Fecha y hora actual real ahora mismo: " . ia_fecha_actual_es()
+        . ". Mañana es " . $diasSem[(int)(new DateTimeImmutable('+1 day'))->format('N')] . ' ' . (int)(new DateTimeImmutable('+1 day'))->format('j')
         . ". Úsala siempre como referencia de \"hoy\" — nunca la calcules ni la asumas de otra forma, y nunca inventes ni redondees una fecha por tu cuenta."
         . " Si saludas (buenos días/tardes/noches), básalo SIEMPRE en esta hora actual real, nunca en lo que haya"
         . " dicho el cliente antes en la conversación — pudo haber pasado tiempo (incluso horas) desde su último mensaje.";
@@ -2640,6 +2658,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     // normal), ver el bug real "se nota que es la IA porque hace muy rápido
     // los cálculos".
     $usoCalculoLiquidacion = false;
+    $calcTurno = null;
+    $yaInsistio3dic = false;
     // Revisión del 18-nov-2026: tocar si esta respuesta llamó de verdad
     // calcular_plazo_demanda/calcular_plazo_prestaciones o
     // buscar_jurisprudencia -- se usan más abajo para recortar cifras de
@@ -2850,6 +2870,18 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     continue;
                 }
             }
+            // (3-dic-2026, revisión del 2-dic, OK del Lic.)
+            if (!$yaInsistio3dic && $ronda < $maxRondas - 1) {
+                $problema3dic = ia_candado_conversacion_3dic($mensajes, $textoRonda, $herramientasTurno, $calcTurno);
+                if ($problema3dic !== null) {
+                    $yaInsistio3dic = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [" . $problema3dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema3dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
             // No llamó ninguna herramienta — $textoRonda es la respuesta final.
             break;
         }
@@ -2963,6 +2995,14 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     if ((float)($in['dias_vacaciones_anteriores'] ?? 0) <= 0 && ia_cliente_dijo_no_tomo_vacaciones($mensajes)) {
                         $calc['aviso_vacaciones_anteriores'] = 'OJO: en esta conversación el cliente dijo que nunca tomó/disfrutó vacaciones, pero este cálculo no incluyó ningún día en dias_vacaciones_anteriores. Si ya tiene al menos 1 año cumplido de antigüedad, antes de dar este resultado como final vuelve a calcular pasando en dias_vacaciones_anteriores los días que le correspondían por la tabla del Art. 76 en cada año YA CUMPLIDO (menos los que sí haya tomado) -- la herramienta descarta sola los prescritos. Si lleva menos de 1 año de antigüedad, el proporcional ya es correcto y no hace falta nada más (pero dile explícitamente que, al no haber cumplido un año, el proporcional ya cubre todo lo no disfrutado, para que quede claro).';
                     }
+                    // (3-dic-2026, revisión del 2-dic, caso 2208) la persona ya dijo
+                    // cuántos días de vacaciones le deben y el cálculo pasó 0.
+                    $diasDichos = ia_cliente_dias_vacaciones_pendientes($mensajes);
+                    if (!isset($calc['aviso_vacaciones_anteriores'])
+                        && (float)($in['dias_vacaciones_anteriores'] ?? 0) <= 0
+                        && $diasDichos !== null) {
+                        $calc['aviso_vacaciones_anteriores'] = "OJO: la persona dijo que tiene $diasDichos días de vacaciones pendientes o que le deben, y este cálculo pasó 0 en dias_vacaciones_anteriores. Vuelve a calcular pasando esos días (si son de años ya cumplidos; los del año en curso ya van en el proporcional) antes de dar cifras -- la herramienta descarta sola los prescritos.";
+                    }
                     // Revisión del 25 y 26-nov-2026 (8 casos): con 2+ años de
                     // antigüedad el bot calculaba sin preguntar por las
                     // vacaciones de cada año anterior.
@@ -2970,7 +3010,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                         && (float)($in['dias_vacaciones_anteriores'] ?? 0) <= 0
                         && (int)($calc['antiguedad_anios_completos'] ?? 0) >= 2
                         && !ia_bot_pregunto_vacaciones_anteriores($mensajes)) {
-                        $calc['aviso_vacaciones_anteriores'] = 'OJO: esta persona lleva ' . (int)$calc['antiguedad_anios_completos'] . ' años cumplidos y todavía no le preguntaste por las vacaciones de los años anteriores. Antes de dar este cálculo como completo, pregúntale en este mismo mensaje: "¿tomaste completas tus vacaciones de cada año, o te quedaron días sin tomar? ¿cuántos y de qué años?". Si ya te lo dijo claramente (que sí las tomó todas), ignora este aviso. Si te dice que le quedaron días, vuelve a calcular pasando la SUMA en dias_vacaciones_anteriores (la herramienta descarta sola los prescritos).';
+                        $calc['aviso_vacaciones_anteriores'] = 'OJO: esta persona lleva ' . (int)$calc['antiguedad_anios_completos'] . ' años cumplidos y todavía no le preguntaste por las vacaciones de los años anteriores. Antes de dar este cálculo como completo, pregúntale en este mismo mensaje: "¿tomaste completas tus vacaciones de cada año, o te quedaron días sin tomar? ¿cuántos y de qué años?" y NO le des todavía un total (dile que con su respuesta le das la cifra completa). Si ya te lo dijo claramente (que sí las tomó todas), ignora este aviso. Si te dice que le quedaron días, vuelve a calcular pasando la SUMA en dias_vacaciones_anteriores (la herramienta descarta sola los prescritos).';
                     }
                     // (29-nov-2026, revisión 1849) Rescisión con la causa de hace más
                     // de 30 días (Art. 52): el bot igual dijo "tienes derecho a".
@@ -2988,6 +3028,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     }
                     $contenido = json_encode($calc, JSON_UNESCAPED_UNICODE);
                     $usoCalculoLiquidacion = true;
+                    $calcTurno = $calc;
                     // Se registra el cálculo (aunque la persona nunca llegue a
                     // decir "sí, quiero agendar") — es la señal más confiable
                     // de que tiene un caso real y mostró interés, y se usa
@@ -3522,7 +3563,7 @@ function ia_texto_error_fijo(string $texto): ?array
         return ['clave' => 'imss_absoluto', 'instruccion' => 'aseguraste un resultado ante el IMSS o sobre una pensión/incapacidad ("no existe un escenario...", "no pone en riesgo..."). Eso depende del dictamen y de quien resuelva, y no tienes el texto de la Ley del Seguro Social. Explica la regla general en condicional y que el Lic. Rubén valore su caso.'];
     }
     if (preg_match('/\bsi\s+(quieres|gustas|deseas|prefieres)\s*,?\s+te\s+(lo\s+|la\s+)?(aparto|reservo|agendo)/iu', $texto)) {
-        return ['clave' => 'si_quieres_aparto', 'instruccion' => 'escribiste "si quieres, te aparto". No lo dejes condicionado: recomiéndale UN horario concreto y pregúntale directo "¿Te lo aparto y te mando el link?". Si ya te dijo que sí, llama confirmar_horario_asesoria y manda el link en este mensaje.'];
+        return ['clave' => 'si_quieres_aparto', 'instruccion' => 'escribiste "si quieres, te aparto". No lo dejes condicionado: si ya dijo que sí a la asesoría, dale 2 o 3 horarios a escoger ("¿cuál te acomoda mejor?"); si ya escogió uno, llama confirmar_horario_asesoria y manda el link con el costo en este mensaje.'];
     }
     if (ia_texto_cita_otra_ley($texto)) {
         return ['clave' => 'otra_ley', 'instruccion' => 'citaste un número de artículo de otra ley (Ley del Seguro Social, Ley del ISR, Constitución o Ley Federal de los Trabajadores al Servicio del Estado). No tienes su texto: explica la regla SIN número de artículo (ej. "la Ley del Seguro Social obliga al patrón a inscribirte al IMSS"). Los artículos de la LFT sí puedes citarlos.'];
@@ -3775,7 +3816,11 @@ function ia_texto_dice_cita_apartada(string $texto): bool
 {
     return preg_match('/\bya\s+tienes\s+(tu|la)\s+(llamada|cita|asesor[ií]a)\s+(agendada|apartada|confirmada)'
         . '|\btu\s+(horario|cita|llamada)\s+(sigue|queda|qued[oó])\s+(apartad|agendad|reservad)'
-        . '|\bsigue\s+(apartado|reservado)\s+tu\s+(horario|lugar)/iu', $texto) === 1;
+        . '|\bsigue\s+(apartado|reservado)\s+tu\s+(horario|lugar)'
+        // (3-dic-2026, revisión 2177/2173/2131) "ya quedó listo tu horario", "te dejo el horario apartado"
+        . '|\b(ya\s+)?qued[oó]\s+(listo|list[ao]\s+y\s+apartad[oa]|apartad[oa]|reservad[oa]|agendad[oa])\s+(tu|su|el)\s+(horario|lugar|cita|llamada|asesor[ií]a)'
+        . '|\b(tu|su)\s+(horario|lugar|cita|llamada|asesor[ií]a)[^.\n]{0,40}\b(ya\s+)?qued[oó]\s+(listo|lista|apartad|reservad|agendad)'
+        . '|\bte\s+(lo\s+|la\s+)?dejo\s+(el\s+|tu\s+)?(horario\s+|lugar\s+)?(apartad|reservad|agendad)/iu', $texto) === 1;
 }
 
 /** (revisión 1874) true si dice "tienes/te quedan 2 meses" de plazo sin fecha. */
@@ -3908,6 +3953,129 @@ function ia_candado_conversacion_2dic(array $mensajes, string $texto, array $her
         return ['clave' => 'horas_extra_a_mano', 'instruccion' => 'diste montos de horas extra (o el valor de la hora) sin usar calcular_horas_extra. Llámala AHORA con los datos que te dio la persona (si trabajó semanas distintas, por ejemplo diurnas y nocturnas o con sábado, calcula cada tipo por separado) y usa solo sus cifras; si te falta un dato, pregúntalo y no des la cifra todavía.'];
     }
     return null;
+}
+
+/**
+ * (3-dic-2026, revisión del 2-dic, OK del Lic.) Candados:
+ * - eligio_sin_apartar: ya escogió un horario de la lista y el bot vuelve a preguntar "¿te lo aparto?".
+ * - hoy_equivocado: "hoy jueves" cuando hoy es miércoles, o "hoy a las 11" de noche (caso 2150).
+ * - vacaciones_pregunta_con_total: pregunta por vacaciones de años anteriores y en el mismo mensaje da el total.
+ * - concepto_omitido: la calculadora dio un concepto con monto y el mensaje con el total no lo menciona (caso 2181).
+ */
+function ia_candado_conversacion_3dic(array $mensajes, string $texto, array $herramientasTurno, ?array $calcTurno, ?DateTimeImmutable $ahora = null): ?array
+{
+    $ahora = $ahora ?? new DateTimeImmutable();
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
+
+    if (!in_array('confirmar_horario_asesoria', $herramientasTurno, true)
+        && ia_cliente_eligio_horario($ultimo)
+        && ia_texto_tiene_varias_horas(ia_ultimo_texto_bot($mensajes))
+        && preg_match('/\bte\s+(lo|la)\s+aparto|¿\s*(lo|la)\s+aparto|quieres\s+que\s+te\s+(lo|la)\s+aparte|te\s+(lo|la)\s+(reservo|agendo)\s*\?/iu', $texto)) {
+        return ['clave' => 'eligio_sin_apartar', 'instruccion' => 'la persona YA escogió un horario de los que le diste y le volviste a preguntar si se lo apartas. No le preguntes otra vez: llama AHORA confirmar_horario_asesoria con el horario que escogió y mándale el link con el costo ("Listo, te aparté ... El costo es de $499 y aquí la puedes confirmar: ..."). Si no queda claro cuál escogió, pregúntale solo cuál de los horarios fue.'];
+    }
+
+    $dia = ia_texto_dia_relativo_equivocado($texto, $ahora);
+    if ($dia !== null) {
+        return ['clave' => 'hoy_equivocado', 'instruccion' => $dia . ' Revisa la fecha y hora actual real; de noche los horarios del día siguiente son "mañana", nunca "hoy". Si dudas, di el día y la fecha.'];
+    }
+
+    $daTotal = preg_match('/\btotal\b[^\n]{0,60}\$\s?\d|\$\s?[\d,.]+[^\n]{0,30}\ben\s+total\b/iu', $texto) === 1;
+    if ($daTotal && preg_match('/vacaciones/iu', $texto)
+        && preg_match('/a[ñn]os?\s+anteriores|cada\s+a[ñn]o|a[ñn]os\s+pasados|de\s+qu[eé]\s+a[ñn]os/iu', $texto)
+        && preg_match('/\?/u', $texto)
+        && preg_match('/¿[^?]{0,160}vacaciones[^?]{0,160}\?/iu', $texto)) {
+        return ['clave' => 'vacaciones_pregunta_con_total', 'instruccion' => 'le preguntas por sus vacaciones de años anteriores y en el mismo mensaje ya le das un total. Eso confunde: el total cambia con su respuesta. Hazle la pregunta y NO le des todavía el total; dile con calidez que en cuanto te conteste le das la cifra completa. Puedes adelantarle de qué conceptos se compone.'];
+    }
+
+    if ($daTotal && is_array($calcTurno)) {
+        $faltan = [];
+        $conceptos = [
+            'prima_antiguedad_monto' => ['prima de antigüedad', '/prima\s+de\s+antig/iu'],
+            'aguinaldo_monto' => ['aguinaldo', '/aguinaldo/iu'],
+            'vacaciones_monto' => ['vacaciones', '/vacacion/iu'],
+            'prima_vacacional_monto' => ['prima vacacional', '/prima\s+vacacional/iu'],
+            'salarios_devengados_monto' => ['salarios devengados (días trabajados sin pagar)', '/devengad|d[ií]as\s+trabajad|sin\s+pagar|no\s+te\s+pagaron|pendientes?\s+de\s+pago/iu'],
+        ];
+        if (empty($calcTurno['aviso_plazo_vencido'])) {
+            $conceptos['indemnizacion_90_dias_monto'] = ['indemnización de 3 meses', '/3\s+meses|tres\s+meses|90\s+d[ií]as|indemnizaci/iu'];
+            if (($calcTurno['modo'] ?? '') !== 'despido') {
+                $conceptos['indemnizacion_20_dias_monto'] = ['20 días por año', '/20\s+d[ií]as|veinte\s+d[ií]as/iu'];
+            }
+        }
+        foreach ($conceptos as $k => [$nombre, $rx]) {
+            if ((float)($calcTurno[$k] ?? 0) > 0 && !preg_match($rx, $texto)) $faltan[] = $nombre;
+        }
+        if ($faltan) {
+            return ['clave' => 'concepto_omitido', 'instruccion' => 'diste un total pero no mencionaste ' . implode(', ', $faltan) . ', que la calculadora sí calculó con monto. Incluye en el desglose CADA concepto con su monto tal como lo dio la herramienta, y que el total coincida con la suma. Si dejaste fuera un concepto a propósito (porque ya prescribió o depende de algo), dilo con una frase.'];
+        }
+    }
+    return null;
+}
+
+/** true si el mensaje corto del cliente escoge un horario ("la de las 4", "el primero", "a las 11 am"). */
+function ia_cliente_eligio_horario(string $t): bool
+{
+    $t = trim($t);
+    if ($t === '' || mb_strlen($t) > 90) return false;
+    if (preg_match('/\bno\s+(puedo|me\s+(queda|acomoda))|ninguno|ninguna|otro\s+d[ií]a|otro\s+horario|\?/iu', $t)) return false;
+    return preg_match('/\b(el|la)\s+de\s+las?\s+\d{1,2}|\ba\s+las?\s+\d{1,2}|\b\d{1,2}(:\d{2})?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs?\b|de\s+la\s+(tarde|mañana))|\b(el|la)\s+(primer[oa]?|segund[oa]|tercer[oa]?|[uú]ltim[oa])\b|^\s*(la|el)?\s*\d{1,2}(:\d{2})?\s*$/iu', $t) === 1;
+}
+
+/** true si el texto trae 2 horas distintas o más (lista de horarios para escoger). */
+function ia_texto_tiene_varias_horas(string $texto): bool
+{
+    if (!preg_match('/horario|disponib|lugar|acomoda|prefieres|libre|escoge/iu', $texto)) return false;
+    preg_match_all('/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs?\b)/iu', $texto, $m, PREG_SET_ORDER);
+    $h = [];
+    foreach ($m as $x) $h[(int)$x[1] . ':' . ($x[2] ?? '00') . strtolower($x[3][0])] = true;
+    return count($h) >= 2 || ia_texto_ofrece_horas($texto);
+}
+
+/**
+ * (3-dic-2026, caso 2150: "hoy jueves a las 11:00 am" escrito el miércoles a las 11:39 pm)
+ * Devuelve la explicación del error o null.
+ */
+function ia_texto_dia_relativo_equivocado(string $texto, ?DateTimeImmutable $ahora = null): ?string
+{
+    $ahora = $ahora ?? new DateTimeImmutable();
+    $dias = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
+    $norm = fn($d) => strtr(mb_strtolower($d), ['é' => 'e', 'á' => 'a']);
+    $hoy = $dias[(int)$ahora->format('N')];
+    $manana = $dias[(int)$ahora->modify('+1 day')->format('N')];
+    if (preg_match('/\bhoy\s*,?\s*(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b/iu', $texto, $m)
+        && $norm($m[1]) !== $norm($hoy)) {
+        return "escribiste \"hoy {$m[1]}\", pero hoy es $hoy (mañana es $manana).";
+    }
+    if (preg_match('/\bma[ñn]ana\s*,?\s*(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b/iu', $texto, $m)
+        && $norm($m[1]) !== $norm($manana)) {
+        return "escribiste \"mañana {$m[1]}\", pero mañana es $manana.";
+    }
+    // De noche ya no hay horarios de hoy (se venden hasta 1 h antes y el último es de la tarde).
+    if ((int)$ahora->format('G') >= 19
+        && preg_match('/horario|disponib|tengo\s+lugar|te\s+(lo\s+|la\s+)?apart|acomoda/iu', $texto)
+        && preg_match('/\bhoy\b[^.\n]{0,25}\ba\s+las\s+\d{1,2}/iu', $texto)) {
+        return "ofreciste un horario de \"hoy\", pero ya es de noche ({$ahora->format('H:i')}) y hoy ya no hay horarios; el siguiente día es mañana $manana.";
+    }
+    return null;
+}
+
+/** (3-dic-2026, caso 2208) días de vacaciones que el CLIENTE dijo que le deben o tiene pendientes, o null. */
+function ia_cliente_dias_vacaciones_pendientes(array $mensajes): ?int
+{
+    $max = null;
+    foreach (ia_textos_del_cliente($mensajes) as $c) {
+        if (!preg_match('/vacacion/iu', $c)) continue;
+        if (!preg_match('/deben|deb[ií]an|pendiente|acumulad|sin\s+tomar|no\s+(he\s+|las\s+|me\s+las\s+)?(tom[eé]|disfrut[eé]|dieron)|me\s+quedan|me\s+quedaron|tengo/iu', $c)) continue;
+        if (preg_match('/derecho|corresponde|me\s+tocan|me\s+dan\b|al\s+a[ñn]o/iu', $c)) continue;
+        if (preg_match_all('/\b(\d{1,3})\s*d[ií]as\s+(?:de\s+)?(?:mis\s+)?vacacion|vacacion\w*[^.\n]{0,40}?\b(\d{1,3})\s*d[ií]as/iu', $c, $mm, PREG_SET_ORDER)) {
+            foreach ($mm as $x) {
+                $n = (int)($x[1] !== '' ? $x[1] : ($x[2] ?? 0));
+                if ($n > 0 && $n <= 400) $max = max($max ?? 0, $n);
+            }
+        }
+    }
+    return $max;
 }
 
 function ia_cliente_dijo_que_no(array $mensajes): bool
