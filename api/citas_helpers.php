@@ -49,13 +49,40 @@ function citas_formatear_fecha_hora(string $fecha, string $horaInicio): string
  * libre y no queda una cita fantasma visible como "pendiente" para
  * siempre. Se llama de paso cada vez que se calculan horarios u ocupación.
  */
+// (3-dic-2026, decisión del Lic., caso 5215537028074: se le liberó el horario MIENTRAS le mandaba sus datos al bot)
+// Si la persona escribió en los últimos CITAS_GRACIA_ACTIVO_MINUTOS, su apartado NO se libera todavía: se alarga
+// solo hasta que deje de escribir ese tiempo. El link de Mercado Pago dura 2 días, así que sigue sirviendo.
+const CITAS_GRACIA_ACTIVO_MINUTOS = 30;
+
 function citas_expirar_pendientes_vencidas(PDO $pdo): void
 {
     $stmt = $pdo->prepare(
-        "UPDATE citas_asesoria SET estado = 'expirada'
-         WHERE estado = 'pendiente_pago' AND creado_en <= :limite"
+        "UPDATE citas_asesoria c SET c.estado = 'expirada'
+         WHERE c.estado = 'pendiente_pago' AND c.creado_en <= :limite
+           AND NOT EXISTS (SELECT 1 FROM whatsapp_conversaciones w
+                           WHERE w.telefono = c.telefono AND w.direccion = 'entrante' AND w.creado_en >= :activo)"
     );
-    $stmt->execute([':limite' => date('Y-m-d H:i:s', time() - CITAS_HOLD_MINUTOS * 60)]);
+    $stmt->execute([
+        ':limite' => date('Y-m-d H:i:s', time() - CITAS_HOLD_MINUTOS * 60),
+        ':activo' => date('Y-m-d H:i:s', time() - CITAS_GRACIA_ACTIVO_MINUTOS * 60),
+    ]);
+}
+
+/**
+ * Momento en que de verdad venció el apartado: CITAS_HOLD_MINUTOS después de creado, alargado mientras la
+ * persona siguió escribiendo (cada mensaje le da CITAS_GRACIA_ACTIVO_MINUTOS más; 30 porque el caso real tardó 18 min en mandar sus datos). $entrantes = horas de sus
+ * mensajes (Y-m-d H:i:s), en orden. Devuelve Y-m-d H:i:s.
+ */
+function citas_momento_vencimiento(string $creadoEn, array $entrantes): string
+{
+    $limite = strtotime($creadoEn) + CITAS_HOLD_MINUTOS * 60;
+    foreach ($entrantes as $m) {
+        $t = strtotime((string)$m);
+        if ($t === false || $t < strtotime($creadoEn)) continue;
+        if ($t > $limite) break;
+        $limite = max($limite, $t + CITAS_GRACIA_ACTIVO_MINUTOS * 60);
+    }
+    return date('Y-m-d H:i:s', $limite);
 }
 
 /**

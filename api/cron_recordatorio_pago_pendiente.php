@@ -24,11 +24,18 @@ $pdo = db();
 // recordatorio de un horario que técnicamente ya expiró si el cron se
 // atrasó un poco.
 $minutosAviso = CITAS_HOLD_MINUTOS - 10;
+// (3-dic-2026, decisión del Lic.) Primero se liberan los vencidos (con la gracia de quien sigue escribiendo) y
+// el aviso de "te quedan 10 minutos" solo sale cuando a la persona le quedan ~10 min de su gracia (lleva 20 min sin escribir): si sigue platicando
+// con el bot, su apartado se alarga solo (CITAS_GRACIA_ACTIVO_MINUTOS) y no se le interrumpe.
+citas_expirar_pendientes_vencidas($pdo);
 $stmt = $pdo->prepare(
-    "SELECT * FROM citas_asesoria
-     WHERE estado = 'pendiente_pago' AND recordatorio_pago_enviado = 0 AND link_pago IS NOT NULL
-       AND creado_en <= NOW() - INTERVAL :minutos MINUTE
-       AND creado_en >= NOW() - INTERVAL " . (CITAS_HOLD_MINUTOS + 5) . " MINUTE"
+    "SELECT c.* FROM citas_asesoria c
+     WHERE c.estado = 'pendiente_pago' AND c.recordatorio_pago_enviado = 0 AND c.link_pago IS NOT NULL
+       AND c.creado_en <= NOW() - INTERVAL :minutos MINUTE
+       AND c.creado_en >= NOW() - INTERVAL 1 DAY
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_conversaciones w
+                       WHERE w.telefono = c.telefono AND w.direccion = 'entrante'
+                         AND w.creado_en >= NOW() - INTERVAL " . (CITAS_GRACIA_ACTIVO_MINUTOS - 10) . " MINUTE)"
 );
 $stmt->execute([':minutos' => $minutosAviso]);
 $citas = $stmt->fetchAll();
@@ -98,11 +105,14 @@ echo count($citas) . " cita(s) encontrada(s), $enviados enviado(s), $fallidos fa
 // dar de alta nada nuevo.
 // ---------------------------------------------------------------------
 citas_expirar_pendientes_vencidas($pdo);
+// (3-dic-2026) La ventana se mide desde que de verdad venció (citas_momento_vencimiento), no desde creado_en:
+// a quien siguió escribiendo se le alargó el apartado.
 $stmtLib = $pdo->prepare(
     "SELECT * FROM citas_asesoria
      WHERE estado = 'expirada' AND link_pago IS NOT NULL
        AND creado_en <= NOW() - INTERVAL " . (CITAS_HOLD_MINUTOS + 2) . " MINUTE
-       AND creado_en >= NOW() - INTERVAL " . (CITAS_HOLD_MINUTOS + 60) . " MINUTE"
+       AND creado_en >= NOW() - INTERVAL 6 HOUR
+     ORDER BY creado_en DESC"
 );
 $stmtLib->execute();
 $liberadas = $stmtLib->fetchAll();
@@ -114,9 +124,15 @@ $stmtOtra = $pdo->prepare(
      WHERE telefono = :t AND id <> :id AND (creado_en > :c OR estado = 'confirmada')
        AND estado IN ('pendiente_pago', 'confirmada')"
 );
+// (3-dic-2026, decisión del Lic.) "Se liberó" UNA sola vez por persona: si ya se le mandó en las últimas 24 h
+// (por ejemplo la noche anterior, antes del rescate de las 9 am), no se repite.
 $stmtYaAvisado = $pdo->prepare(
     "SELECT COUNT(*) FROM whatsapp_conversaciones
-     WHERE telefono = :t AND direccion = 'saliente' AND texto LIKE :p AND creado_en >= :c"
+     WHERE telefono = :t AND direccion = 'saliente' AND texto LIKE :p AND creado_en >= NOW() - INTERVAL 1 DAY"
+);
+$stmtEntrantes = $pdo->prepare(
+    "SELECT creado_en FROM whatsapp_conversaciones
+     WHERE telefono = :t AND direccion = 'entrante' AND creado_en >= :c ORDER BY creado_en"
 );
 $stmtEscribio = $pdo->prepare(
     "SELECT COUNT(*) FROM whatsapp_conversaciones
@@ -131,11 +147,15 @@ foreach ($liberadas as $cita) {
     $tel = (string)$cita['telefono'];
     if (isset($vistos[$tel])) continue;
     $vistos[$tel] = true;
-    $vencio = date('Y-m-d H:i:s', strtotime((string)$cita['creado_en']) + CITAS_HOLD_MINUTOS * 60);
+    $stmtEntrantes->execute([':t' => $tel, ':c' => $cita['creado_en']]);
+    $vencio = citas_momento_vencimiento((string)$cita['creado_en'], $stmtEntrantes->fetchAll(PDO::FETCH_COLUMN));
+    $tVencio = strtotime($vencio);
+    // Solo entre 2 y 60 minutos después de que de verdad venció.
+    if (time() < $tVencio + 120 || time() > $tVencio + 3600) { unset($vistos[$tel]); continue; }
 
     $stmtOtra->execute([':t' => $tel, ':id' => $cita['id'], ':c' => $cita['creado_en']]);
     if ((int)$stmtOtra->fetchColumn() > 0) { $libOmitidos++; continue; }
-    $stmtYaAvisado->execute([':t' => $tel, ':p' => $prefijoLiberado . '%', ':c' => $cita['creado_en']]);
+    $stmtYaAvisado->execute([':t' => $tel, ':p' => $prefijoLiberado . '%']);
     if ((int)$stmtYaAvisado->fetchColumn() > 0) { $libOmitidos++; continue; }
     $stmtEscribio->execute([':t' => $tel, ':v' => $vencio]);
     if ((int)$stmtEscribio->fetchColumn() > 0) { $libOmitidos++; continue; }

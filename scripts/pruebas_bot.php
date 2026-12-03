@@ -889,5 +889,11 @@ caso('revisor: hallazgo sin gravedad toma la de la conversación', ($revJ['halla
 caso('revisor: el JSON guardado se puede contar con "tipo":"legal","gravedad":"alta"', str_contains(json_encode($revJ['hallazgos'], JSON_UNESCAPED_UNICODE), '"tipo":"legal","gravedad":"alta"'));
 caso('revisor: venta conserva su propia gravedad', str_contains(json_encode($revJ['hallazgos'], JSON_UNESCAPED_UNICODE), '"tipo":"venta","gravedad":"media"'));
 
+// (3-dic-2026, decisión del Lic.) El apartado no se libera mientras la persona sigue escribiendo (caso 5215537028074).
+$cv = '2026-12-02 22:03:00';
+caso('apartado: sin mensajes vence a los 60 min', citas_momento_vencimiento($cv, []) === '2026-12-02 23:03:00');
+caso('apartado: si sigue escribiendo se alarga 30 min desde su último mensaje', citas_momento_vencimiento($cv, ['2026-12-02 22:50:57', '2026-12-02 23:10:05']) === '2026-12-02 23:40:05');
+caso('apartado: un mensaje después de vencido no lo revive', citas_momento_vencimiento($cv, ['2026-12-02 23:30:00']) === '2026-12-02 23:03:00');
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

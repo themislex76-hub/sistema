@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. Siguiente libre: 083.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (394 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (397 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -320,6 +320,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Apartado sin soltarse mientras escribe + un solo "Se liberó" (3-dic, OK del Lic. "solo A y C"; noche 2-dic: 19 apartaron, 1 pagó):**
+  casos 5215537028074 (se le liberó MIENTRAS mandaba sus datos) y 5213339470383 (dos "se liberó"). `citas_expirar_pendientes_vencidas()`
+  no libera si la persona escribió en los últimos 30 min (`CITAS_GRACIA_ACTIVO_MINUTOS`; el link de MP dura 2 días); "te quedan 10 min"
+  solo tras 20 min callado; "Se liberó" se mide desde el vencimiento real (`citas_momento_vencimiento()`) y una vez cada 24 h por persona.
+  NO se hizo (B, rechazado): aceptar "pago un día antes". Probado en MariaDB local. Zip: `api/citas_helpers.php`,
+  `api/cron_recordatorio_pago_pendiente.php`. Escribirle a mano al 5215527279297 (cita 1307, 8 intentos con CVV mal).
 - **Hora en la Agenda (3-dic, OK del Lic.):** pagos programados y pendientes/términos llevan "Hora (opcional)" (`hora_valida_o_null()`
   en expediente_helpers.php). Calendario: primero lo de "todo el día" (ficha con contorno, sin barra) y luego lo que tiene hora, en orden.
   La IA solo pone hora si el acuerdo la dice (audiencias "otra" guardadas como pendiente ya llevan su hora). 082 corrida y zip SUBIDO 3-dic
