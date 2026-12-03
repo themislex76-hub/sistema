@@ -98,6 +98,9 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   `?llave=` o `?payment_id=` y lo recuerda en localStorage (arreglo porque nadie podía entrar). Así se queda: prioridad = que ningún
   cliente pierda acceso; la página no la ve el público (solo llega quien recibe el link). NO ponerle verificación sin el Lic.
   Su portada dice "+20 Formatos" y "2025" (el bot dice que Procesal no trae formatos): pendiente si se corrige.
+  3-dic (pedido del Lic.): versión nueva entregada (no está en el repo): botón "Comprar por WhatsApp" abre el bot (wa.me/525652736263,
+  así el pago genera el acceso solo y entra la promoción), "¿Ya pagaste?" manda a WhatsApp (antes correo), no borra la llave de la
+  dirección y sessionStorage en try (modo privado). Acceso igual: cualquier llave. Probado en Chromium.
 - El despacho SÍ asesora empresas/patrones.
 
 **Criterios del despacho ya decididos (no reabrir sin el Lic.)**
