@@ -345,6 +345,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Zip: `api/whatsapp_helpers.php`, `api/whatsapp_procesar.php`, `api/cron_reanudar_horario.php`, `api/ia_helpers.php` SUBIDOS 2-dic.
   Ferozo (3-dic, captura): `cron_reanudar_horario.php` corre */15 a TODAS las horas -> no hay que cambiar nada. 1a noche (2-dic):
   182 nuevos de 8 pm a 12 am, 182 contestados en <10 min, 13 apartaron, 1 pagó esa noche; revisar si pagan los otros 12.
+  Cursos en esa 1a noche (20-24 h): 11 pidieron link, **5 pagaron** (4 procesal, 1 actas) = $1,495; antes 1-6 cursos por SEMANA.
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
   (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
   Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,
