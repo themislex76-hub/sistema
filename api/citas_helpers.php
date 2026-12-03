@@ -291,12 +291,17 @@ function citas_mensaje_rescate(?string $horarioTexto, ?string $link, float $mont
     $costo = '$' . number_format($monto > 0 ? $monto : 499, 0);
     if ($horarioTexto !== null && $link) {
         return CITAS_PREFIJO_RESCATE . ', no te preocupes, a veces pasa. Para que no te quedes sin tu asesoría, te guardé tu lugar con el Lic. Rubén Buerhend para el '
-            . $horarioTexto . '. Si todavía te interesa, aquí puedes confirmarla (el costo es de ' . $costo . ') y te la tengo apartada una hora: '
+            . str_replace(', ', ' a las ', $horarioTexto) . '. Si todavía te interesa, aquí puedes confirmarla (el costo es de ' . $costo . ') y te la tengo apartada una hora: '
             . $link . '. Y si ese horario ya no te queda, con toda confianza dime y te busco otro que te acomode mejor.';
     }
     $alts = array_values(array_slice($alternativas, 0, 2));
     if (!$alts) return null;
-    $lista = count($alts) === 2 ? 'el ' . $alts[0] . ' o el ' . $alts[1] : 'el ' . $alts[0];
+    $lista = 'el ' . str_replace(', ', ' a las ', $alts[0]);
+    if (count($alts) === 2) {
+        [$dia0] = explode(', ', $alts[0], 2);
+        [$dia1, $hora1] = array_pad(explode(', ', $alts[1], 2), 2, '');
+        $lista .= ($dia0 === $dia1 && $hora1 !== '') ? ' o a las ' . $hora1 : ' o el ' . str_replace(', ', ' a las ', $alts[1]);
+    }
     return CITAS_PREFIJO_RESCATE . ', no te preocupes, a veces pasa. Si todavía quieres platicar tu caso con el Lic. Rubén Buerhend, tengo lugar '
         . $lista . '. Dime cuál te acomoda y te lo guardo.';
 }

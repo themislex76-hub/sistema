@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (368 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (372 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -358,7 +358,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Hecho en código (rama): `cron_recordatorio_pago_pendiente.php` a las 9 am, una vez, a quien apartó AYER y no pagó: si su horario sigue
   libre lo re-aparta (misma cita y link, otros 60 min) y si no ofrece 2 horarios (`citas_mensaje_rescate()` en citas_helpers.php,
   prefijo `CITAS_PREFIJO_RESCATE`); "Se liberó" solo con `bot_contesta_ahora()`. Excluye pagados/re-apartados/pausados/"no"/
-  recordatorio de dinero/fuera de 24 h. Probar en MariaDB local antes de mandar zip (cron + citas_helpers + ia_helpers).
+  recordatorio de dinero/fuera de 24 h. PROBADO en MariaDB local 3-dic (re-apartado, horario pasado, ocupado, pagó después, dijo no,
+  pausado, 2a corrida sin repetir). Falta solo el OK del Lic. al texto para mandar zip (cron + citas_helpers + ia_helpers).
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
   (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
   Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,

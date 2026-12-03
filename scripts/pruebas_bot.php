@@ -854,5 +854,10 @@ caso('pago rechazado: fondos insuficientes en palabras sencillas', mp_motivo_rec
 caso('pago rechazado: código desconocido -> genérico, sin inventar', mp_motivo_rechazo_texto('algo_nuevo') === 'tu banco no lo aceptó');
 caso('aviso de pago rechazado = mensaje automático', ia_es_mensaje_automatico('Tu banco no aceptó el pago de tu asesoría ($499): la tarjeta no tiene fondos suficientes.'));
 
+caso('rescate 9 am: re-apartado con hora, costo y link', str_contains((string)citas_mensaje_rescate('viernes 4 de diciembre, 4:00 pm', 'https://mpago.la/x', 499, []), 'para el viernes 4 de diciembre a las 4:00 pm. Si todavía te interesa, aquí puedes confirmarla (el costo es de $499)'));
+caso('rescate 9 am: dos horarios del mismo día se juntan', str_contains((string)citas_mensaje_rescate(null, null, 499, ['jueves 3 de diciembre, 11:00 am', 'jueves 3 de diciembre, 12:00 pm']), 'tengo lugar el jueves 3 de diciembre a las 11:00 am o a las 12:00 pm.'));
+caso('rescate 9 am: sin horarios no se manda nada', citas_mensaje_rescate(null, null, 499, []) === null);
+caso('rescate 9 am = mensaje automático', ia_es_mensaje_automatico((string)citas_mensaje_rescate(null, null, 499, ['jueves 3 de diciembre, 11:00 am'])));
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
