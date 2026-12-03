@@ -634,7 +634,7 @@ caso('prompt: nunca "lo más prudente es que no apartes"', strpos(IA_SYSTEM_PROM
 caso('prompt: caso real => asesoría a más tardar con el estimado', strpos($P, 'a más tardar en el mensaje donde das el estimado') !== false);
 caso('prompt: Art. 74 con 1o. de octubre cada seis años y los lunes', strpos(IA_SYSTEM_PROMPT, '1o. de octubre de cada seis años') !== false && strpos(IA_SYSTEM_PROMPT, 'tercer lunes de noviembre') !== false);
 caso('prompt: rescisión con una sola frase corta de condición', strpos($P, 'esto aplica si se acredita la causa ante el Tribunal') !== false);
-caso('revisión diaria: fuera de horario no es venta perdida', strpos(file_get_contents($base . '/api/ia_helpers.php'), 'el sistema le contesta solo a las 8:00 am, después de esta revisión') !== false);
+caso('revisión diaria: fuera de horario no es venta perdida', strpos(file_get_contents($base . '/api/ia_helpers.php'), 'el sistema le contesta solo a las 7:00 am, después de esta revisión') !== false);
 
 echo "36) Etapas que llena la IA solo con cita de que el acto YA ocurrió (caso real Exp. 501/2026, 29-nov)\n";
 caso('501: "da vista a la actora por 8 días para objetar y replicar" NO es réplica presentada', ia_evento_cita_invalida('objeciones_replica', 'da vista a la actora por el término de ocho días para objetar pruebas y replicar') !== null);
@@ -880,6 +880,12 @@ caso('"tengo derecho a 12 días de vacaciones" no cuenta', ia_cliente_dias_vacac
 $calc2181 = ['modo' => 'despido', 'aguinaldo_monto' => 2000, 'vacaciones_monto' => 1500, 'prima_vacacional_monto' => 375, 'prima_antiguedad_monto' => 3470, 'indemnizacion_90_dias_monto' => 27000, 'indemnizacion_20_dias_monto' => 0];
 caso('2181: total sin la prima de antigüedad: se frena', (ia_candado_conversacion_3dic([$u('me corrieron')], "Indemnización de 3 meses: \$27,000\nAguinaldo: \$2,000\nVacaciones: \$1,500\nPrima vacacional: \$375\nTotal: \$30,875", ['calcular_estimado_liquidacion'], $calc2181, $mie)['clave'] ?? '') === 'concepto_omitido');
 caso('total con todos los conceptos: pasa', ia_candado_conversacion_3dic([$u('me corrieron')], "Indemnización de 3 meses: \$27,000\nAguinaldo: \$2,000\nVacaciones: \$1,500\nPrima vacacional: \$375\nPrima de antigüedad: \$3,470\nTotal: \$34,345", ['calcular_estimado_liquidacion'], $calc2181, $mie) === null);
+
+// (3-dic-2026) revisor: cada hallazgo con tipo y gravedad en orden fijo (para contar con SQL)
+$revJ = ia_parsear_revision_bot('{"veredicto":"revisar","gravedad":"alta","resumen":"x","hallazgos":[{"cita":"a","problema":"vacaciones no sumadas","correccion":"sumar","tipo":"legal"},{"tipo":"venta","gravedad":"media","cita":"b","problema":"no ofreció horarios","correccion":"ofrecer"}]}');
+caso('revisor: hallazgo sin gravedad toma la de la conversación', ($revJ['hallazgos'][0]['gravedad'] ?? '') === 'alta');
+caso('revisor: el JSON guardado se puede contar con "tipo":"legal","gravedad":"alta"', str_contains(json_encode($revJ['hallazgos'], JSON_UNESCAPED_UNICODE), '"tipo":"legal","gravedad":"alta"'));
+caso('revisor: venta conserva su propia gravedad', str_contains(json_encode($revJ['hallazgos'], JSON_UNESCAPED_UNICODE), '"tipo":"venta","gravedad":"media"'));
 
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
