@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
-  expediente_pendientes) dada 3-dic, PENDIENTE de correr. Siguiente libre: 083.**
+  expediente_pendientes) corrida 3-dic. Siguiente libre: 083.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (394 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -322,7 +322,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 ## 9. Pendientes abiertos
 - **Hora en la Agenda (3-dic, OK del Lic.):** pagos programados y pendientes/términos llevan "Hora (opcional)" (`hora_valida_o_null()`
   en expediente_helpers.php). Calendario: primero lo de "todo el día" (ficha con contorno, sin barra) y luego lo que tiene hora, en orden.
-  La IA solo pone hora si el acuerdo la dice (audiencias "otra" guardadas como pendiente ya llevan su hora). Migración 082 ANTES del zip
+  La IA solo pone hora si el acuerdo la dice (audiencias "otra" guardadas como pendiente ya llevan su hora). 082 corrida y zip SUBIDO 3-dic
   (app.js v=175, index.html, sw.js v99, update_pagos, update_pendientes, bootstrap, expediente_helpers, portal_cliente).
 - **Hora de audiencias (2-dic, OK del Lic., caso 628/2026):** la IA de acuerdos agendaba el día pero tiraba la hora. Ahora
   `ia_aplicar_etapa_sugerida()` guarda la hora (columna `hora`, "Hora agendada"); si la etapa ya tenía esa fecha sin hora, la
