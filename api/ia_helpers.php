@@ -1772,6 +1772,15 @@ mejor que mencionarla en cada respuesta.
   así, dile con calidez que por ahora esa es la única forma de pago
   disponible y que puede volver a escribir cuando tenga cómo pagar — sin
   prometer que alguien del despacho le va a buscar otra opción.
+- QUE PAGUE OTRA PERSONA (4-dic-2026, decisión del Lic.): si pide que le
+  mandes el link a otro número/contacto, o que alguien más (su esposa, un
+  familiar, un amigo) pague por él, la respuesta es SÍ: dale el MISMO link
+  y dile que se lo reenvíe a esa persona; cualquiera puede pagarlo desde
+  su celular con su tarjeta y la cita queda a nombre de quien la apartó.
+  Tú no puedes escribirle a otro número, pero NUNCA digas que el link
+  "solo" lo puede pagar él ni que "por seguridad" no se puede: es falso y
+  se pierde la venta (caso real 2-dic: el banco del cliente no lo dejaba y
+  un familiar iba a pagar).
 - REGLA DURA sobre "lo pago más tarde/mañana/el mismo día de la cita": en
   cuanto apartas un horario con confirmar_horario_asesoria, el cliente
   tiene SOLO 60 minutos para pagar antes de que el sistema libere ese
@@ -2660,6 +2669,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $usoCalculoLiquidacion = false;
     $calcTurno = null;
     $yaInsistio3dic = false;
+    $yaInsistio4dic = false;
     // Revisión del 18-nov-2026: tocar si esta respuesta llamó de verdad
     // calcular_plazo_demanda/calcular_plazo_prestaciones o
     // buscar_jurisprudencia -- se usan más abajo para recortar cifras de
@@ -2879,6 +2889,18 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                         . " | [" . $problema3dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
                     $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                     $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema3dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
+            // (4-dic-2026, revisión de la noche del 2-dic, OK del Lic.)
+            if (!$yaInsistio4dic && $ronda < $maxRondas - 1) {
+                $problema4dic = ia_candado_conversacion_4dic($mensajes, $textoRonda);
+                if ($problema4dic !== null) {
+                    $yaInsistio4dic = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [" . $problema4dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema4dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
                     continue;
                 }
             }
@@ -3403,6 +3425,15 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
         guardar_prospecto($pdo, $telefono, null, $lead);
     }
 
+    // (4-dic-2026) Última barrera: código de herramienta escrito como texto NUNCA le llega al cliente
+    // (caso real 3-dic: le llegó "<invoke name=\"programar_recordatorio_pago\">...").
+    if (ia_texto_tiene_codigo_herramienta($texto)) {
+        $limpio = ia_quitar_codigo_herramienta($texto);
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [codigo_herramienta_quitado] tel=$telefono | texto=\"" . $texto . "\"\n", FILE_APPEND);
+        $texto = $limpio !== '' ? $limpio : 'Con gusto, aquí estoy para lo que necesites.';
+    }
+
     return ['texto' => $texto, 'lead' => $lead, 'pdf_calculo' => $pdfCalculoPendiente, 'uso_calculo' => $usoCalculoLiquidacion];
 }
 
@@ -3777,6 +3808,16 @@ function ia_resultado_programar_recordatorio_pago(PDO $pdo, string $telefono, ar
         file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [recordatorio_pago_error] tel=$telefono | " . $e->getMessage() . "\n", FILE_APPEND);
         return json_encode(['error' => 'No se pudo programar. Dile que te escriba ese día y ofrécele horarios de esa fecha.'], JSON_UNESCAPED_UNICODE);
     }
+    // (4-dic-2026, OK del Lic.) Si tenía un horario apartado sin pagar, se suelta EN SILENCIO: así no le llegan
+    // "te quedan 10 minutos" ni "Se liberó" ni el rescate de las 9 justo después de acordar que se le busca otro día.
+    // Si aun así paga ese link, el webhook la confirma igual (confirma cualquier estado salvo 'confirmada').
+    try {
+        $sol = $pdo->prepare("UPDATE citas_asesoria SET estado = 'cancelada' WHERE telefono = :t AND estado = 'pendiente_pago'");
+        $sol->execute([':t' => $telefono]);
+        if ($sol->rowCount() > 0) {
+            file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [apartado_soltado_por_recordatorio] tel=$telefono\n", FILE_APPEND);
+        }
+    } catch (Throwable $e) { /* no impide el recordatorio */ }
     file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [recordatorio_pago_programado] tel=$telefono | " . $cuando->format('Y-m-d H:i') . "\n", FILE_APPEND);
     return json_encode([
         'ok' => true,
@@ -4011,6 +4052,43 @@ function ia_candado_conversacion_3dic(array $mensajes, string $texto, array $her
         }
     }
     return null;
+}
+
+/**
+ * (4-dic-2026, revisión de la noche del 2-dic, OK del Lic.) Candados nuevos:
+ *  - codigo_herramienta: el modelo escribió la llamada a una herramienta como texto ("<invoke ...>").
+ *  - link_otra_persona: el bot dijo que el link "solo" lo puede pagar el cliente / "por seguridad" no se
+ *    puede mandar a otro (caso 5215527279297: un familiar iba a pagar y se perdió la venta).
+ */
+function ia_candado_conversacion_4dic(array $mensajes, string $texto): ?array
+{
+    if (ia_texto_tiene_codigo_herramienta($texto)) {
+        return ['clave' => 'codigo_herramienta', 'instruccion' => 'escribiste la llamada a una herramienta como TEXTO (con etiquetas tipo <invoke>), y eso le habría llegado al cliente. Si querías usar una herramienta, llámala de verdad (no la escribas); al cliente escríbele solo el mensaje normal, sin etiquetas ni código.'];
+    }
+    if (ia_texto_niega_pago_de_otra_persona($texto)) {
+        return ['clave' => 'link_otra_persona', 'instruccion' => 'le dijiste que el link solo lo puede pagar él o que por seguridad no se puede mandar a otra persona. Eso es FALSO: cualquiera puede pagar el link desde su celular y la cita queda a nombre de quien la apartó. Dile que SÍ, dale el mismo link y que se lo reenvíe a la persona que va a pagar.'];
+    }
+    return null;
+}
+
+function ia_texto_tiene_codigo_herramienta(string $t): bool
+{
+    return preg_match('/<\/?\s*(invoke|parameter|function_calls|antml:[a-z_]+)\b/iu', $t) === 1;
+}
+
+/** Quita lo que parezca llamada a herramienta escrita como texto y deja solo lo legible. */
+function ia_quitar_codigo_herramienta(string $t): string
+{
+    $t = preg_replace('/<\s*(function_calls|invoke)\b.*?(<\/\s*\1\s*>|$)/isu', '', $t) ?? $t;
+    $t = preg_replace('/<\/?\s*(invoke|parameter|function_calls|antml:[a-z_]+)\b[^>]*>/iu', '', $t) ?? $t;
+    return trim(preg_replace("/\n{3,}/", "\n\n", $t) ?? $t);
+}
+
+/** true si el bot le niega al cliente que otra persona pague su link. */
+function ia_texto_niega_pago_de_otra_persona(string $t): bool
+{
+    if (!preg_match('/\b(link|liga|enlace|pago)\b/iu', $t)) return false;
+    return preg_match('/por\s+seguridad[^.\n]{0,80}\b(link|liga|enlace|pago)|\b(link|liga|enlace)\b[^.\n]{0,60}\bs[oó]lo\s+(lo\s+)?(puede|puedes|se\s+puede|es\s+para|funciona)|no\s+(puedo|podemos|es\s+posible|se\s+puede)\s+(enviar|mandar|compartir|reenviar)[^.\n]{0,40}\b(link|liga|enlace)\b[^.\n]{0,40}\b(otr[oa]s?|tercer|contacto|n[uú]mero)|no\s+(puede|se\s+puede)\s+pagar\s+(otra\s+persona|alguien\s+m[aá]s|un\s+tercero)/iu', $t) === 1;
 }
 
 /** true si el mensaje corto del cliente escoge un horario ("la de las 4", "el primero", "a las 11 am"). */

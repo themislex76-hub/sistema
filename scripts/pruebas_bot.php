@@ -895,5 +895,14 @@ caso('apartado: sin mensajes vence a los 60 min', citas_momento_vencimiento($cv,
 caso('apartado: si sigue escribiendo se alarga 30 min desde su último mensaje', citas_momento_vencimiento($cv, ['2026-12-02 22:50:57', '2026-12-02 23:10:05']) === '2026-12-02 23:40:05');
 caso('apartado: un mensaje después de vencido no lo revive', citas_momento_vencimiento($cv, ['2026-12-02 23:30:00']) === '2026-12-02 23:03:00');
 
+// (4-dic-2026, revisión de la noche del 2-dic) código de herramienta como texto y "el link solo lo puedes pagar tú"
+caso('5219935187802: "<invoke name=...>" como texto: se frena', (ia_candado_conversacion_4dic([$u('la otra semana')], '<invoke name="programar_recordatorio_pago"><parameter name="fecha">2026-12-07</parameter></invoke>')['clave'] ?? '') === 'codigo_herramienta');
+caso('código de herramienta: se quita y queda el texto normal', ia_quitar_codigo_herramienta("Perfecto, quedó anotado.\n<invoke name=\"programar_recordatorio_pago\"><parameter name=\"fecha\">2026-12-07</parameter></invoke>") === 'Perfecto, quedó anotado.');
+caso('código de herramienta solo: queda vacío', ia_quitar_codigo_herramienta('<invoke name="x"><parameter name="a">1</parameter></invoke>') === '');
+caso('5215527279297: "Por seguridad, el link de pago solo..." se frena', (ia_candado_conversacion_4dic([$u('podría enviar el link a este contacto')], 'Buenas tardes. Por seguridad, el link de pago solo te lo puedo mandar a ti por este medio.')['clave'] ?? '') === 'link_otra_persona');
+caso('"el link solo lo puedes pagar tú": se frena', ia_texto_niega_pago_de_otra_persona('El link solo lo puedes pagar tú desde tu cuenta.'));
+caso('"reenvíale este mismo link": pasa', ia_candado_conversacion_4dic([$u('lo paga mi esposa')], 'Claro, reenvíale este mismo link a tu esposa; ella lo puede pagar desde su celular y la cita queda a tu nombre: https://mpago.la/x') === null);
+caso('"solo acepta tarjeta" (aviso normal): pasa', !ia_texto_niega_pago_de_otra_persona('Aquí está tu link de pago. Solo acepta tarjeta de crédito/débito o saldo de Mercado Pago.'));
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

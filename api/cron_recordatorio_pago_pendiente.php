@@ -39,6 +39,11 @@ $stmt = $pdo->prepare(
 );
 $stmt->execute([':minutos' => $minutosAviso]);
 $citas = $stmt->fetchAll();
+// (4-dic-2026, OK del Lic.) De 12 a 7 no se manda "te quedan 10 minutos" (caso real: le llegó a la 1 am a quien
+// apartó a las 12:01). Lo que venza de madrugada lo cubre el rescate de las 9.
+if (!bot_contesta_ahora()) {
+    $citas = [];
+}
 
 $enviados = 0;
 $fallidos = 0;
@@ -288,7 +293,7 @@ if ((int)date('G') === 9) {
     $stmtRes = $pdo->query(
         "SELECT * FROM citas_asesoria
          WHERE estado = 'expirada' AND link_pago IS NOT NULL
-           AND creado_en >= CURDATE() - INTERVAL 1 DAY AND creado_en < CURDATE()
+           AND creado_en >= CURDATE() - INTERVAL 1 DAY AND creado_en < CURDATE() + INTERVAL 7 HOUR
          ORDER BY creado_en DESC"
     );
     $resEnviados = 0; $resOmitidos = 0; $resVistos = [];
@@ -300,6 +305,9 @@ if ((int)date('G') === 9) {
         "SELECT COUNT(*) FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'saliente' AND texto LIKE :p AND creado_en >= :c"
     );
     $stmtUlt = $pdo->prepare("SELECT texto FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'entrante' ORDER BY id DESC LIMIT 1");
+    // (4-dic-2026, OK del Lic.) Si ya está platicando con el bot esta mañana, el rescate no se le encima
+    // (caso real: dijo a las 8:46 "en el transcurso del día hago el depósito" y a las 9:00 le llegó el rescate).
+    $stmtActivo = $pdo->prepare("SELECT COUNT(*) FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'entrante' AND creado_en >= NOW() - INTERVAL 2 HOUR");
     $stmtOcup = $pdo->prepare(
         "SELECT 1 FROM citas_asesoria WHERE usuario_id = :u AND fecha = :f AND hora_inicio = :h AND id <> :id
            AND estado IN ('confirmada', 'pendiente_pago') LIMIT 1"
@@ -312,6 +320,8 @@ if ((int)date('G') === 9) {
         if ((int)$stmtDespues->fetchColumn() > 0) { $resOmitidos++; continue; }
         $stmtYaRes->execute([':t' => $tel, ':p' => CITAS_PREFIJO_RESCATE . '%', ':c' => $cita['creado_en']]);
         if ((int)$stmtYaRes->fetchColumn() > 0) { $resOmitidos++; continue; }
+        $stmtActivo->execute([':t' => $tel]);
+        if ((int)$stmtActivo->fetchColumn() > 0) { $resOmitidos++; continue; }
         $stmtPausado->execute([':t' => $tel]);
         $p = $stmtPausado->fetch();
         if ($p && (int)$p['pausado_bot'] === 1) { $resOmitidos++; continue; }

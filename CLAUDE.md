@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. Siguiente libre: 083.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (397 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (404 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -397,6 +397,14 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Zip `api/ia_helpers.php` SUBIDO 3-dic. 1a fila limpia = 3-dic (se revisa la madrugada del 4). Medir con:
   `SELECT fecha, COUNT(*) revisadas, SUM(hallazgos LIKE '%"tipo":"legal"%') legal, SUM(hallazgos LIKE '%"tipo":"legal","gravedad":"alta"%') legal_grave,
   SUM(hallazgos LIKE '%"tipo":"venta"%') venta FROM c1361311_exp.bot_revisiones WHERE fecha >= '2026-12-03' GROUP BY fecha;`
+- **Noche del 2-dic, 19 apartaron y 1 pagó (3-dic, revisión de 7 que sí querían; OK del Lic. "haz de la 1 a la 4"):** 12 rescatados a las 9, 0 pagaron
+  (alargar el apartado NO sirve). Arreglos: (1) que pague OTRA persona = SÍ, mismo link reenviado (prompt + candado `[link_otra_persona]`; el bot
+  inventó "por seguridad el link solo..."); (2) código de herramienta como texto (`<invoke ...>` le llegó a un cliente) → candado `[codigo_herramienta]`
+  + filtro final `[codigo_herramienta_quitado]`; (3) `programar_recordatorio_pago` suelta EN SILENCIO el apartado pendiente (estado `cancelada`, log
+  `[apartado_soltado_por_recordatorio]`; si paga ese link igual se confirma); (4) "te quedan 10 min" no sale de 12 a 7, el rescate de las 9 incluye lo
+  apartado hasta las 7 am y no se le encima a quien escribió en las últimas 2 h. Zip: `api/ia_helpers.php`, `api/cron_recordatorio_pago_pendiente.php`.
+  **SPEI/OXXO siguen APAGADOS (decisión del Lic.):** la gente transfería mal, quedaba pendiente y reclamaban que se les agendara. 3 de 7 no pudieron
+  pagar con tarjeta (Banorte sin vigencia, banco bloquea, "no me permite"). El Lic. preguntó si hay forma de SPEI sin ese problema (pendiente).
 - **MEDIR lunes 8 / martes 9-dic (acordado con el Lic.):** SQL de ventas por día (vieron_499, apartaron, pagaron, doc_49) del 1 al 9-dic vs
   semana anterior; SQL por hora del primer mensaje (nuevos / apartaron / pagaron, noche vs día); `[rescate_9am]`, `[pago_rechazado_aviso]`,
   `[link_nuevo]` en ia_debug.log y si esos pagaron; cursos de noche (compras_curso HOUR>=20). Decirle al Lic. con números si mejoró.
