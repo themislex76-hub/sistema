@@ -38,8 +38,8 @@ $antesTexto = $resumenPagos($antesFilas);
 $pdo->prepare('DELETE FROM expediente_pagos WHERE expediente_id = :eid')->execute([':eid' => $id]);
 
 $ins = $pdo->prepare(
-    'INSERT INTO expediente_pagos (expediente_id, fecha, monto, cobrado, fecha_cobro, socio_liquidado, orden)
-     VALUES (:eid, :fecha, :monto, :cobrado, :fecha_cobro, :socio_liquidado, :orden)'
+    'INSERT INTO expediente_pagos (expediente_id, fecha, hora, monto, cobrado, fecha_cobro, socio_liquidado, orden)
+     VALUES (:eid, :fecha, :hora, :monto, :cobrado, :fecha_cobro, :socio_liquidado, :orden)'
 );
 $orden = 0;
 $despuesFilas = [];
@@ -52,7 +52,7 @@ foreach ($pagos as $p) {
     $socioLiquidado = !empty($p['socio_liquidado']);
     if ($fecha === null && $monto === null) continue;
     $ins->execute([
-        ':eid' => $id, ':fecha' => $fecha, ':monto' => $monto,
+        ':eid' => $id, ':fecha' => $fecha, ':hora' => hora_valida_o_null($p['hora'] ?? null), ':monto' => $monto,
         ':cobrado' => $cobrado ? 1 : 0, ':fecha_cobro' => $fechaCobro,
         ':socio_liquidado' => $socioLiquidado ? 1 : 0, ':orden' => $orden++,
     ]);

@@ -63,7 +63,7 @@ $pagos = [];
 $q = $pdo->prepare('SELECT * FROM expediente_pagos WHERE expediente_id = :id ORDER BY orden ASC, id ASC');
 $q->execute([':id' => $id]);
 foreach ($q->fetchAll() as $r) {
-    $pagos[] = ['fecha' => $r['fecha'], 'monto' => $r['monto'] !== null ? (float)$r['monto'] : null, 'cobrado' => (bool)$r['cobrado'], 'fecha_cobro' => $r['fecha_cobro']];
+    $pagos[] = ['fecha' => $r['fecha'], 'hora' => $r['hora'] ?? null, 'monto' => $r['monto'] !== null ? (float)$r['monto'] : null, 'cobrado' => (bool)$r['cobrado'], 'fecha_cobro' => $r['fecha_cobro']];
 }
 
 $case['meta'] = [

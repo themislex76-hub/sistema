@@ -302,7 +302,7 @@ function ia_aplicar_agenda_y_terminos(
          WHERE expediente_id = :eid AND fecha_inicio = :f AND tipo = :tipo
            AND COALESCE(dias, 0) = :dias AND descripcion LIKE :prefijo LIMIT 1'
     );
-    $insertar = function (string $desc, string $fecha, ?int $dias, string $tipo) use ($pdo, $expId, $existe): bool {
+    $insertar = function (string $desc, string $fecha, ?int $dias, string $tipo, ?string $hora = null) use ($pdo, $expId, $existe): bool {
         $desc = mb_substr($desc, 0, 255, 'UTF-8');
         $prefijo = strtok($desc, ':') . ':%';
         $existe->bindValue(':eid', $expId, PDO::PARAM_INT);
@@ -314,9 +314,9 @@ function ia_aplicar_agenda_y_terminos(
         if ($existe->fetchColumn()) return false;
         $orden = (int)$pdo->query('SELECT COALESCE(MAX(orden),0)+1 FROM expediente_pendientes WHERE expediente_id = ' . $expId)->fetchColumn();
         $pdo->prepare(
-            'INSERT INTO expediente_pendientes (expediente_id, descripcion, fecha_inicio, dias, tipo, cumplido, orden)
-             VALUES (:eid, :d, :f, :dias, :tipo, 0, :orden)'
-        )->execute([':eid' => $expId, ':d' => $desc, ':f' => $fecha, ':dias' => $dias, ':tipo' => $tipo, ':orden' => $orden]);
+            'INSERT INTO expediente_pendientes (expediente_id, descripcion, fecha_inicio, hora, dias, tipo, cumplido, orden)
+             VALUES (:eid, :d, :f, :hora, :dias, :tipo, 0, :orden)'
+        )->execute([':eid' => $expId, ':d' => $desc, ':f' => $fecha, ':hora' => hora_valida_o_null($hora), ':dias' => $dias, ':tipo' => $tipo, ':orden' => $orden]);
         return true;
     };
 
@@ -330,7 +330,8 @@ function ia_aplicar_agenda_y_terminos(
             continue;
         }
         $desc = 'Audiencia: ' . ($a['descripcion'] !== '' ? $a['descripcion'] : 'señalada en acuerdo') . $hora . ' (' . $nombreDocumento . ')';
-        if ($insertar($desc, $a['fecha'], null, 'fecha_fija')) {
+        // (3-dic-2026, decisión del Lic.) La hora solo si el acuerdo la dice (PARTE 4 del prompt); si no, queda solo el día.
+        if ($insertar($desc, $a['fecha'], null, 'fecha_fija', $a['hora'] ?: null)) {
             log_historial($pdo, $expId, $usuarioLog, 'pendiente_ia', null, "$desc -- fecha " . $a['fecha'] . " (llenado automático $origenLog)");
             $avisos[] = $desc . ': ' . $fmt($a['fecha']);
         }
@@ -498,4 +499,17 @@ function documentos_dir(int $expedienteId): string
     $dir = __DIR__ . '/../data/documentos/' . $expedienteId;
     if (!is_dir($dir)) mkdir($dir, 0755, true);
     return $dir;
+}
+
+/**
+ * (3-dic-2026, decisión del Lic.: hora opcional en pagos y pendientes) "9:30", "09:30" o "09:30:00" -> "09:30:00";
+ * vacío o inválido -> null (queda solo el día; nunca se inventa una hora).
+ */
+function hora_valida_o_null($hora): ?string
+{
+    if (!is_string($hora) || !preg_match('/^(\d{1,2}):(\d{2})(?::\d{2})?$/', trim($hora), $m)) return null;
+    $h = (int)$m[1];
+    $min = (int)$m[2];
+    if ($h > 23 || $min > 59) return null;
+    return sprintf('%02d:%02d:00', $h, $min);
 }

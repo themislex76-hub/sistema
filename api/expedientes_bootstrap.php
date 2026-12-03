@@ -50,6 +50,7 @@ if ($ids) {
         $pagosByCase[$r['expediente_id']][] = [
             'id' => (int)$r['id'],
             'fecha' => $r['fecha'],
+            'hora' => $r['hora'] ?? null,
             'monto' => $r['monto'] !== null ? (float)$r['monto'] : null,
             'cobrado' => (bool)$r['cobrado'],
             'fecha_cobro' => $r['fecha_cobro'],
@@ -74,6 +75,7 @@ if ($ids) {
             'id' => (int)$r['id'],
             'descripcion' => $r['descripcion'],
             'fecha_inicio' => $r['fecha_inicio'],
+            'hora' => $r['hora'] ?? null,
             'dias' => $r['dias'],
             'tipo' => $r['tipo'],
             'cumplido' => (bool)$r['cumplido'],

@@ -18,8 +18,8 @@ guard_expediente_access($pdo, $user, $id);
 $pdo->prepare('DELETE FROM expediente_pendientes WHERE expediente_id = :eid')->execute([':eid' => $id]);
 
 $ins = $pdo->prepare(
-    'INSERT INTO expediente_pendientes (expediente_id, descripcion, fecha_inicio, dias, tipo, cumplido, orden)
-     VALUES (:eid, :descripcion, :fecha_inicio, :dias, :tipo, :cumplido, :orden)'
+    'INSERT INTO expediente_pendientes (expediente_id, descripcion, fecha_inicio, hora, dias, tipo, cumplido, orden)
+     VALUES (:eid, :descripcion, :fecha_inicio, :hora, :dias, :tipo, :cumplido, :orden)'
 );
 $tiposValidos = ['habiles','naturales','fecha_fija'];
 $orden = 0;
@@ -32,6 +32,7 @@ foreach ($pendientes as $p) {
         ':eid' => $id,
         ':descripcion' => $desc,
         ':fecha_inicio' => ($p['fecha_inicio'] ?? '') !== '' ? $p['fecha_inicio'] : null,
+        ':hora' => hora_valida_o_null($p['hora'] ?? null),
         ':dias' => ($p['dias'] ?? '') !== '' ? (int)$p['dias'] : null,
         ':tipo' => $tipo,
         ':cumplido' => !empty($p['cumplido']) ? 1 : 0,

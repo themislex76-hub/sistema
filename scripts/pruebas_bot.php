@@ -591,7 +591,7 @@ caso('"(ninguna)/(ninguno)" no inventa nada', ia_parsear_agenda_y_terminos("AUDI
 $pdo = pdo_nuevo();
 $pdo->sqliteCreateFunction('NOW', fn() => date('Y-m-d H:i:s'), 0);
 $pdo->exec("CREATE TABLE expedientes (id INTEGER PRIMARY KEY, exp TEXT, actor TEXT, representamos TEXT, abogado_id INT, abogado_id_2 INT, actualizado_en TEXT)");
-$pdo->exec("CREATE TABLE expediente_pendientes (id INTEGER PRIMARY KEY AUTOINCREMENT, expediente_id INT, descripcion TEXT, fecha_inicio TEXT, dias INT, tipo TEXT, cumplido INT, orden INT)");
+$pdo->exec("CREATE TABLE expediente_pendientes (id INTEGER PRIMARY KEY AUTOINCREMENT, expediente_id INT, descripcion TEXT, fecha_inicio TEXT, hora TEXT, dias INT, tipo TEXT, cumplido INT, orden INT)");
 $pdo->exec("CREATE TABLE expediente_historial (id INTEGER PRIMARY KEY AUTOINCREMENT, expediente_id INT, usuario_id INT, usuario_nombre TEXT, campo TEXT, antes TEXT, despues TEXT)");
 $pdo->exec("CREATE TABLE usuarios (id INTEGER PRIMARY KEY, rol TEXT, activo INT)");
 $pdo->exec("INSERT INTO expedientes (id, exp, actor, representamos) VALUES (1, '501/2026', 'Luis', NULL), (2, '9/2026', 'Empresa', 'demandada')");
@@ -604,6 +604,8 @@ $pend = $pdo->query('SELECT * FROM expediente_pendientes WHERE expediente_id = 1
 caso('actora (vacío = actora): agenda la audiencia y SOLO el término de la actora', $n === 2 && count($pend) === 2, json_encode($pend));
 caso('el término cuenta desde la fecha del acuerdo (8 días hábiles)', ($pend[1]['fecha_inicio'] ?? '') === $fechaAcuerdoReciente && (int)$pend[1]['dias'] === 8 && $pend[1]['tipo'] === 'habiles' && strpos($pend[1]['descripcion'], 'confirmar notificación') !== false, json_encode($pend[1] ?? null));
 caso('la audiencia queda como fecha fija con su hora', ($pend[0]['tipo'] ?? '') === 'fecha_fija' && $pend[0]['fecha_inicio'] === '2027-01-25' && strpos($pend[0]['descripcion'], '10:00') !== false);
+caso('la audiencia guarda la hora del acuerdo en la Agenda; el término no lleva hora', ($pend[0]['hora'] ?? '') === '10:00:00' && ($pend[1]['hora'] ?? null) === null, json_encode($pend));
+caso('hora_valida_o_null: acepta 9:30 y rechaza basura', hora_valida_o_null('9:30') === '09:30:00' && hora_valida_o_null('25:00') === null && hora_valida_o_null('') === null && hora_valida_o_null(null) === null);
 $n2 = ia_aplicar_agenda_y_terminos($pdo, $exp1, $res, null, [], $log, 'prueba', 'Acuerdo_No_2_subido_a_mano.pdf');
 caso('el mismo acuerdo otra vez (otro archivo): no duplica nada', $n2 === 0 && (int)$pdo->query('SELECT COUNT(*) FROM expediente_pendientes WHERE expediente_id = 1')->fetchColumn() === 2);
 $exp2 = $pdo->query('SELECT * FROM expedientes WHERE id = 2')->fetch();

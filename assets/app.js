@@ -1394,7 +1394,7 @@ function mensajeWhatsAppCliente(kase){
   msg += `📌 ${estado.label}\n`;
   if(estado.siguiente) msg += `\n¿Qué sigue? ${estado.siguiente}\n`;
   if(aud) msg += `\n📅 Audiencia programada: ${fmtDate(aud.fecha)} (${aud.label})\n`;
-  if(pago) msg += `\n💰 Pago programado: ${fmtDate(pago.fecha)}${pago.monto!=null? ' — '+fmtMoney(pago.monto):''}\n`;
+  if(pago) msg += `\n💰 Pago programado: ${fmtDate(pago.fecha)}${pago.hora? ' a las '+pago.hora+' hrs':''}${pago.monto!=null? ' — '+fmtMoney(pago.monto):''}\n`;
   msg += `\nCualquier duda, quedo al pendiente.`;
   return msg;
 }
@@ -1418,7 +1418,7 @@ function proximoPago(kase){
   if(!pendientes.length) return null;
   const prox = pendientes[0];
   const montoProx = prox.monto && !isNaN(parseFloat(prox.monto)) ? parseFloat(prox.monto) : null;
-  return {fecha: prox.fecha, monto: montoProx, montoAproximado: montoProx==null};
+  return {fecha: prox.fecha, hora: horaCorta(prox.hora), monto: montoProx, montoAproximado: montoProx==null};
 }
 
 function etapaActualInfo(kase){
@@ -5200,7 +5200,7 @@ function buildAgendaEntries(){
     pagos.forEach((p,idx)=>{
       if(p.cobrado || !p.fecha) return;
       entries.push({
-        tipo:'pago', fecha:p.fecha, k,
+        tipo:'pago', fecha:p.fecha, hora: horaCorta(p.hora), k,
         label: `Pago programado — ${p.monto ? fmtMoney(parseFloat(p.monto)) : 'monto por confirmar (convenio total '+fmtMoney(montoConvenio(k))+')'}`,
         action:'pago', actionIdx: idx
       });
@@ -5236,7 +5236,7 @@ function buildAgendaEntries(){
         const dl = it.tipo === 'habiles' ? addBusinessDays(start, dias) : addDaysDate(start, dias-1);
         fecha = dateToISO(dl);
       }
-      entries.push({tipo:'pendiente', fecha, k, label: it.descripcion || 'Pendiente sin descripción', action:'pendiente', actionIdx: idx});
+      entries.push({tipo:'pendiente', fecha, hora: horaCorta(it.hora), k, label: it.descripcion || 'Pendiente sin descripción', action:'pendiente', actionIdx: idx});
     });
   });
 
@@ -5829,7 +5829,8 @@ function calendarioItemsPorDia(all){
 
   const porDia = {};
   itemsCalendario.forEach(e=>{ (porDia[e.fecha] = porDia[e.fecha] || []).push(e); });
-  Object.values(porDia).forEach(list=>list.sort((a,b)=>(a.hora||'99:99').localeCompare(b.hora||'99:99')));
+  // (3-dic-2026, pedido del Lic.) Primero lo de "todo el día" (sin hora), después lo que tiene hora, en orden.
+  Object.values(porDia).forEach(list=>list.sort((a,b)=>(a.hora||'').localeCompare(b.hora||'')));
   return porDia;
 }
 
@@ -5865,7 +5866,16 @@ function calCeldaChip(e, grande){
   const idx = CAL_POPOVER_ITEMS.length;
   CAL_POPOVER_ITEMS.push(e);
   const tam = grande ? 'font-size:13px; padding:8px 10px;' : 'font-size:10.5px; padding:3px 6px;';
-  return `<div data-cal-idx="${idx}" style="cursor:pointer; ${tam} background:${t.color}26; color:var(--ink); border-left:3px solid ${t.color}; border-radius:5px; margin-bottom:4px; white-space:${grande?'normal':'nowrap'}; overflow:hidden; text-overflow:ellipsis; box-shadow:0 1px 1px rgba(0,0,0,.06); ${e.avisoAnticipado?'border-style:dashed;':''}">${e.avisoAnticipado?'⏰ ':''}${e.hora? `<strong>${escapeHTML(e.hora.slice(0,5))}</strong> ` : ''}${escapeHTML(truncate(e.k.actor, grande?60:14))}${e.chocaCon?' &#9888;':''}</div>`;
+  // (3-dic-2026, pedido del Lic.) Con hora: barra de color a la izquierda y la hora en negritas.
+  // Sin hora ("todo el día"): ficha con contorno, sin barra, para que se vea que es del día y no que falte la hora.
+  const conHora = !!e.hora;
+  const estilo = conHora
+    ? `background:${t.color}26; border-left:3px solid ${t.color};`
+    : `background:${t.color}10; border:1px solid ${t.color}66;`;
+  const prefijo = conHora
+    ? `<strong>${escapeHTML(e.hora.slice(0,5))}</strong> `
+    : (grande ? `<span style="font-size:11px; color:var(--gray);">Todo el día &middot; </span>` : '');
+  return `<div data-cal-idx="${idx}" title="${conHora ? '' : 'Todo el día (sin hora)'}" style="cursor:pointer; ${tam} ${estilo} color:var(--ink); border-radius:5px; margin-bottom:4px; white-space:${grande?'normal':'nowrap'}; overflow:hidden; text-overflow:ellipsis; box-shadow:0 1px 1px rgba(0,0,0,.06); ${e.avisoAnticipado?'border-style:dashed;':''}">${e.avisoAnticipado?'⏰ ':''}${prefijo}${escapeHTML(truncate(e.k.actor, grande?60:14))}${e.chocaCon?' &#9888;':''}</div>`;
 }
 
 // Reutiliza AGENDA_TIPO para los mismos colores por tipo que ya usa la
@@ -6006,7 +6016,7 @@ function abrirCalPopover(idx, anchorEl){
     <div style="background:${t.color}; color:#fff; padding:10px 14px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em;">${escapeHTML(t.label||e.tipo)}</div>
     <div style="padding:14px;">
       <div style="font-weight:700; margin-bottom:3px; line-height:1.3; color:var(--ink);">${escapeHTML(e.label)}</div>
-      <div style="color:var(--gray); margin-bottom:8px; text-transform:capitalize;">${escapeHTML(fechaLegible)}${e.hora?' &middot; '+escapeHTML(e.hora.slice(0,5))+' hrs':''}</div>
+      <div style="color:var(--gray); margin-bottom:8px; text-transform:capitalize;">${escapeHTML(fechaLegible)}${e.hora?' &middot; '+escapeHTML(e.hora.slice(0,5))+' hrs':' &middot; todo el día'}</div>
       <div style="margin-bottom:12px; padding-top:8px; border-top:1px solid var(--border); color:var(--ink);">${escapeHTML(e.k.actor)} <span style="color:var(--gray);">vs</span> ${escapeHTML(truncate(e.k.demandado||'—',40))}${e.k.exp?`<br><span style="color:var(--gray); font-size:12px;">Exp. ${escapeHTML(e.k.exp)}</span>`:''}</div>
       <button class="btn" id="calPopoverAbrir" style="width:100%; padding:7px;">Abrir expediente</button>
     </div>
@@ -9340,7 +9350,7 @@ function modalTabContent(k,p,meta){
       ${estaConcluido(k) ? `<div style="margin-top:8px;"><span class="badge closed">Asunto concluido</span></div>` : `<div style="margin-top:8px;"><span class="badge ok">Asunto activo</span></div>`}
     </div>
     ${(()=>{ const aud = proximaAudiencia(k); return aud ? `<div class="legal-box" style="border-left-color:#3c5a86; margin-bottom:14px;"><strong>&#128197; Audiencia agendada:</strong> ${escapeHTML(aud.label)} — ${fmtDate(aud.fecha)}. Esto también le aparece a tu cliente en su portal.</div>` : ''; })()}
-    ${(()=>{ const pago = proximoPago(k); return pago ? `<div class="legal-box" style="border-left-color:var(--green); margin-bottom:14px;"><strong>&#128176; Pago programado:</strong> ${fmtDate(pago.fecha)}${pago.monto!=null? ' — '+fmtMoney(pago.monto) : ' — monto sin capturar'}. Esto también le aparece a tu cliente en su portal.</div>` : ''; })()}
+    ${(()=>{ const pago = proximoPago(k); return pago ? `<div class="legal-box" style="border-left-color:var(--green); margin-bottom:14px;"><strong>&#128176; Pago programado:</strong> ${fmtDate(pago.fecha)}${pago.hora? ' a las '+pago.hora+' hrs':''}${pago.monto!=null? ' — '+fmtMoney(pago.monto) : ' — monto sin capturar'}. Esto también le aparece a tu cliente en su portal.</div>` : ''; })()}
     ${det ? `<div class="legal-box" style="border-left-color:var(--amber); margin-bottom:14px;"><strong>&#9888; Sin movimiento en ${det.dias} días.</strong> Última actividad registrada el ${fmtDate(det.ultima)}. Vale la pena revisar en qué quedó este asunto y darle seguimiento.</div>` : ''}
     ${est ? `<div class="legal-box" style="border-left-color:var(--red); margin-bottom:14px;"><strong>&#9888; Posible atraso.</strong> Se esperaba "${escapeHTML(est.siguiente)}" desde el ${fmtDate(dateToISO(est.expected))} (${est.diasAtraso} día(s) de atraso) y no se ha registrado.</div>` : ''}
     ${pAlerta ? `<div class="legal-box" style="border-left-color:${pAlerta.daysLeft<=10?'var(--red)':'var(--amber)'}; margin-bottom:14px;"><strong>Prescripción (${pAlerta.plazo.articulo}):</strong> vence el ${fmtDate(dateToISO(pAlerta.deadline))} — ${pAlerta.daysLeft} día(s) restantes.</div>` : ''}
@@ -9475,8 +9485,9 @@ function modalTabContent(k,p,meta){
     <div id="pagosList">
       ${pagos.map((p,i)=>`
         <div style="border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:8px;" data-pago-row="${i}">
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px;">
             <div class="field"><label>Fecha de pago programada</label><input type="date" class="pago-fecha" value="${p.fecha||''}"></div>
+            <div class="field"><label>Hora (opcional)</label><input type="time" class="pago-hora" value="${horaCorta(p.hora)}"></div>
             <div class="field"><label>Monto (opcional)</label><input type="text" class="pago-monto" value="${escapeHTML(p.monto||'')}" placeholder="$"></div>
           </div>
           <div style="display:flex; align-items:center; gap:14px; margin-top:8px; flex-wrap:wrap;">
@@ -9830,8 +9841,9 @@ function modalTabContent(k,p,meta){
       ${items.map((it,i)=>`
         <div style="border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:10px;" data-pend-row="${i}">
           <div class="field" style="margin-bottom:8px;"><label>Descripción</label><input type="text" class="pend-desc" value="${escapeHTML(it.descripcion||'')}" placeholder="p. ej. Objeciones a pruebas, término de 8 días"></div>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:8px; align-items:end;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px; align-items:end;">
             <div class="field"><label>Fecha de inicio</label><input type="date" class="pend-inicio" value="${it.fecha_inicio||''}"></div>
+            <div class="field"><label>Hora (opcional)</label><input type="time" class="pend-hora" value="${horaCorta(it.hora)}"></div>
             <div class="field"><label>Días</label><input type="text" class="pend-dias" value="${it.dias!=null?it.dias:''}" placeholder="p. ej. 8"></div>
             <div class="field"><label>Tipo</label>
               <select class="pend-tipo" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:6px; background:var(--parchment); font-size:12.5px;">
@@ -9855,6 +9867,12 @@ function k_etapa_valor(meta, key){
   return meta.etapas[key] && meta.etapas[key].fecha ? meta.etapas[key].fecha : '';
 }
 
+// (3-dic-2026) "09:30:00" de la base -> "09:30" para <input type="time"> y el calendario. Sin hora -> ''.
+function horaCorta(h){
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(h||''));
+  return m ? m[1].padStart(2,'0') + ':' + m[2] : '';
+}
+
 function readPagosFromDOM(){
   const rows = document.querySelectorAll('[data-pago-row]');
   const pagos = [];
@@ -9867,7 +9885,9 @@ function readPagosFromDOM(){
     // marca sola -- antes, el checkbox "Cobrado" marcado sin fecha de
     // cobro escrita rellenaba la fecha de hoy sola.
     const fecha_cobro = fcInput ? fcInput.value : '';
-    pagos.push({fecha, monto, cobrado, fecha_cobro});
+    const horaInput = r.querySelector('.pago-hora');
+    const hora = horaInput ? horaInput.value : '';
+    pagos.push({fecha, hora, monto, cobrado, fecha_cobro});
   });
   return pagos;
 }
@@ -9905,6 +9925,7 @@ function readPendientesFromDOM(){
     items.push({
       descripcion: r.querySelector('.pend-desc').value,
       fecha_inicio: r.querySelector('.pend-inicio').value,
+      hora: r.querySelector('.pend-hora') ? r.querySelector('.pend-hora').value : '',
       dias: r.querySelector('.pend-dias').value,
       tipo: r.querySelector('.pend-tipo').value,
       cumplido: r.querySelector('.pend-cumplido').checked
@@ -10295,8 +10316,9 @@ function bindModalTabEvents(){
           </select>
         </div>
         <div class="field" style="margin-bottom:8px;"><label>Descripción</label><input type="text" class="pend-desc" placeholder="p. ej. Objeciones a pruebas, término de 8 días"></div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:8px; align-items:end;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px; align-items:end;">
           <div class="field"><label>Fecha de inicio</label><input type="date" class="pend-inicio"></div>
+          <div class="field"><label>Hora (opcional)</label><input type="time" class="pend-hora"></div>
           <div class="field"><label>Días</label><input type="text" class="pend-dias" placeholder="p. ej. 8"></div>
           <div class="field"><label>Tipo</label>
             <select class="pend-tipo" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:6px; background:var(--parchment); font-size:12.5px;">
@@ -10345,8 +10367,9 @@ function bindModalTabEvents(){
       div.style.cssText = 'border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:8px;';
       div.setAttribute('data-pago-row', '');
       div.innerHTML = `
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px;">
           <div class="field"><label>Fecha de pago programada</label><input type="date" class="pago-fecha"></div>
+          <div class="field"><label>Hora (opcional)</label><input type="time" class="pago-hora"></div>
           <div class="field"><label>Monto (opcional)</label><input type="text" class="pago-monto" placeholder="$"></div>
         </div>
         <div style="display:flex; align-items:center; gap:14px; margin-top:8px; flex-wrap:wrap;">
