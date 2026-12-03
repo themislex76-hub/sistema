@@ -201,6 +201,39 @@ function mp_webhook_procesar_documento_calculo(PDO $pdo, array $pago, string $pa
     );
 }
 
+// (3-dic-2026, decisión del Lic.: hubo 2 pagos de asesoría rechazados la 1a noche con el bot contestando
+// durante el live) Si Mercado Pago RECHAZA el pago de una asesoría apartada, se le avisa a la persona en ese
+// momento con el motivo en palabras sencillas, se le dan otros CITAS_HOLD_MINUTOS para el MISMO horario (se
+// reinicia creado_en) y se le reenvía el link (el mismo sirve: la preferencia de MP no se invalida por un
+// rechazo). Una sola vez cada 10 minutos por teléfono (MP manda varios avisos por el mismo pago) y máximo 3.
+const MP_PREFIJO_AVISO_RECHAZO = 'Tu banco no aceptó el pago de tu asesoría';
+function mp_webhook_avisar_rechazo(PDO $pdo, int $citaId, string $detalle): void
+{
+    $stmt = $pdo->prepare("SELECT * FROM citas_asesoria WHERE id = :id AND estado = 'pendiente_pago' LIMIT 1");
+    $stmt->execute([':id' => $citaId]);
+    $cita = $stmt->fetch();
+    if (!$cita || empty($cita['link_pago']) || (int)$cita['intentos_fallidos'] > 3) return;
+    $ya = $pdo->prepare(
+        "SELECT COUNT(*) FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'saliente'
+           AND texto LIKE :p AND creado_en >= NOW() - INTERVAL 10 MINUTE"
+    );
+    $ya->execute([':t' => $cita['telefono'], ':p' => MP_PREFIJO_AVISO_RECHAZO . '%']);
+    if ((int)$ya->fetchColumn() > 0) return;
+
+    $pdo->prepare("UPDATE citas_asesoria SET creado_en = NOW(), recordatorio_pago_enviado = 0 WHERE id = :id")
+        ->execute([':id' => $citaId]);
+    $monto = (float)($cita['monto'] ?? 0) > 0 ? number_format((float)$cita['monto'], 0) : '499';
+    $horario = citas_formatear_fecha_hora((string)$cita['fecha'], substr((string)$cita['hora_inicio'], 0, 5));
+    $mensaje = MP_PREFIJO_AVISO_RECHAZO . " (\$$monto): " . mp_motivo_rechazo_texto($detalle) . ".\n\n"
+        . "No te preocupes, tu horario del $horario sigue apartado " . CITAS_HOLD_MINUTOS . " minutos más. "
+        . "Puedes intentarlo de nuevo con otra tarjeta de débito o crédito, o con saldo de Mercado Pago, en este mismo link:\n"
+        . $cita['link_pago'];
+    whatsapp_enviar((string)$cita['telefono'], $mensaje);
+    $pdo->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'ia')")
+        ->execute([':t' => $cita['telefono'], ':texto' => $mensaje]);
+    file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [pago_rechazado_aviso] tel={$cita['telefono']} cita=$citaId motivo=$detalle\n", FILE_APPEND);
+}
+
 $body = json_decode(file_get_contents('php://input') ?: '', true) ?: [];
 
 // El aviso trae el id del pago ya sea en el cuerpo JSON (webhooks v2) o en
@@ -274,6 +307,9 @@ if ($estadoPago !== 'approved') {
             ':detalle' => (string)($pago['status_detail'] ?? ''),
             ':id' => $citaId,
         ]);
+        if ($estadoPago === 'rejected') {
+            mp_webhook_avisar_rechazo($pdo, $citaId, (string)($pago['status_detail'] ?? ''));
+        }
     }
     mp_webhook_responder(200);
 }

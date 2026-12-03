@@ -6949,6 +6949,7 @@ function ia_es_mensaje_automatico(string $texto): bool
         . '|^\s*(¡Hola[^!]{0,60}!\s*)?¡?Tu pago (del curso .{0,120}?)?quedó confirmado'
         . '|Tu asesoría con el abogado es en 1 hora'
         . '|Te recordamos que nuestro horario de atención'
+        . '|^\s*Tu banco no aceptó el pago de tu asesoría'
         . '|¡No se te vaya a ir tu horario!'
         . '|^\s*Se liberó el horario que te había apartado'
         . '|^\s*Hola, me comentaste que para hoy ya tendrías'

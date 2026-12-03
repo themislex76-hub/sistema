@@ -849,5 +849,10 @@ caso('link de pago con $499: pasa', ia_candado_conversacion_2dic([$u('si, el de 
 require_once __DIR__ . '/../api/citas_helpers.php';
 caso('apartado de 60 minutos', CITAS_HOLD_MINUTOS === 60);
 
+require_once __DIR__ . '/../api/mercadopago_helpers.php';
+caso('pago rechazado: fondos insuficientes en palabras sencillas', mp_motivo_rechazo_texto('cc_rejected_insufficient_amount') === 'la tarjeta no tiene fondos suficientes');
+caso('pago rechazado: código desconocido -> genérico, sin inventar', mp_motivo_rechazo_texto('algo_nuevo') === 'tu banco no lo aceptó');
+caso('aviso de pago rechazado = mensaje automático', ia_es_mensaje_automatico('Tu banco no aceptó el pago de tu asesoría ($499): la tarjeta no tiene fondos suficientes.'));
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

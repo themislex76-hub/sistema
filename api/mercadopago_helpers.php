@@ -709,3 +709,27 @@ function mercadopago_buscar_pagos_rechazados(DateTimeInterface $desde, DateTimeI
 
     return $pagos;
 }
+
+/**
+ * (3-dic-2026, decisión del Lic.: "dale") Motivo del rechazo de Mercado Pago (status_detail) en palabras
+ * sencillas para el cliente, con qué hacer. Códigos documentados por Mercado Pago; cualquier otro cae en el
+ * genérico (nunca se inventa un motivo).
+ */
+function mp_motivo_rechazo_texto(string $detalle): string
+{
+    $mapa = [
+        'cc_rejected_insufficient_amount' => 'la tarjeta no tiene fondos suficientes',
+        'cc_rejected_bad_filled_security_code' => 'el código de seguridad (los 3 números de atrás) no coincide',
+        'cc_rejected_bad_filled_date' => 'la fecha de vencimiento no coincide',
+        'cc_rejected_bad_filled_card_number' => 'el número de tarjeta no coincide',
+        'cc_rejected_bad_filled_other' => 'algún dato de la tarjeta no coincide',
+        'cc_rejected_call_for_authorize' => 'tu banco pide que autorices el pago (revisa la app de tu banco o llámale)',
+        'cc_rejected_card_disabled' => 'la tarjeta no está activada para compras en línea (se activa en la app de tu banco)',
+        'cc_rejected_max_attempts' => 'se hicieron varios intentos seguidos con esa tarjeta',
+        'cc_rejected_high_risk' => 'el sistema de seguridad no lo aceptó con esa tarjeta',
+        'cc_rejected_duplicated_payment' => 'parece un pago repetido',
+        'cc_rejected_blacklist' => 'el sistema de seguridad no lo aceptó con esa tarjeta',
+    ];
+    return $mapa[$detalle] ?? 'tu banco no lo aceptó';
+}
+

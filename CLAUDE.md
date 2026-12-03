@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). Siguiente libre: 082.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (365 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (368 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -346,6 +346,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Ferozo (3-dic, captura): `cron_reanudar_horario.php` corre */15 a TODAS las horas -> no hay que cambiar nada. 1a noche (2-dic):
   182 nuevos de 8 pm a 12 am, 182 contestados en <10 min, 13 apartaron, 1 pagó esa noche; revisar si pagan los otros 12.
   Cursos en esa 1a noche (20-24 h): 11 pidieron link, **5 pagaron** (4 procesal, 1 actas) = $1,495; antes 1-6 cursos por SEMANA.
+- **Pago de asesoría rechazado (3-dic, OK del Lic. "dale"; 2 rechazos la 1a noche con bot en el live):** el webhook ya guardaba
+  `ultimo_motivo_rechazo` (status_detail de MP). Ahora, si MP RECHAZA, `mp_webhook_avisar_rechazo()` (mercadopago_webhook.php) le escribe
+  al cliente "Tu banco no aceptó el pago de tu asesoría ($499): <motivo>" (`mp_motivo_rechazo_texto()`, mercadopago_helpers.php), reinicia
+  `creado_en` (otros 60 min, mismo horario) y reenvía el mismo link. 1 vez cada 10 min, máx. 3 intentos; log `[pago_rechazado_aviso]`.
+  Zip: `api/mercadopago_webhook.php`, `api/mercadopago_helpers.php`, `api/ia_helpers.php`. Pendiente: confirmar subido.
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
   (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
   Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,
