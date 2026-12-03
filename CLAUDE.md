@@ -362,6 +362,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   pausado, 2a corrida sin repetir). Texto APROBADO por el Lic. 3-dic; zip (cron + citas_helpers + ia_helpers) SUBIDO 3-dic. Revisar `[rescate_9am]` en ia_debug.log y si pagan.
   Mismo zip: asesorías se venden hasta **1 hora antes** (decisión del Lic. 3-dic; antes 3 h): default de `citas_calcular_horarios_disponibles()` =
   `CITAS_ANTICIPACION_MINIMA_HORAS` (1); prompt: si el horario empieza en <2 h, pedir pagar en ese momento.
+- **MEDIR lunes 8 / martes 9-dic (acordado con el Lic.):** SQL de ventas por día (vieron_499, apartaron, pagaron, doc_49) del 1 al 9-dic vs
+  semana anterior; SQL por hora del primer mensaje (nuevos / apartaron / pagaron, noche vs día); `[rescate_9am]`, `[pago_rechazado_aviso]`,
+  `[link_nuevo]` en ia_debug.log y si esos pagaron; cursos de noche (compras_curso HOUR>=20). Decirle al Lic. con números si mejoró.
 - **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
   (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
   Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,
