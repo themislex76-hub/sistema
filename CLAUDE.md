@@ -343,6 +343,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   8:00-19:00 (`dentro_de_horario_atencion()`). "No es creíble contestar a las 2 am" (el Lic.). Estimado: +$5,500 a +$10,500 al mes.
   Medir en 2 semanas (~16-dic) con el SQL por hora (nuevos y pagaron por HOUR del primer mensaje); si no mejora, regresar a 8.
   Zip: `api/whatsapp_helpers.php`, `api/whatsapp_procesar.php`, `api/cron_reanudar_horario.php`, `api/ia_helpers.php` SUBIDOS 2-dic.
+- **Documento $49 (3-dic, PROPUESTA en espera: "déjame pensarlo"):** se menciona a 30-160 personas/día pero compran 1.7 de cada 100
+  (1-14 nov) → 0.8 (15-nov a 2-dic); de los que piden link paga ~la mitad. Causa probable: el 2o seguimiento mezcla $499 y $49 sin link.
+  Propuesta: (A) 2o seguimiento solo $49 con su monto y el link ya incluido, (B) en plática tras un "no" mandar el link directo,
+  (C) nunca junto a la asesoría ni a quien tiene apartado/cita/recordatorio de pago, (D) al entregar el documento ofrecer la asesoría
+  $499. Medir 2 semanas asesorías Y documentos pagados por día; si bajan asesorías, quitarlo. NO hacer sin OK del Lic.
 - **Decisiones del Lic. (2-dic):** caso 1942 = regla en el prompt (zip SUBIDO 2-dic; revisar en 2-3 días que el bot pregunte "¿renunciaste o dejaste de ir?"), ver criterio "Se salió sin rescisión";
   824 prevención, 114 sentencia 21/22-sep y aviso "Bomberos" del 114 → preguntas en "Preguntas al abogado" (SQL CORRIDO 2-dic, 3 filas); revisiones
   del 29/30-nov YA estaban atendidas; las 32 del 1-dic revisadas y atendidas (SQL dado 2-dic); NO quitar la cuenta Administrador del robot Edomex Tribunal.
