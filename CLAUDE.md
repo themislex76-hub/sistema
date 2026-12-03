@@ -366,7 +366,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   es invasivo; reemplaza la regla del 30-nov de "recomendar UNO"); cuando escoge, aparta y manda link sin volver a preguntar. Candados
   `ia_candado_conversacion_3dic()`: `[eligio_sin_apartar]`, `[hoy_equivocado]` ("hoy jueves" el miércoles de noche), `[vacaciones_pregunta_con_total]`,
   `[concepto_omitido]` (concepto de la calculadora con monto fuera del mensaje); `[cita_vencida]` ahora atrapa "quedó listo tu horario" y
-  "te dejo apartado"; aviso si el cliente dijo "me deben N días de vacaciones" y se pasó 0. Zip `api/ia_helpers.php`. Revisar esas etiquetas ~6-dic.
+  "te dejo apartado"; aviso si el cliente dijo "me deben N días de vacaciones" y se pasó 0. Zip `api/ia_helpers.php` SUBIDO 3-dic. Revisar esas etiquetas ~6-dic.
 - **MEDIR lunes 8 / martes 9-dic (acordado con el Lic.):** SQL de ventas por día (vieron_499, apartaron, pagaron, doc_49) del 1 al 9-dic vs
   semana anterior; SQL por hora del primer mensaje (nuevos / apartaron / pagaron, noche vs día); `[rescate_9am]`, `[pago_rechazado_aviso]`,
   `[link_nuevo]` en ia_debug.log y si esos pagaron; cursos de noche (compras_curso HOUR>=20). Decirle al Lic. con números si mejoró.
