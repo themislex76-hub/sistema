@@ -313,6 +313,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   subidas dicen "Lic.": redibujar una de esas ya no sale idéntica.
 - Gasto IA lectura de documentos (1-dic): 30-nov y 1-dic leyó 227 (203 promociones viejas, 238 MB) ≈ 130-220 pesos una sola vez;
   normal ~3-14 pesos/día. Sin registro de tokens por documento (el Lic. no lo quiso, 1-dic).
+- **Gasto IA dic (3-dic, consola):** 1-dic USD 21.80, 2-dic 20.71, 3-dic 45.66 (solo 18 h a 8 am CDMX; salto por la lectura de acuerdos/
+  promociones viejas que bajaron los robots, de una sola vez, + 1a noche del bot). Límite subido por el Lic. a **USD 1,000/mes** (espacio Default
+  sin límite propio). Estimado bot+revisión con horario 7-24: USD 14-17/día (~USD 420-510/mes, +USD 90-180 vs nov). Días normales deben quedar en USD 15-22.
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
