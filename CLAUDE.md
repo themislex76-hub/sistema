@@ -406,6 +406,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   **SPEI/OXXO siguen APAGADOS (decisión del Lic.):** la gente transfería mal, quedaba pendiente y reclamaban que se les agendara. 3 de 7 no pudieron
   pagar con tarjeta (Banorte sin vigencia, banco bloquea, "no me permite"). Investigado 3-dic: SPEI tarda hasta 2 h hábiles; el pendiente era porque el cliente no terminaba la transferencia y presionaba con la
   pantalla. Recomendado y aceptado: NO prender SPEI. Propuesta "meter saldo a su Mercado Pago y pagar con saldo": el Lic. dijo NO (no reproponer).
+  OXXO investigado 3-dic (pendiente de 2 h a 5 días hábiles, ticket = mismo reclamo): apagado para asesoría Y cursos ("no es práctico"). No reproponer.
 - **MEDIR lunes 8 / martes 9-dic (acordado con el Lic.):** SQL de ventas por día (vieron_499, apartaron, pagaron, doc_49) del 1 al 9-dic vs
   semana anterior; SQL por hora del primer mensaje (nuevos / apartaron / pagaron, noche vs día); `[rescate_9am]`, `[pago_rechazado_aviso]`,
   `[link_nuevo]` en ia_debug.log y si esos pagaron; cursos de noche (compras_curso HOUR>=20). Decirle al Lic. con números si mejoró.
