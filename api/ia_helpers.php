@@ -1593,6 +1593,9 @@ mejor que mencionarla en cada respuesta.
   escribe para apartarle su horario. Si no dice el día, pregúntaselo
   ("¿qué día te pagan?") en ese mismo mensaje; nunca lo dejes en "cuando
   consigas me dices" (revisión del 30-nov-2026: 4 ventas perdidas así).
+  Lo mismo si ya apartó y dice "mañana lo pago" / "lo pago el viernes"
+  (4-dic-2026): llama programar_recordatorio_pago con ese día y dile que ese
+  día le escribes para apartarle su horario y mandarle el link.
 - REGLA DURA de CIERRE cuando ya dijo que sí (revisión del 2-dic-2026,
   decisión del Lic.: apartarle un horario que no pidió es invasivo): si la
   persona ya dijo "sí", "ok", "me interesa", "va", o pidió horarios, llama
@@ -2845,6 +2848,15 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     && !ia_cliente_dijo_que_no($mensajes)) {
                     $claveVenta2 = 'sin_dinero_sin_fecha';
                     $instruccionVenta2 = 'la persona dijo que hoy no tiene el dinero y no le preguntaste qué día lo tendrá ni le ofreciste horarios de ese día. Si ya dijo el día, llama programar_recordatorio_pago con esa fecha y ofrécele horarios de ese día con ofrecer_horarios_asesoria (fecha_preferida); si no lo dijo, pregúntale en este mensaje qué día le pagan o tendrá el dinero. Nunca lo dejes en "cuando consigas me dices".';
+                } elseif (ia_cliente_pagara_otro_dia($ultimoCliente)
+                    && !in_array('programar_recordatorio_pago', $herramientasTurno, true)
+                    && !in_array('confirmar_horario_asesoria', $herramientasTurno, true)
+                    && !ia_cliente_dijo_que_no($mensajes)
+                    && (ia_telefono_tiene_cita_vigente($pdo, $telefono) || mb_strpos(ia_ultimo_texto_bot($mensajes), '499') !== false)) {
+                    // (4-dic-2026, OK del Lic., caso 5212299139213: "No mañana lo pago" y el bot no programó el
+                    // recordatorio -> le llegaron "te quedan 10 min" y "Se liberó" a las 11:40 de la noche).
+                    $claveVenta2 = 'paga_otro_dia_sin_recordatorio';
+                    $instruccionVenta2 = 'la persona dijo que paga OTRO día (ej. "mañana lo pago") y no llamaste programar_recordatorio_pago. Llámala AHORA con esa fecha (y la hora si la dijo): así su apartado se suelta sin molestarla y ese día el sistema le escribe para apartarle su horario. Luego dile en una o dos líneas, con calidez, que ese día (dilo con día y hora) le escribes para apartarle su horario y mandarle el link. No le repitas la lista de horarios ni le expliques los 60 minutos.';
                 } elseif (ia_texto_dice_cita_apartada($textoRonda)
                     && !in_array('consultar_cita_pago', $herramientasTurno, true)
                     && !in_array('confirmar_horario_asesoria', $herramientasTurno, true)
@@ -3835,6 +3847,18 @@ function ia_cliente_dijo_sin_dinero(string $texto): bool
     return preg_match('/\bno\s+(tengo|cuento\s+con)\s+(el\s+|la\s+)?(dinero|efectivo|lana|para\s+pagar|feria|saldo|con\s+qu[eé])'
         . '|\bcuando\s+(consiga|tenga\s+(el\s+|la\s+)?(dinero|lana|efectivo|para)|me\s+paguen|me\s+depositen|cobre|junte)'
         . '|\bahorita\s+no\s+(tengo|puedo\s+pagar|me\s+alcanza)|\bno\s+me\s+alcanza\b|\bsin\s+dinero\b/iu', $texto) === 1;
+}
+
+/**
+ * (4-dic-2026, caso 5212299139213) true si la persona dice que PAGA otro día: "mañana lo pago", "lo pago el viernes",
+ * "mañana te deposito", "el lunes hago el pago", "pago en la quincena". "Al rato"/"hoy en la noche" NO cuentan (es el mismo día).
+ */
+function ia_cliente_pagara_otro_dia(string $texto): bool
+{
+    $cuando = '(pasado\s+)?ma[nñ]ana|el\s+(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)|(en\s+)?la\s+(pr[oó]xima\s+)?quincena|el\s+fin\s+de\s+semana|la\s+(pr[oó]xima\s+)?semana';
+    $paga = '(te\s+|le\s+|se\s+)?(lo\s+|la\s+)?(pago|deposito|transfiero|pagar[eé]|depositar[eé]|hago\s+el\s+(pago|dep[oó]sito)|realizo\s+el\s+pago)';
+    return preg_match('/\b(' . $cuando . ')\s*,?\s+' . $paga . '\b/iu', $texto) === 1
+        || preg_match('/\b' . $paga . '\s+(hasta\s+)?(' . $cuando . ')\b/iu', $texto) === 1;
 }
 
 /** true si el texto le pregunta a la persona cuándo tendrá el dinero/qué día. */

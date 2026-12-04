@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. Siguiente libre: 083.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (411 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (419 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -418,6 +418,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   pantalla. Recomendado y aceptado: NO prender SPEI. Propuesta "meter saldo a su Mercado Pago y pagar con saldo": el Lic. dijo NO (no reproponer).
   OXXO investigado 3-dic (pendiente de 2 h a 5 días hábiles, ticket = mismo reclamo): apagado para asesoría Y cursos ("no es práctico"). No reproponer.
   PayPal (3-dic): explicado que también es tarjeta, poca gente lo usa y las disputas favorecen al comprador; el Lic. dijo NO por ahora. Reconsiderar solo si la medición del 8/9-dic muestra muchos rechazos.
+- **Live a las 8 pm (3-dic vs 2-dic, nuevos de 20-24 h, pagos hasta 10 am):** nuevos 98 vs 182, apartaron 21 vs 13, pagaron asesoría 2 vs 1
+  (+1 de alguien que ya había escrito antes = 3 de anoche), cursos 2 vs 4; 0 fallas de IA. De 19 apartados sin pago, NINGUNO intentó pagar
+  (intentos 0): apartan y se callan; 11 apartaron para 4-5 días después. Rescate 9 am: 0 pagos (2o día). Decisiones del Lic.: A) decirlo en el
+  live (sin código); B) mensaje a los 10 min = NO ("invasivo"); C) "mañana lo pago" -> candado `[paga_otro_dia_sin_recordatorio]`
+  (`ia_cliente_pagara_otro_dia()`) obliga a `programar_recordatorio_pago` (suelta el apartado sin "10 min"/"Se liberó"). Zip `api/ia_helpers.php`.
+  Propuesto (sin decidir): quitar del mensaje del link "no se puede reprogramar / no aplica devolución" (se ve en todos los links; espanta).
 - **Revisar 4-dic después de 9:30 (con el Lic.):** (a) "recibió horarios sin cita" desde 3-dic 15:00 (ojo: la cita se crea segundos ANTES del
   mensaje del bot; comparar citas desde 2 min antes) -- 3-dic tarde salió bien (5219991607005 cita 1325 apartada); (b) live movido a las 8 pm
   (3-dic): nuevos/apartaron/pagaron asesoría y curso de 20-24 h, 2-dic vs 3-dic (SQL dado 3-dic); (c) 1296 SQL de contestación ¿corrido?

@@ -768,6 +768,14 @@ caso('el recordatorio no se toma como respuesta del bot', ia_es_mensaje_automati
 
 caso('1965: "No tengo dinero en cuanto consiga" = sin dinero', ia_cliente_dijo_sin_dinero('No tengo dinero en cuanto consiga le digo la cita gracias'));
 caso('1959: "no cuento con el efectivo" = sin dinero', ia_cliente_dijo_sin_dinero('Ok yo creo que en un ratito le confirmo ya que no cuento con el efectivo por la misma situación'));
+caso('4-dic 2299139213: "No mañana lo pago" = paga otro día', ia_cliente_pagara_otro_dia('No mañana lo pago'));
+caso('"lo pago el viernes" = paga otro día', ia_cliente_pagara_otro_dia('ok lo pago el viernes que me depositan'));
+caso('"mañana te deposito" = paga otro día', ia_cliente_pagara_otro_dia('Mañana te deposito sin falta'));
+caso('"el lunes hago el pago" = paga otro día', ia_cliente_pagara_otro_dia('el lunes hago el pago'));
+caso('"pago en la quincena" = paga otro día', ia_cliente_pagara_otro_dia('pago en la quincena'));
+caso('"al rato lo pago" NO es otro día', !ia_cliente_pagara_otro_dia('al rato lo pago'));
+caso('"ya pagué" NO es otro día', !ia_cliente_pagara_otro_dia('ya pagué, ¿me confirmas?'));
+caso('"el martes a las 11" (elige horario) NO es otro día', !ia_cliente_pagara_otro_dia('El martes porfavor a las 11'));
 caso('"sí me interesa" NO es sin dinero', !ia_cliente_dijo_sin_dinero('sí me interesa, ¿qué horarios hay?'));
 caso('"¿Qué día te pagan?" sí pregunta cuándo', ia_texto_pregunta_cuando_tendra('Entiendo. ¿Qué día te pagan? Así te aparto un horario de ese día.'));
 caso('1958: "seguimos en contacto" = pospone', ia_cliente_pospone('Ok seguimos en contacto, te confirmo la hora'));
