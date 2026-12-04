@@ -904,5 +904,14 @@ caso('"el link solo lo puedes pagar tú": se frena', ia_texto_niega_pago_de_otra
 caso('"reenvíale este mismo link": pasa', ia_candado_conversacion_4dic([$u('lo paga mi esposa')], 'Claro, reenvíale este mismo link a tu esposa; ella lo puede pagar desde su celular y la cita queda a tu nombre: https://mpago.la/x') === null);
 caso('"solo acepta tarjeta" (aviso normal): pasa', !ia_texto_niega_pago_de_otra_persona('Aquí está tu link de pago. Solo acepta tarjeta de crédito/débito o saldo de Mercado Pago.'));
 
+// (4-dic-2026, caso 824/2026) Pregunta del supervisor de "Contestación" contestada con la fecha de la notificación.
+caso('824: "La notificación se realizó el 10 de noviembre" en Contestación: no se aplica', supervisor_respuesta_de_otra_etapa('contestacion_recibida', 'La notificación se realizó el dia 10 de noviembre del presente año') !== null);
+caso('respuesta solo con fecha ("02-07-2026"): sí se aplica', supervisor_respuesta_de_otra_etapa('prevencion', '02-07-2026') === null);
+caso('"se tuvo por contestada en acuerdo notificado el 20": sí se aplica', supervisor_respuesta_de_otra_etapa('contestacion_recibida', 'Se tuvo por contestada la demanda en acuerdo notificado el 20 de noviembre') === null);
+caso('Emplazamiento contestado con "se notificó el 10": sí se aplica', supervisor_respuesta_de_otra_etapa('emplazamiento', 'Se notificó el 10 de noviembre') === null);
+caso('pregunta de Contestación que pregunta por la notificación: no habla de su etapa', !supervisor_texto_habla_de_etapa('contestacion_recibida', '¿Cuál es la fecha exacta en que el tribunal notificó el emplazamiento a la demandada?'));
+caso('pregunta fija nombra su etapa', supervisor_texto_habla_de_etapa('contestacion_recibida', supervisor_pregunta_fija('contestacion_recibida')));
+caso('pregunta fija de Admisión nombra su etapa', supervisor_texto_habla_de_etapa('demanda_admitida', supervisor_pregunta_fija('demanda_admitida')));
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

@@ -6207,6 +6207,14 @@ function ia_generar_pregunta_supervisor(array $expediente, array $etapas, string
     $agregar('Demandado', $expediente['demandado'] ?? null);
     $agregar('Expediente', $expediente['exp'] ?? null);
     $agregar('Lo que detectó el sistema', $labelAtraso);
+    // (4-dic, caso 824/2026) La pregunta debe ser sobre ESA etapa: la de "Contestación" preguntó cuándo se
+    // notificó, la abogada contestó la notificación (10-nov) y esa fecha quedó como contestación.
+    $labelEtapaAtraso = $etapaKeyAtraso !== null ? (ETAPA_LABELS[$etapaKeyAtraso] ?? $etapaKeyAtraso) : null;
+    if ($labelEtapaAtraso !== null) {
+        $lineas[] = "ETAPA DE ESTA PREGUNTA: \"$labelEtapaAtraso\". La pregunta debe ser sobre ESA etapa (si ya ocurrió y en qué fecha), "
+            . 'nombrándola, nunca sobre otra etapa (notificación, emplazamiento, admisión...), porque la fecha que conteste el abogado '
+            . 'se registra en esta etapa.';
+    }
 
     $ordenEtapas = defined('ETAPA_KEYS') ? ETAPA_KEYS : [];
     $porKey = [];
@@ -6291,7 +6299,7 @@ function ia_generar_pregunta_supervisor(array $expediente, array $etapas, string
             . 'resúmenes de boletín ya leídos por la IA). Redacta UNA pregunta corta (1-2 oraciones, tono directo y '
             . 'profesional, como un supervisor real -- nunca condescendiente ni con explicaciones de derecho) para '
             . 'el abogado a cargo, buscando conseguir el dato concreto que falta (normalmente una fecha de algo '
-            . 'que ya pasó en la realidad, como una notificación) para poder seguir el plazo legal. Usa el '
+            . 'que ya pasó en la realidad) sobre la ETAPA DE ESTA PREGUNTA, para poder seguir el plazo legal. Usa el '
             . 'contexto que te doy para ser específico si ayuda (ej. referir un documento que ya existe), pero '
             . 'nunca des por hecho algo que no esté confirmado ahí. No expliques el fundamento legal ni des '
             . 'contexto que el abogado ya conoce -- ve directo a la pregunta. Si lo que falta no es una fecha '
@@ -6329,7 +6337,50 @@ function ia_generar_pregunta_supervisor(array $expediente, array $etapas, string
         if (($bloque['type'] ?? '') === 'text') $texto .= $bloque['text'];
     }
     $texto = trim($texto);
-    return $texto !== '' ? $texto : null;
+    if ($texto === '') return null;
+    // Candado (4-dic): si la pregunta no habla de su etapa, se usa una pregunta fija que sí la nombra.
+    if ($etapaKeyAtraso !== null && !supervisor_texto_habla_de_etapa($etapaKeyAtraso, $texto)) {
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [pregunta_supervisor_otra_etapa] etapa=$etapaKeyAtraso"
+            . ' | exp=' . ($expediente['exp'] ?? '?') . ' | pregunta_ia=' . str_replace("\n", ' ', $texto) . "\n", FILE_APPEND);
+        $texto = supervisor_pregunta_fija($etapaKeyAtraso);
+    }
+    return $texto;
+}
+
+// (4-dic-2026, caso 824/2026) Normaliza igual que ia_evento_cita_invalida().
+function supervisor_normalizar(string $t): string
+{
+    $t = mb_strtolower($t, 'UTF-8');
+    $t = strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+    return trim(preg_replace('/\s+/u', ' ', preg_replace('/[^a-z0-9 ]+/u', ' ', $t)));
+}
+
+// ¿El texto menciona esta etapa? (palabras de IA_EVENTO_TEMA). Etapa sin palabras -> se da por buena.
+function supervisor_texto_habla_de_etapa(string $etapaKey, string $texto): bool
+{
+    $tema = IA_EVENTO_TEMA[$etapaKey] ?? null;
+    return $tema === null || (bool)preg_match($tema, supervisor_normalizar($texto));
+}
+
+function supervisor_pregunta_fija(string $etapaKey): string
+{
+    $label = ETAPA_LABELS[$etapaKey] ?? $etapaKey;
+    return "¿Ya ocurrió \"$label\"? Si sí, ¿en qué fecha (la del acuerdo o actuación que lo hace constar)?";
+}
+
+// Candado al APLICAR la respuesta del abogado: si la respuesta habla de OTRA etapa y no de la de la pregunta,
+// la fecha no se registra (824: "la notificación se realizó el 10 de noviembre" en la pregunta de Contestación).
+// Una respuesta que solo trae la fecha ("02-07-2026") sí pasa. Devuelve el motivo o null.
+function supervisor_respuesta_de_otra_etapa(string $etapaKey, string $respuesta): ?string
+{
+    $r = supervisor_normalizar($respuesta);
+    if ($r === '' || supervisor_texto_habla_de_etapa($etapaKey, $respuesta)) return null;
+    $otras = [];
+    foreach (IA_EVENTO_TEMA as $k => $rx) {
+        if ($k === $etapaKey || in_array($k, ['demanda_presentada', 'conciliacion_solicitada'], true)) continue;
+        if (preg_match($rx, $r)) $otras[] = ETAPA_LABELS[$k] ?? $k;
+    }
+    return $otras ? 'la respuesta habla de otra etapa (' . implode(', ', array_slice(array_unique($otras), 0, 3)) . '), no de esta' : null;
 }
 
 // Interpreta la respuesta en texto libre que el abogado le da al
@@ -6339,8 +6390,9 @@ function ia_generar_pregunta_supervisor(array $expediente, array $etapas, string
 // una fecha futura calculada). $hoy en formato YYYY-MM-DD, para que la
 // IA pueda resolver fechas relativas simples mencionadas tal cual ("ayer",
 // "el lunes pasado") sin tener que calcular plazos legales.
-function ia_interpretar_respuesta_supervisor(string $pregunta, string $respuesta, string $hoy, ?string $rutaDocumento = null, ?string $mimeDocumento = null): ?array
+function ia_interpretar_respuesta_supervisor(string $pregunta, string $respuesta, string $hoy, ?string $rutaDocumento = null, ?string $mimeDocumento = null, ?string $etapaKey = null): ?array
 {
+    $labelEtapa = $etapaKey !== null ? (ETAPA_LABELS[$etapaKey] ?? $etapaKey) : null;
     $credentialsFile = __DIR__ . '/anthropic_credentials.php';
     if (!file_exists($credentialsFile)) {
         error_log('Falta api/anthropic_credentials.php');
@@ -6382,7 +6434,13 @@ function ia_interpretar_respuesta_supervisor(string $pregunta, string $respuesta
             . 'fecha de hoy como referencia), dámela; si no hay ninguna fecha así de clara, o la respuesta es vaga '
             . '("todavía no", "no sé", "voy a checar"), responde (ninguna) -- NUNCA inventes ni calcules una fecha '
             . 'que no esté dicha o mostrada de alguna forma.'
-            . "\n\nResponde EXACTAMENTE en este formato:\n\nRESUMEN: [resumen aquí]\nFECHA: [YYYY-MM-DD, o (ninguna)]",
+            . ($labelEtapa !== null
+                ? "\n\nLa pregunta es para registrar la etapa \"$labelEtapa\". ETAPA_CONFIRMADA es SI solo si la respuesta (o el "
+                  . 'documento) dice que ESA etapa ya ocurrió en esa FECHA. Si la fecha es de otra cosa (ej. la notificación o el '
+                  . 'emplazamiento cuando la etapa es la contestación), o dice que aún no ocurre, es NO.'
+                : '')
+            . "\n\nResponde EXACTAMENTE en este formato:\n\nRESUMEN: [resumen aquí]\nFECHA: [YYYY-MM-DD, o (ninguna)]"
+            . ($labelEtapa !== null ? "\nETAPA_CONFIRMADA: [SI o NO]" : ''),
         'messages' => [['role' => 'user', 'content' => $contentBlocks]],
     ];
 
@@ -6422,7 +6480,9 @@ function ia_interpretar_respuesta_supervisor(string $pregunta, string $respuesta
     if (preg_match('/RESUMEN:\s*(.+?)(?:\nFECHA:|$)/s', $texto, $m)) $resumen = trim($m[1]);
     if (preg_match('/FECHA:\s*(\d{4}-\d{2}-\d{2})/', $texto, $m)) $fechaMencionada = $m[1];
     if ($resumen === null) return null;
-    return ['resumen' => $resumen, 'fecha_mencionada' => $fechaMencionada];
+    $etapaConfirmada = null;
+    if ($labelEtapa !== null) $etapaConfirmada = (bool)preg_match('/ETAPA_CONFIRMADA:\s*S[IÍ]\b/iu', $texto);
+    return ['resumen' => $resumen, 'fecha_mencionada' => $fechaMencionada, 'etapa_confirmada' => $etapaConfirmada];
 }
 
 // Auditoría integral de un expediente (10 nov 2026, pedido explícito del

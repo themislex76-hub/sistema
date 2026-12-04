@@ -65,8 +65,28 @@ if ($archivoSubido) {
     if ($respuesta === '') $respuesta = '(el abogado adjuntó un documento/foto sin comentario de texto)';
 }
 
-$resultado = ia_interpretar_respuesta_supervisor($pregunta['pregunta'], $respuesta, date('Y-m-d'), $rutaDocumento, $mimeDocumento);
+$etapaPregunta = in_array($pregunta['etapa_key'], ETAPA_KEYS, true) ? $pregunta['etapa_key'] : null;
+$resultado = ia_interpretar_respuesta_supervisor($pregunta['pregunta'], $respuesta, date('Y-m-d'), $rutaDocumento, $mimeDocumento, $etapaPregunta);
 $fechaMencionada = $resultado['fecha_mencionada'] ?? null;
+
+// (4-dic-2026, caso 824/2026) La fecha solo se registra si la respuesta confirma ESA etapa: la abogada contestó
+// "la notificación se realizó el 10 de noviembre" a la pregunta de Contestación y el 10-nov quedó como contestación.
+if ($fechaMencionada && $etapaPregunta !== null) {
+    $motivoNo = supervisor_respuesta_de_otra_etapa($etapaPregunta, $respuesta);
+    if ($motivoNo === null && ($resultado['etapa_confirmada'] ?? null) === false) {
+        $motivoNo = 'la IA no encontró en la respuesta que esta etapa ya ocurriera en esa fecha';
+    }
+    if ($motivoNo !== null) {
+        log_historial(
+            $pdo, (int)$pregunta['expediente_id'], $user,
+            'auditoria_ia_rechazo_' . $etapaPregunta, null,
+            "fecha $fechaMencionada (respuesta del abogado al supervisor) no se aplicó: $motivoNo -- queda solo como respuesta"
+        );
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [supervisor_respuesta_otra_etapa] pregunta=$id etapa=$etapaPregunta"
+            . " fecha=$fechaMencionada | $motivoNo\n", FILE_APPEND);
+        $fechaMencionada = null;
+    }
+}
 
 $aplicado = false;
 if ($fechaMencionada && in_array($pregunta['etapa_key'], ETAPA_KEYS, true)) {
