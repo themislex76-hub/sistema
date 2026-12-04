@@ -424,7 +424,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   live (sin código); B) mensaje a los 10 min = NO ("invasivo"); C) "mañana lo pago" -> candado `[paga_otro_dia_sin_recordatorio]`
   (`ia_cliente_pagara_otro_dia()`) obliga a `programar_recordatorio_pago` (suelta el apartado sin "10 min"/"Se liberó"). Zip `api/ia_helpers.php`.
   Mensaje del link CORTO y positivo (OK del Lic. 4-dic): sin "no se puede reprogramar / no hay devolución / no OXXO ni transferencia"; la política
-  ya va en la confirmación del pago (mercadopago_webhook.php). Mismo zip. Medir pagan/apartan el 8/9-dic.
+  ya va en la confirmación del pago (mercadopago_webhook.php). Mismo zip, SUBIDO 4-dic. Medir pagan/apartan el 8/9-dic;
+  revisar `[paga_otro_dia_sin_recordatorio]` en ia_debug.log.
 - **Revisar 4-dic después de 9:30 (con el Lic.):** (a) "recibió horarios sin cita" desde 3-dic 15:00 (ojo: la cita se crea segundos ANTES del
   mensaje del bot; comparar citas desde 2 min antes) -- 3-dic tarde salió bien (5219991607005 cita 1325 apartada); (b) live movido a las 8 pm
   (3-dic): nuevos/apartaron/pagaron asesoría y curso de 20-24 h, 2-dic vs 3-dic (SQL dado 3-dic); (c) 1296 SQL de contestación ¿corrido?
