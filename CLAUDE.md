@@ -434,7 +434,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   "Voy a confirmar el artículo exacto..."); (C) `[prima_renuncia_menos_15]` (Art. 162-III). **Horas extra (decisión final del Lic. 4-dic, "de acuerdo al texto de la LFT"):** máximo semanal = jornada diaria
   (Art. 61) x 6 días (Art. 69) sin pasar del máximo del año (Art. 59): diurna 48, nocturna 42, mixta 45 en 2026. Ya no se pide
   dias_semana ni se cuenta día por día (reparto dentro del máximo = Arts. 58/59, 2a./J. 174/2006). SCJN: el Lic. la verifica en sjf2. Zip `api/ia_helpers.php` +
-  `api/horas_extra_calculadora.php`.
+  `api/horas_extra_calculadora.php` SUBIDO 4-dic.
 - **Revisar 4-dic después de 9:30 (con el Lic.):** (a) "recibió horarios sin cita" desde 3-dic 15:00 (ojo: la cita se crea segundos ANTES del
   mensaje del bot; comparar citas desde 2 min antes) -- 3-dic tarde salió bien (5219991607005 cita 1325 apartada); (b) live movido a las 8 pm
   (3-dic): nuevos/apartaron/pagaron asesoría y curso de 20-24 h, 2-dic vs 3-dic (SQL dado 3-dic); (c) 1296 SQL de contestación ¿corrido?
