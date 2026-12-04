@@ -696,7 +696,10 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   a la prima de antigüedad, Arts. 162 y 486; error real: el bot dio
   $64,361 de prima calculada a mano sobre $680 diarios sin ese tope).
   Horas extra: SIEMPRE con calcular_horas_extra (1-dic-2026, método del
-  despacho); da su resultado como estimado APARTE, nunca sumado al total
+  despacho; en jornada nocturna pregunta cuántos días trabaja a la semana:
+  cada turno nocturno de más de 7 horas genera horas extra aunque la semana
+  no pase de 48 -- decisión del Lic. 4-dic-2026; nunca digas "no hay horas
+  extra" ni "te pagan de más" en un turno nocturno de más de 7 horas); da su resultado como estimado APARTE, nunca sumado al total
   de la calculadora. Si sumas algo que ninguna herramienta calcula, dilo
   como estimado aparte. Nunca digas que la asesoría "asegura" un monto.
   Errores reales de la revisión del 18-nov-2026: horas extra calculadas
@@ -2420,13 +2423,14 @@ const IA_TOOLS = [
         ],
     ],    [
         'name' => 'calcular_horas_extra',
-        'description' => 'Calcula (en PHP, nunca a mano) un ESTIMADO de las horas extra no pagadas, con el método del despacho: valor de la hora = salario diario ÷ jornada diaria (8 diurna, 7 nocturna, 7.5 mixta); horas extra = lo que pase de la jornada máxima semanal del año (2026: 48 h); las primeras del límite semanal al doble (Art. 66, 2026: 9) y el resto al triple (Art. 68); máximo el último año (Art. 516). Llámala siempre que la persona diga que hace horas extra o que trabaja más de 48 horas a la semana y quiera saber cuánto le deben. Si solo te dio su horario (ej. de 7 a 7 de lunes a sábado), calcula tú las horas semanales restando 1 hora de comida por día.',
+        'description' => 'Calcula (en PHP, nunca a mano) un ESTIMADO de las horas extra no pagadas, con el método del despacho: valor de la hora = salario diario ÷ jornada diaria (8 diurna, 7 nocturna, 7.5 mixta); horas extra = lo que pase de la jornada máxima semanal del año (2026: 48 h) o, en jornada NOCTURNA, lo que pase de 7 h por cada día trabajado (decisión del Lic. 4-dic-2026; manda dias_semana); las primeras del límite semanal al doble (Art. 66, 2026: 9) y el resto al triple (Art. 68); máximo el último año (Art. 516). Llámala siempre que la persona diga que hace horas extra o que trabaja más de 48 horas a la semana y quiera saber cuánto le deben. Si solo te dio su horario (ej. de 7 a 7 de lunes a sábado), calcula tú las horas semanales restando 1 hora de comida por día.',
         'input_schema' => [
             'type' => 'object',
             'properties' => [
                 'salario_diario' => ['type' => 'number', 'description' => 'Salario diario en pesos (mismas reglas que en calcular_estimado_liquidacion: mensual/30, quincenal/15, semanal/7 si trabaja 4+ días).'],
                 'horas_semana' => ['type' => 'number', 'description' => 'Horas que trabaja en una semana normal, ya sin la hora de comida.'],
                 'tipo_jornada' => ['type' => 'string', 'enum' => ['diurna', 'nocturna', 'mixta'], 'description' => 'diurna (por defecto), nocturna (entre 20:00 y 6:00) o mixta.'],
+                'dias_semana' => ['type' => 'integer', 'description' => 'Días que trabaja a la semana (1-7). OBLIGATORIO en jornada nocturna: su jornada ordinaria es 7 h por cada día trabajado y lo que pase son horas extra. Si no lo sabes, pregúntalo antes de calcular.'],
                 'fecha_inicio' => ['type' => 'string', 'description' => 'Desde cuándo trabaja ese horario (o su fecha de ingreso), YYYY-MM-DD. Si no lo sabe, omítelo (se supone el último año).'],
                 'fecha_fin' => ['type' => 'string', 'description' => 'Fecha de baja YYYY-MM-DD, o vacío si sigue trabajando.'],
             ],
@@ -2663,7 +2667,10 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $mensajesActuales = $mensajes;
     $lead = null;
     $texto = '';
-    $maxRondas = 4;
+    // (4-dic-2026, OK del Lic.) 5 rondas: los candados también gastan rondas y con 4 a veces se acababan
+    // mientras consultaba artículos (casos 2336 y 2380: llegó solo "Voy a confirmar el artículo exacto...").
+    $maxRondas = 5;
+    $terminoConHerramientas = false;
     $rondasResumen = [];
     // Ya no se arma ningún PDF automático gratis (ver REGLA DURA del
     // documento membretado, $49) -- este campo se queda en null
@@ -2730,6 +2737,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
         }
 
         $toolUseBlocks = array_values(array_filter($bloques, fn($b) => ($b['type'] ?? '') === 'tool_use'));
+        $terminoConHerramientas = (bool)$toolUseBlocks;
         $rondasResumen[] = 'ronda' . $ronda . '=[' . implode(',', array_map(fn($b) => $b['name'] ?? '?', $toolUseBlocks))
             . ']' . (trim($textoRonda) !== '' ? '+texto' : '');
         if (!$toolUseBlocks) {
@@ -3149,8 +3157,14 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     (float)($in['horas_semana'] ?? 0),
                     (string)($in['tipo_jornada'] ?? 'diurna'),
                     trim((string)($in['fecha_inicio'] ?? '')) ?: null,
-                    trim((string)($in['fecha_fin'] ?? '')) ?: null
+                    trim((string)($in['fecha_fin'] ?? '')) ?: null,
+                    null,
+                    isset($in['dias_semana']) ? (int)$in['dias_semana'] : null
                 );
+                if (($in['tipo_jornada'] ?? '') === 'nocturna' && empty($in['dias_semana'])) {
+                    $horasExtra = null;
+                    $contenido = json_encode(['error' => 'En jornada nocturna falta dias_semana: pregúntale cuántos días trabaja a la semana (su jornada ordinaria es 7 h por día trabajado) y vuelve a llamar la herramienta. No des cifra todavía.'], JSON_UNESCAPED_UNICODE);
+                } else
                 $contenido = $horasExtra !== null
                     ? json_encode($horasExtra, JSON_UNESCAPED_UNICODE)
                     : json_encode(['error' => 'Salario diario u horas por semana inválidos/faltantes.'], JSON_UNESCAPED_UNICODE);
@@ -3244,6 +3258,22 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
 
         $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloquesParaEnviar];
         $mensajesActuales[] = ['role' => 'user', 'content' => $toolResults];
+    }
+
+    // (4-dic-2026, OK del Lic.) Si se acabaron las rondas con herramientas pendientes, el texto que hay es de una
+    // ronda ANTERIOR (a veces solo "voy a confirmar el artículo..."): se pide la respuesta final sin herramientas.
+    if (trim($texto) !== '' && ($terminoConHerramientas || ia_texto_anuncia_sin_hacer($texto))) {
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [rondas_agotadas_respuesta_final] tel=$telefono | " . implode(' | ', $rondasResumen) . " | texto=\"" . $texto . "\"\n", FILE_APPEND);
+        $mensajesActuales[] = [
+            'role' => 'user',
+            'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Ya no puedes usar más herramientas en este turno. Escribe AHORA la respuesta completa al cliente, solo con texto, usando lo que ya tienes (resultados de herramientas y artículos consultados). Nunca escribas que vas a confirmar, revisar o calcular algo después. Si te falta un dato, pregúntalo directo. Si tiene un caso real, cierra ofreciendo la asesoría telefónica de $499 con el Lic. Rubén Buerhend.',
+        ];
+        $dataFinalTexto = ia_llamar_claude($mensajesActuales);
+        if ($dataFinalTexto !== null) {
+            [$textoFinalB, , ] = ia_extraer_respuesta($dataFinalTexto);
+            if (trim($textoFinalB) !== '') $texto = $textoFinalB;
+        }
     }
 
     if (trim($texto) === '') {
@@ -3378,6 +3408,13 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
         $texto = ia_texto_quitar_oraciones($texto, '/\b(d[eé]jame|perm[ií]teme|voy a|ahorita te|en un momento te)\s+(lo\s+|te\s+lo\s+)?(calcul|confirm|verific|revis|consult|chec|sac)\w*/iu');
         file_put_contents(__DIR__ . '/ia_debug.log', date('c')
             . " | [anuncio_sin_hacer_recortado] tel=$telefono | antes=\"" . $textoAntes . "\" | despues=\"" . $texto . "\"\n", FILE_APPEND);
+    }
+    // (4-dic-2026, OK del Lic.) Si aun después de la corrección dio montos de horas extra a mano, se quitan.
+    if (!in_array('calcular_horas_extra', $herramientasTurno, true) && ia_texto_horas_extra_con_monto($texto)) {
+        $textoAntes = $texto;
+        $texto = ia_texto_quitar_montos_horas_extra($texto);
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [horas_extra_a_mano_recortado] tel=$telefono | antes=\"" . $textoAntes . "\" | despues=\"" . $texto . "\"\n", FILE_APPEND);
     }
     if (ia_texto_cita_otra_ley($texto)) {
         $textoAntes = $texto;
@@ -3866,6 +3903,68 @@ function ia_cliente_pagara_otro_dia(string $texto): bool
         || preg_match('/\b' . $paga . '\s+(hasta\s+)?(' . $cuando . ')\b/iu', $texto) === 1;
 }
 
+/**
+ * (2-dic y 4-dic-2026) true si el texto da un monto en pesos de horas extra o del valor de la hora. Desde el 4-dic también
+ * cuando el monto está en el mismo párrafo que "horas extra", "horas a la semana", "al doble/triple" o "tiempo extra"
+ * (casos 2332 "$390,000" y 2416 "49 horas a la semana, unos $4,600" que se escapaban). No cuenta párrafos de la
+ * liquidación (aguinaldo, vacaciones, indemnización, prima, finiquito, total estimado).
+ */
+function ia_texto_horas_extra_con_monto(string $texto): bool
+{
+    if (preg_match('/horas?\s+extras?[^.\n]{0,120}\$\s?\d|\$\s?[\d,.]+[^.\n]{0,60}\b(en|de|por)\s+horas?\s+extras?|hora\s+(te\s+|le\s+)?vale[^.\n]{0,30}\$\s?\d/iu', $texto)) {
+        return true;
+    }
+    foreach (preg_split('/\n\s*\n/u', $texto) as $parrafo) {
+        if (preg_match('/horas?\s+extras?|tiempo\s+extra|al\s+(doble|triple)|horas\s+(a|por|en)\s+la\s+semana/iu', $parrafo)
+            && preg_match('/\$\s?\d/u', $parrafo)
+            && !preg_match('/aguinaldo|vacaciones|indemnizaci|prima\s+(de\s+antig|vacacional)|finiquito|total\s+estimado|\$\s?499\b|\$\s?49\b/iu', $parrafo)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * (4-dic-2026, caso 2362) true si el bot afirma que SÍ hay prima de antigüedad y la plática es de renuncia, sin 15+ años.
+ */
+function ia_texto_prima_antiguedad_en_renuncia(array $mensajes, string $texto): bool
+{
+    if (!preg_match('/\b(s[ií]|tambi[eé]n|adem[aá]s)[,]?\s+(te\s+|le\s+)?(corresponde|toca|tienes\s+derecho\s+a|tiene\s+derecho\s+a)[^.\n]{0,30}prima\s+de\s+antig/iu', $texto)) {
+        return false;
+    }
+    $todo = $texto . ' ' . implode(' ', ia_textos_del_cliente($mensajes));
+    if (!preg_match('/renunci/iu', $todo)) return false;
+    // Con 15 años o más sí procede: no se frena.
+    if (preg_match_all('/\b(\d{1,2})\s+a[ñn]os/iu', $todo, $m)) {
+        foreach ($m[1] as $n) {
+            if ((int)$n >= 15 && !preg_match('/\b' . $n . '\s+a[ñn]os\s+(de\s+servicio\s+)?(para|como\s+m[ií]nimo)|(a\s+partir\s+de|m[aá]s\s+de|desde)\s+(los\s+)?' . $n . '\s+a[ñn]os/iu', $todo)) return false;
+        }
+    }
+    return true;
+}
+
+/** (4-dic-2026) Quita las oraciones con montos de horas extra calculados a mano (si tras la corrección los vuelve a dar). */
+function ia_texto_quitar_montos_horas_extra(string $texto): string
+{
+    $parrafos = preg_split('/(\n\s*\n)/u', $texto, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $quito = false;
+    foreach ($parrafos as $i => $p) {
+        if ($i % 2 === 1) continue;
+        if (!ia_texto_horas_extra_con_monto($p)) continue;
+        $oraciones = preg_split('/(?<=[.!?])\s+/u', $p);
+        $quedan = array_filter($oraciones, fn($o) => !preg_match('/\$\s?\d/u', $o));
+        if (count($quedan) !== count($oraciones)) {
+            $parrafos[$i] = trim(implode(' ', $quedan));
+            $quito = true;
+        }
+    }
+    $nuevo = trim(preg_replace('/\n{3,}/u', "\n\n", implode('', $parrafos)));
+    if ($quito) {
+        $nuevo .= "\n\nEl monto de tus horas extra te lo calculo exacto en cuanto me confirmes tu horario de cada día, cuántos días trabajas a la semana y tu salario.";
+    }
+    return $nuevo;
+}
+
 /** true si el texto le pregunta a la persona cuándo tendrá el dinero/qué día. */
 function ia_texto_pregunta_cuando_tendra(string $texto): bool
 {
@@ -4018,8 +4117,11 @@ function ia_candado_conversacion_2dic(array $mensajes, string $texto, array $her
         && !preg_match('/47[^\n]{0,40}(fracc|X)|faltas?[^\n]{0,80}justificad/iu', ia_textos_del_bot($mensajes))) {
         return ['clave' => 'faltas_a_proposito', 'instruccion' => 'la persona dijo que está faltando o que dejará de presentarse para que la den de baja, y no se lo advertiste. Lo PRIMERO en tu mensaje: que no siga faltando sin consultarlo; si junta más de 3 faltas en 30 días sin permiso ni causa justificada, el patrón podría despedirla de forma justificada (Art. 47 fracc. X) y perdería la indemnización; no existe una "baja automática". Dilo en condicional y luego contesta lo demás.'];
     }
-    if (!in_array('calcular_horas_extra', $herramientasTurno, true)
-        && preg_match('/horas?\s+extras?[^.\n]{0,120}\$\s?\d|\$\s?[\d,.]+[^.\n]{0,60}\b(en|de|por)\s+horas?\s+extras?|hora\s+(te\s+)?vale[^.\n]{0,30}\$\s?\d/iu', $texto)) {
+    // (4-dic-2026, caso 2362: "Con 6 años y medio... sí te corresponde prima de antigüedad... a partir de los 15 años")
+    if (ia_texto_prima_antiguedad_en_renuncia($mensajes, $texto)) {
+        return ['clave' => 'prima_renuncia_menos_15', 'instruccion' => 'le dijiste que SÍ le corresponde prima de antigüedad en una renuncia. Revisa su antigüedad: en renuncia voluntaria la prima de antigüedad SOLO procede con 15 años o más de servicio (Art. 162 fracc. III LFT). Si tiene menos de 15 años, dile claramente que NO le corresponde y que su finiquito es aguinaldo, vacaciones y prima vacacional proporcionales; si tiene 15 o más, sí, y dilo con su antigüedad. No te contradigas en el mismo mensaje.'];
+    }
+    if (!in_array('calcular_horas_extra', $herramientasTurno, true) && ia_texto_horas_extra_con_monto($texto)) {
         return ['clave' => 'horas_extra_a_mano', 'instruccion' => 'diste montos de horas extra (o el valor de la hora) sin usar calcular_horas_extra. Llámala AHORA con los datos que te dio la persona (si trabajó semanas distintas, por ejemplo diurnas y nocturnas o con sábado, calcula cada tipo por separado) y usa solo sus cifras; si te falta un dato, pregúntalo y no des la cifra todavía.'];
     }
     return null;
@@ -7419,7 +7521,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Citar el Art. 517 fracc. II para el plazo de un mes de la rescisión del trabajador: es correcto.\n"
         . "- Antes de marcar mal los periodos de vacaciones, cuenta los aniversarios desde la fecha de ingreso (ej. ingreso ago-2022: el aniversario de ago-2025 es el 3er año = 16 días y el de ago-2026 el 4o = 18). Si solo lleva un aniversario, preguntar por \"tu primer año\" es correcto.\n"
         . "- Si tu propia corrección sería \"no aplica\" o \"no requiere corrección\", NO es un hallazgo: no lo incluyas.\n"
-        . "- Cifras de horas extra que sigan el método del despacho (herramienta calcular_horas_extra, 1-dic-2026): hora = salario diario ÷ 8 (nocturna ÷ 7, mixta ÷ 7.5), lo que pase de 48 h a la semana (2026), las primeras 9 al doble y el resto al triple, máximo el último año.\n"
+        . "- Cifras de horas extra que sigan el método del despacho (herramienta calcular_horas_extra, 1-dic-2026): hora = salario diario ÷ 8 (nocturna ÷ 7, mixta ÷ 7.5), lo que pase de 48 h a la semana (2026; en jornada NOCTURNA lo que pase de 7 h por cada día trabajado, aunque la semana no llegue a 48 -- decisión del Lic. 4-dic-2026), las primeras 9 al doble y el resto al triple, máximo el último año.\n"
         . "- Fechas de plazo de demanda que difieran 1 o 2 días de \"2 meses exactos\": calcular_plazo_demanda usa a propósito la fecha que venza PRIMERO entre 60 días naturales y 2 meses de fecha a fecha (criterio conservador). Ej.: despido 10-nov -> 9-ene es correcto.\n"
         . "- Salarios devengados (días trabajados y no pagados) dentro del finiquito: la calculadora SÍ los incluye (dias_salarios_devengados); si en CÁLCULOS aparece \"salarios devengados\", el total no está hecho a mano.\n"
         . "- Decir que el aguinaldo de hace 2 años ya prescribió y el del año pasado todavía se reclama hasta el 20 de diciembre: es correcto (Art. 516, un año desde que fue exigible, el 20 de diciembre).\n"

@@ -753,6 +753,11 @@ caso('horas extra: 48 h/sem en 2026 no da horas extra', calcular_horas_extra(400
 caso('horas extra: nocturna, hora = salario ÷ 7', calcular_horas_extra(350, 50, 'nocturna', null, '2026-11-29')['valor_hora'] == 50);
 caso('horas extra: 2027 usa 46 h', calcular_horas_extra(400, 50, 'diurna', '2027-01-04', '2027-02-01')['jornada_maxima_semanal'] === 46);
 caso('1975: 8 extra a $56.25 -> $900/sem', calcular_horas_extra(450, 56, 'diurna', null, '2026-11-29')['pago_por_semana'] == 900);
+caso('4-dic 2302: nocturna 4 turnos de 11 h (44 h) = 16 h extra', calcular_horas_extra(350, 44, 'nocturna', null, '2026-11-29', null, 4)['horas_extra_semana'] == 16);
+caso('4-dic: nocturna 16 extra -> 9 al doble y 7 al triple', calcular_horas_extra(350, 44, 'nocturna', null, '2026-11-29', null, 4)['horas_al_triple_semana'] == 7);
+caso('4-dic: nocturna 6 días x 7 h = 42 h no da extra', calcular_horas_extra(350, 42, 'nocturna', null, '2026-11-29', null, 6)['total_estimado'] == 0);
+caso('4-dic: nocturna 7 días nunca pasa de 48 de ordinaria', calcular_horas_extra(350, 56, 'nocturna', null, '2026-11-29', null, 7)['horas_extra_semana'] == 8);
+caso('4-dic: diurna no cambia con días', calcular_horas_extra(400, 50, 'diurna', null, '2026-11-29', null, 5)['horas_extra_semana'] == 2);
 caso('herramienta calcular_horas_extra registrada', in_array('calcular_horas_extra', array_column(IA_TOOLS, 'name'), true) && in_array('programar_recordatorio_pago', array_column(IA_TOOLS, 'name'), true));
 
 $pdoR = pdo_nuevo();
@@ -835,6 +840,13 @@ caso('2070: falta a propósito sin advertir: se frena', (ia_candado_conversacion
 caso('falta a propósito con advertencia del 47: pasa', ia_candado_conversacion_2dic([$u('si junto 4 faltas es baja automática')], 'Ojo: si juntas más de 3 faltas en 30 días, el patrón podría despedirte justificadamente (Art. 47 fracc. X).', []) === null);
 caso('ya se advirtió antes: no repite', ia_candado_conversacion_2dic([$u('si junto 4 faltas es baja automática'), $b('Si juntas más de 3 faltas el patrón podría alegar el Art. 47 fracc. X.'), $u('ok y cuánto me toca')], 'Te toca tu finiquito: ...', []) === null);
 caso('2055: horas extra con monto a mano: se frena', (ia_candado_conversacion_2dic([$u('trabajo 58 horas')], 'Tu hora vale alrededor de $91.68; de esas 58 horas, 10 serían extra, unos $1,900 en horas extra.', [])['clave'] ?? '') === 'horas_extra_a_mano');
+caso('4-dic 2332: $390,000 en el mismo párrafo de horas extra: se frena', (ia_candado_conversacion_2dic([$u('trabajo 107 horas')], 'Trabaja 107 horas a la semana. Eso son 59 horas extra cada semana: las primeras 9 se pagan al doble y las 50 restantes al triple. Con tu salario, un estimado aproximado de $390,000.', [])['clave'] ?? '') === 'horas_extra_a_mano');
+caso('4-dic 2416: "49 horas a la semana, unos $4,600": se frena', (ia_candado_conversacion_2dic([$u('trabajo de 7 a 3')], 'Con ese horario da unas 49 horas a la semana, unos $4,600 en el año.', [])['clave'] ?? '') === 'horas_extra_a_mano');
+caso('4-dic: desglose de liquidación con horas extra "aparte" NO se frena', ia_candado_conversacion_2dic([$u('me corrieron')], "Aguinaldo: $4,000\nVacaciones: $2,000\nTotal estimado: $50,000\n\nLas horas extra las calculamos aparte cuando me digas tu horario.", []) === null);
+caso('4-dic: quitar montos de horas extra deja el resto', (function () { $r = ia_texto_quitar_montos_horas_extra("Hola.\n\nSon 59 horas extra cada semana. Un estimado de $390,000.\n\n¿Te paso horarios?"); return strpos($r, '390') === false && strpos($r, '¿Te paso horarios?') !== false && strpos($r, 'Son 59 horas extra') !== false; })());
+caso('4-dic 2362: prima de antigüedad en renuncia con 6.5 años: se frena', (ia_candado_conversacion_2dic([$u('voy a renunciar, tengo 6 años y medio')], 'Con 6 años y medio de antigüedad, además, sí te corresponde prima de antigüedad (12 días de salario por año), porque esa prestación aplica en renuncia voluntaria a partir de los 15 años.', [])['clave'] ?? '') === 'prima_renuncia_menos_15');
+caso('4-dic: prima en renuncia con 17 años: pasa', ia_candado_conversacion_2dic([$u('voy a renunciar, tengo 17 años trabajando')], 'Con 17 años, sí te corresponde prima de antigüedad.', []) === null);
+caso('4-dic: prima de antigüedad en despido (sin renuncia): pasa', ia_candado_conversacion_2dic([$u('me despidieron')], 'Además te corresponde prima de antigüedad.', []) === null);
 caso('horas extra con la herramienta: pasa', ia_candado_conversacion_2dic([$u('trabajo 58 horas')], 'Tu hora vale $91.68 y te deben $1,900 en horas extra.', ['calcular_horas_extra']) === null);
 caso('"total sin contar horas extra": pasa', ia_candado_conversacion_2dic([$u('me corrieron')], 'Total estimado: $50,000 (sin contar horas extra).', []) === null);
 caso('2070: festivo con Art. 73: se frena', (ia_texto_error_fijo('El festivo del 16/11: te deben un salario doble extra por el servicio (Art. 73 LFT)')['clave'] ?? '') === 'art73_festivo');

@@ -16,6 +16,11 @@ declare(strict_types=1);
 // - Periodo: como máximo el último año (prescripción, Art. 516), o menos si
 //   trabajó así menos tiempo.
 //
+// - Jornada NOCTURNA (4-dic-2026, decisión del Lic.): la jornada ordinaria de la
+//   semana es 7 horas (Art. 61) por cada día trabajado, sin pasar del máximo
+//   semanal del año; lo que exceda son horas extra. Ej.: 4 turnos de 11 h = 44 h,
+//   ordinaria 4 x 7 = 28 h -> 16 h extra (aunque la semana no pase de 48).
+//
 // Es un ESTIMADO: hay que probar el horario, y si le pagaron algo de esas
 // horas se descuenta. Nunca se suma al total de la calculadora de liquidación.
 
@@ -37,14 +42,27 @@ function horas_extra_limites_anio(int $anio): array
 }
 
 /**
+ * (4-dic-2026, decisión del Lic.) Jornada ordinaria de la semana: en la nocturna, 7 h (Art. 61) por cada día
+ * trabajado, sin pasar del máximo semanal del año. Diurna y mixta siguen con el máximo semanal del año.
+ */
+function horas_extra_ordinaria_semana($maxSemanaAnio, string $tipo, ?int $diasSemana)
+{
+    if ($tipo === 'nocturna' && $diasSemana !== null) {
+        return min($maxSemanaAnio, HORAS_EXTRA_JORNADA_DIARIA['nocturna'] * $diasSemana);
+    }
+    return $maxSemanaAnio;
+}
+
+/**
  * $salarioDiario: pesos. $horasSemana: horas que trabaja en una semana
  * normal (ya sin la hora de comida). $tipoJornada: diurna/nocturna/mixta.
  * $fechaInicio: desde cuándo trabaja ese horario (o su ingreso), Y-m-d,
  * opcional. $fechaFin: hasta cuándo (baja) o vacío = hoy.
  * Devuelve null si los datos no sirven.
  */
-function calcular_horas_extra(float $salarioDiario, float $horasSemana, string $tipoJornada = 'diurna', ?string $fechaInicio = null, ?string $fechaFin = null, ?string $hoy = null): ?array
+function calcular_horas_extra(float $salarioDiario, float $horasSemana, string $tipoJornada = 'diurna', ?string $fechaInicio = null, ?string $fechaFin = null, ?string $hoy = null, ?int $diasSemana = null): ?array
 {
+    if ($diasSemana !== null && ($diasSemana < 1 || $diasSemana > 7)) $diasSemana = null;
     if ($salarioDiario <= 0 || $horasSemana <= 0 || $horasSemana > 168) return null;
     $tipo = strtolower(trim($tipoJornada));
     if (!isset(HORAS_EXTRA_JORNADA_DIARIA[$tipo])) $tipo = 'diurna';
@@ -81,6 +99,7 @@ function calcular_horas_extra(float $salarioDiario, float $horasSemana, string $
     for ($i = 0; $i < $semanas; $i++) {
         $anio = (int)$cursor->format('Y');
         [$maxSemana, $maxDoble] = horas_extra_limites_anio($anio);
+        $maxSemana = horas_extra_ordinaria_semana($maxSemana, $tipo, $diasSemana);
         $extra = max(0.0, $horasSemana - $maxSemana);
         $dobles = min($extra, (float)$maxDoble);
         $triples = $extra - $dobles;
@@ -96,12 +115,14 @@ function calcular_horas_extra(float $salarioDiario, float $horasSemana, string $
     }
 
     [$maxHoy, $dobleHoy] = horas_extra_limites_anio((int)$fin->format('Y'));
+    $maxHoy = horas_extra_ordinaria_semana($maxHoy, $tipo, $diasSemana);
     $extraHoy = max(0.0, $horasSemana - $maxHoy);
     $doblesHoy = min($extraHoy, (float)$dobleHoy);
     $triplesHoy = $extraHoy - $doblesHoy;
 
     return [
         'tipo_jornada' => $tipo,
+        'dias_por_semana' => $diasSemana,
         'valor_hora' => round($valorHora, 2),
         'horas_trabajadas_semana' => $horasSemana,
         'jornada_maxima_semanal' => $maxHoy,
@@ -115,7 +136,7 @@ function calcular_horas_extra(float $salarioDiario, float $horasSemana, string $
         'detalle_por_anio' => array_values($porAnio),
         'total_estimado' => round($total, 2),
         'instruccion' => $extraHoy <= 0
-            ? 'Con esas horas no rebasa la jornada máxima semanal: no hay horas extra que reclamar por este concepto. Díselo con claridad.'
+            ? 'Con esas horas no rebasa la jornada ordinaria de la semana: no hay horas extra que reclamar por este concepto. Díselo con claridad.'
             : 'Da el resultado como ESTIMADO APARTE, nunca sumado al total de la calculadora de liquidación. Explica en 2-3 líneas: valor de su hora, cuántas horas extra hace a la semana, cuántas van al doble (Art. 66) y cuántas al triple (Art. 68), y el total del periodo (máximo el último año, Art. 516). Aclara que hay que poder probar ese horario y que si le pagaron algo de esas horas se descuenta; el Lic. Rubén lo revisa a detalle en la asesoría.'
                 . ($supuesto ? ' No te dijo desde cuándo trabaja ese horario: el total supone el último año completo; dilo así o pregúntale desde cuándo.' : ''),
     ];
