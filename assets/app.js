@@ -9812,7 +9812,7 @@ function modalTabContent(k,p,meta){
       const resultado = (meta.etapas[def.key] && meta.etapas[def.key].resultado) || '';
       const hora = (meta.etapas[def.key] && meta.etapas[def.key].hora) || '';
       return `<div style="display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid #f0ece1; flex-wrap:wrap;" data-etapa-row="${def.key}">
-        <input type="checkbox" class="etapa-check" data-etapa="${def.key}" ${val?'checked':''} style="width:16px;height:16px;">
+        <input type="checkbox" class="etapa-check" data-etapa="${def.key}" ${(val || (esAudiencia && programada))?'checked':''} style="width:16px;height:16px;">
         <div style="flex:1; min-width:200px;">
           <div style="font-size:13px; font-weight:600; color:var(--ink);">${escapeHTML(def.label)}</div>
           <div style="font-size:11px; color:var(--gray);">${escapeHTML(def.fundamento)}${def.plazoLabel? ' — '+escapeHTML(def.plazoLabel):''}</div>
@@ -10248,11 +10248,15 @@ function bindModalTabEvents(){
   // interpretaba "checkbox marcado + fecha vacía" como "márcala hecha HOY
   // sin fecha exacta" y rellenaba la fecha de hoy solo, deshaciendo en
   // silencio el borrado -- por eso parecía que "no guardaba".
-  document.querySelectorAll('.etapa-fecha').forEach(inp=>{
+  // (4-dic-2026, pedido del Lic.) En audiencias/citatorios la palomita = "tiene fecha" (agendada o celebrada);
+  // para el sistema solo cuenta como CELEBRADA si tiene "Fecha en que se celebró".
+  document.querySelectorAll('.etapa-fecha, .etapa-fecha-programada').forEach(inp=>{
     inp.addEventListener('input', ()=>{
       const row = inp.closest('[data-etapa-row]');
       const check = row ? row.querySelector('.etapa-check') : null;
-      if(check) check.checked = !!inp.value;
+      const f = row ? row.querySelector('.etapa-fecha') : null;
+      const pr = row ? row.querySelector('.etapa-fecha-programada') : null;
+      if(check) check.checked = !!((f && f.value) || (pr && pr.value));
     });
   });
   const saveEtapasBtn = document.getElementById('saveEtapasBtn');
@@ -10270,13 +10274,15 @@ function bindModalTabEvents(){
         const nombre = def ? def.label : row.dataset.etapaRow;
         // (4-dic) Palomita sin fecha: antes se descartaba en silencio y parecía que "no guardaba".
         const chk = row.querySelector('.etapa-check');
-        if(chk && chk.checked && !f){
-          erroresEt.push(`"${nombre}": está palomeada pero sin fecha. Escribe la fecha en que ocurrió; si todavía no ocurre, quita la palomita (la fecha agendada se guarda igual).`);
+        const progInput = row.querySelector('.etapa-fecha-programada');
+        const prog = progInput ? progInput.value : '';
+        if(chk && chk.checked && !f && !prog){
+          erroresEt.push(progInput
+            ? `"${nombre}": está palomeada pero sin fecha. Pon la "Fecha agendada" (o la fecha en que se celebró, si ya ocurrió), o quita la palomita.`
+            : `"${nombre}": está palomeada pero sin fecha. Escribe la fecha en que ocurrió; si todavía no ocurre, quita la palomita.`);
           return;
         }
         if(!f || f === (inp.dataset.orig || '')) return;
-        const progInput = row.querySelector('.etapa-fecha-programada');
-        const prog = progInput ? progInput.value : '';
         if(f > hoyEt){
           erroresEt.push(`"${nombre}": la fecha ${fmtDate(f)} todavía no llega. Si es una audiencia, ponla en "Fecha agendada"; la de "celebrada" solo se llena cuando ya ocurrió.`);
         } else if(prog && f < prog){
