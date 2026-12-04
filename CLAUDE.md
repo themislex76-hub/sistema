@@ -418,6 +418,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   pantalla. Recomendado y aceptado: NO prender SPEI. Propuesta "meter saldo a su Mercado Pago y pagar con saldo": el Lic. dijo NO (no reproponer).
   OXXO investigado 3-dic (pendiente de 2 h a 5 días hábiles, ticket = mismo reclamo): apagado para asesoría Y cursos ("no es práctico"). No reproponer.
   PayPal (3-dic): explicado que también es tarjeta, poca gente lo usa y las disputas favorecen al comprador; el Lic. dijo NO por ahora. Reconsiderar solo si la medición del 8/9-dic muestra muchos rechazos.
+- **Revisar 4-dic después de 9:30 (con el Lic.):** (a) "recibió horarios sin cita" desde 3-dic 15:00 (ojo: la cita se crea segundos ANTES del
+  mensaje del bot; comparar citas desde 2 min antes) -- 3-dic tarde salió bien (5219991607005 cita 1325 apartada); (b) live movido a las 8 pm
+  (3-dic): nuevos/apartaron/pagaron asesoría y curso de 20-24 h, 2-dic vs 3-dic (SQL dado 3-dic); (c) 1296 SQL de contestación ¿corrido?
 - **MEDIR lunes 8 / martes 9-dic (acordado con el Lic.):** SQL de ventas por día (vieron_499, apartaron, pagaron, doc_49) del 1 al 9-dic vs
   semana anterior; SQL por hora del primer mensaje (nuevos / apartaron / pagaron, noche vs día); `[rescate_9am]`, `[pago_rechazado_aviso]`,
   `[link_nuevo]` en ia_debug.log y si esos pagaron; cursos de noche (compras_curso HOUR>=20). Decirle al Lic. con números si mejoró.
