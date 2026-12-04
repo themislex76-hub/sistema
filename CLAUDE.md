@@ -667,6 +667,8 @@ quitar la cuenta Administrador del robot (sus 44 no están en el sistema), revis
   114/2026 ("Sindicato de Bomberos...", 05-ago), que es texto y no tiene PDF: el Lic. decide si lo descarta.
 - Cursos: primera venta con promoción (28-nov 10:40, 5215544470517, Actas) recibió los 2 regalos. SQL para revisar
   regalos en `docs/CLAUDE_historial.md` (28-nov; ojo: comparar teléfonos con `COLLATE utf8mb4_unicode_ci`).
+- Cursos en el live (4-dic, acordado): el Lic. dice "dile al bot que vienes del live y te regalo los otros dos; hasta el 19 de diciembre"
+  (sin código: todos reciben regalo igual; NO decir "solo en el live"). Al día siguiente darle SQL: cuántos escribieron "live" y cuántos compraron curso.
 - Cursos: decisión final el **19-dic-2026** (3 semanas). SQL semanal (base `c1361311_exp`; ignorar `vieron_precio`, la
   asesoría también costó $299). Pendientes del Lic.: miniatura "Compra 1 y llévate 3" (ofrecida, sin respuesta) y usar en
   lives/videos el speech guardado en `docs/CLAUDE_historial.md` (28-nov, cursos).
