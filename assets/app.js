@@ -3592,8 +3592,31 @@ function urlBase64ToUint8Array(base64String){
   return outputArray;
 }
 
+function conectarPushTestBtn(pushTestBtn){
+  pushTestBtn.addEventListener('click', async ()=>{
+    pushTestBtn.disabled = true;
+    const textoOriginal = pushTestBtn.textContent;
+    pushTestBtn.textContent = 'Mandando...';
+    try{
+      await api('POST', 'push_test.php', {});
+      pushTestBtn.textContent = 'Mandada ✓ (revisa tu celular)';
+      setTimeout(()=>{ pushTestBtn.textContent = textoOriginal; pushTestBtn.disabled = false; }, 3000);
+    }catch(err){
+      pushTestBtn.disabled = false;
+      pushTestBtn.textContent = textoOriginal;
+      alert('No se pudo mandar la prueba: ' + err.message);
+    }
+  });
+}
+
 async function activarNotificacionesPush(){
   if(!('serviceWorker' in navigator) || !('PushManager' in window)){
+    // iPhone/iPad: solo hay notificaciones si el sistema está agregado a la
+    // pantalla de inicio y se abre desde ese ícono (iOS 16.4+). (4-dic)
+    const esIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if(esIOS){
+      throw new Error('En iPhone las notificaciones solo funcionan si el sistema está instalado como app. Ábrelo en Safari, toca Compartir (el cuadrito con la flecha) → "Agregar a pantalla de inicio", y entra SIEMPRE desde ese ícono. Ahí vuelve a tocar "Activar notificaciones". Se necesita iOS 16.4 o más nuevo.');
+    }
     throw new Error('Este navegador no soporta notificaciones push.');
   }
   const permiso = await Notification.requestPermission();
@@ -3752,6 +3775,14 @@ function bindShell(){
         await activarNotificacionesPush();
         pushNotifBtn.textContent = '🔔 Notificaciones activadas ✓';
         pushNotifBtn.disabled = true;
+        // Mostrar "Probar notificación" de inmediato, sin volver a abrir (4-dic).
+        if(!document.getElementById('pushTestBtn')){
+          const b = document.createElement('button');
+          b.className = 'switch-user'; b.id = 'pushTestBtn'; b.style.marginBottom = '6px';
+          b.textContent = 'Probar notificación';
+          pushNotifBtn.insertAdjacentElement('afterend', b);
+          conectarPushTestBtn(b);
+        }
       }catch(err){
         pushNotifBtn.disabled = false;
         pushNotifBtn.textContent = textoOriginal;
@@ -3769,22 +3800,7 @@ function bindShell(){
     });
   }
   const pushTestBtn = document.getElementById('pushTestBtn');
-  if(pushTestBtn){
-    pushTestBtn.addEventListener('click', async ()=>{
-      pushTestBtn.disabled = true;
-      const textoOriginal = pushTestBtn.textContent;
-      pushTestBtn.textContent = 'Mandando...';
-      try{
-        await api('POST', 'push_test.php', {});
-        pushTestBtn.textContent = 'Mandada ✓ (revisa tu celular)';
-        setTimeout(()=>{ pushTestBtn.textContent = textoOriginal; pushTestBtn.disabled = false; }, 3000);
-      }catch(err){
-        pushTestBtn.disabled = false;
-        pushTestBtn.textContent = textoOriginal;
-        alert('No se pudo mandar la prueba: ' + err.message);
-      }
-    });
-  }
+  if(pushTestBtn) conectarPushTestBtn(pushTestBtn);
   const su = document.getElementById('switchUserBtn');
   if(su) su.addEventListener('click', async ()=>{
     if(CURRENT_USER && CURRENT_USER.role !== 'cliente'){

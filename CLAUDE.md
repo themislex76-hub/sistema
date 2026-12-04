@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=178`, `sw.js ela-shell-v102`). Manda los 3 archivos.
+  (hoy `app.js?v=179`, `style.css?v=13`, `sw.js ela-shell-v103`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -330,6 +330,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **iPhone de la Lic. Lindsay (4-dic, OK del Lic.):** su iPhone SÍ está registrado (2 suscripciones Apple, 9-nov y 1-dic) y Apple acepta
+  los avisos. Arreglo (app.js v=179, style.css v=13, sw.js v103): menú con alto `100dvh` + margen inferior (en iPhone el pie quedaba
+  escondido), "Probar notificación" aparece al activar sin reabrir, y en iPhone sin instalar el mensaje explica "Agregar a pantalla de
+  inicio". Pendiente: que ella revise Ajustes → Notificaciones → Exp. Laborales y Concentración, y que diga qué ve cuando "no abre".
 - **Contestación solo si "se tiene por contestada" (4-dic, decisión del Lic., 824/2026):** acuerdo del 03-12 tuvo por PRESENTADA la
   contestación y se RESERVÓ acordarla (competencia, Arts. 701/703/704; 3 días a las partes, ese término sí lo puso bien la IA); la IA llenó
   "Contestación recibida" 02-12 -> réplica falsa (Art. 873-B corre con el traslado). `ia_evento_cita_invalida()`: contestacion_recibida exige
