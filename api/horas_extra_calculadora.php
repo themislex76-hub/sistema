@@ -32,6 +32,9 @@ const HORAS_EXTRA_LIMITES = [
     2029 => [42, 11],
     2030 => [40, 12],
 ];
+// (4-dic-2026) Regla nocturna "7 h x días trabajados" APAGADA hasta confirmar con la jurisprudencia de la SCJN
+// (2a./J. 174/2006 presume que repartir las horas dentro del máximo semanal es válido). Decide el Lic.
+const HORAS_EXTRA_NOCTURNA_POR_DIA = false;
 const HORAS_EXTRA_JORNADA_DIARIA = ['diurna' => 8.0, 'nocturna' => 7.0, 'mixta' => 7.5];
 
 function horas_extra_limites_anio(int $anio): array
@@ -47,7 +50,7 @@ function horas_extra_limites_anio(int $anio): array
  */
 function horas_extra_ordinaria_semana($maxSemanaAnio, string $tipo, ?int $diasSemana)
 {
-    if ($tipo === 'nocturna' && $diasSemana !== null) {
+    if (HORAS_EXTRA_NOCTURNA_POR_DIA && $tipo === 'nocturna' && $diasSemana !== null) {
         return min($maxSemanaAnio, HORAS_EXTRA_JORNADA_DIARIA['nocturna'] * $diasSemana);
     }
     return $maxSemanaAnio;

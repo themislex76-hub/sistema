@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. Siguiente libre: 083.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (431 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (429 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -431,8 +431,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   $390,000 y $4,600 se escapaban) y si tras corregir lo repite se recorta (`[horas_extra_a_mano_recortado]`); (B) `$maxRondas` 4->5 y si se
   acaban con herramientas pendientes o el texto solo anuncia, llamada final sin herramientas (`[rondas_agotadas_respuesta_final]`; casos
   "Voy a confirmar el artículo exacto..."); (C) `[prima_renuncia_menos_15]` (Art. 162-III). **Horas extra NOCTURNAS (decisión del Lic. 4-dic):**
-  ordinaria = 7 h x días trabajados (tope el máximo semanal del año); lo que exceda es extra aunque la semana no pase de 48
-  (`horas_extra_ordinaria_semana()`, `dias_semana` obligatorio en nocturna). Diurna/mixta igual que antes (preguntado al Lic.). Jurisprudencia
+  ordinaria = 7 h x días trabajados; programada en `horas_extra_ordinaria_semana()` pero APAGADA (`HORAS_EXTRA_NOCTURNA_POR_DIA = false`)
+  porque el Lic. pidió seguir la ley y la jurisprudencia: 2a./J. 174/2006 (SCJN) presume válido repartir las horas dentro del máximo
+  semanal. En la base solo hay aisladas de TCC (210852 semanal; 2021715 eventuales sí generan aunque la semana no exceda). Decide el Lic. Jurisprudencia
   SCJN pendiente: el portal de la SCJN no abre desde la nube; SQL a `jurisprudencia_tesis` dado al Lic. Zip `api/ia_helpers.php` +
   `api/horas_extra_calculadora.php`.
 - **Revisar 4-dic después de 9:30 (con el Lic.):** (a) "recibió horarios sin cita" desde 3-dic 15:00 (ojo: la cita se crea segundos ANTES del

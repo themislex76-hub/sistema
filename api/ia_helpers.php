@@ -696,10 +696,9 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   a la prima de antigüedad, Arts. 162 y 486; error real: el bot dio
   $64,361 de prima calculada a mano sobre $680 diarios sin ese tope).
   Horas extra: SIEMPRE con calcular_horas_extra (1-dic-2026, método del
-  despacho; en jornada nocturna pregunta cuántos días trabaja a la semana:
-  cada turno nocturno de más de 7 horas genera horas extra aunque la semana
-  no pase de 48 -- decisión del Lic. 4-dic-2026; nunca digas "no hay horas
-  extra" ni "te pagan de más" en un turno nocturno de más de 7 horas); da su resultado como estimado APARTE, nunca sumado al total
+  despacho; en jornada nocturna pregunta cuántos días trabaja a la semana y
+  nunca le digas "te pagan de más": si sus turnos pasan de 7 horas, dile que
+  el Lic. Rubén revisa en la asesoría si hay horas extra, 4-dic-2026); da su resultado como estimado APARTE, nunca sumado al total
   de la calculadora. Si sumas algo que ninguna herramienta calcula, dilo
   como estimado aparte. Nunca digas que la asesoría "asegura" un monto.
   Errores reales de la revisión del 18-nov-2026: horas extra calculadas
@@ -2423,14 +2422,14 @@ const IA_TOOLS = [
         ],
     ],    [
         'name' => 'calcular_horas_extra',
-        'description' => 'Calcula (en PHP, nunca a mano) un ESTIMADO de las horas extra no pagadas, con el método del despacho: valor de la hora = salario diario ÷ jornada diaria (8 diurna, 7 nocturna, 7.5 mixta); horas extra = lo que pase de la jornada máxima semanal del año (2026: 48 h) o, en jornada NOCTURNA, lo que pase de 7 h por cada día trabajado (decisión del Lic. 4-dic-2026; manda dias_semana); las primeras del límite semanal al doble (Art. 66, 2026: 9) y el resto al triple (Art. 68); máximo el último año (Art. 516). Llámala siempre que la persona diga que hace horas extra o que trabaja más de 48 horas a la semana y quiera saber cuánto le deben. Si solo te dio su horario (ej. de 7 a 7 de lunes a sábado), calcula tú las horas semanales restando 1 hora de comida por día.',
+        'description' => 'Calcula (en PHP, nunca a mano) un ESTIMADO de las horas extra no pagadas, con el método del despacho: valor de la hora = salario diario ÷ jornada diaria (8 diurna, 7 nocturna, 7.5 mixta); horas extra = lo que pase de la jornada máxima semanal del año (2026: 48 h); manda también dias_semana; las primeras del límite semanal al doble (Art. 66, 2026: 9) y el resto al triple (Art. 68); máximo el último año (Art. 516). Llámala siempre que la persona diga que hace horas extra o que trabaja más de 48 horas a la semana y quiera saber cuánto le deben. Si solo te dio su horario (ej. de 7 a 7 de lunes a sábado), calcula tú las horas semanales restando 1 hora de comida por día.',
         'input_schema' => [
             'type' => 'object',
             'properties' => [
                 'salario_diario' => ['type' => 'number', 'description' => 'Salario diario en pesos (mismas reglas que en calcular_estimado_liquidacion: mensual/30, quincenal/15, semanal/7 si trabaja 4+ días).'],
                 'horas_semana' => ['type' => 'number', 'description' => 'Horas que trabaja en una semana normal, ya sin la hora de comida.'],
                 'tipo_jornada' => ['type' => 'string', 'enum' => ['diurna', 'nocturna', 'mixta'], 'description' => 'diurna (por defecto), nocturna (entre 20:00 y 6:00) o mixta.'],
-                'dias_semana' => ['type' => 'integer', 'description' => 'Días que trabaja a la semana (1-7). OBLIGATORIO en jornada nocturna: su jornada ordinaria es 7 h por cada día trabajado y lo que pase son horas extra. Si no lo sabes, pregúntalo antes de calcular.'],
+                'dias_semana' => ['type' => 'integer', 'description' => 'Días que trabaja a la semana (1-7). En jornada nocturna es obligatorio: si no lo sabes, pregúntalo antes de calcular.'],
                 'fecha_inicio' => ['type' => 'string', 'description' => 'Desde cuándo trabaja ese horario (o su fecha de ingreso), YYYY-MM-DD. Si no lo sabe, omítelo (se supone el último año).'],
                 'fecha_fin' => ['type' => 'string', 'description' => 'Fecha de baja YYYY-MM-DD, o vacío si sigue trabajando.'],
             ],
@@ -7521,7 +7520,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Citar el Art. 517 fracc. II para el plazo de un mes de la rescisión del trabajador: es correcto.\n"
         . "- Antes de marcar mal los periodos de vacaciones, cuenta los aniversarios desde la fecha de ingreso (ej. ingreso ago-2022: el aniversario de ago-2025 es el 3er año = 16 días y el de ago-2026 el 4o = 18). Si solo lleva un aniversario, preguntar por \"tu primer año\" es correcto.\n"
         . "- Si tu propia corrección sería \"no aplica\" o \"no requiere corrección\", NO es un hallazgo: no lo incluyas.\n"
-        . "- Cifras de horas extra que sigan el método del despacho (herramienta calcular_horas_extra, 1-dic-2026): hora = salario diario ÷ 8 (nocturna ÷ 7, mixta ÷ 7.5), lo que pase de 48 h a la semana (2026; en jornada NOCTURNA lo que pase de 7 h por cada día trabajado, aunque la semana no llegue a 48 -- decisión del Lic. 4-dic-2026), las primeras 9 al doble y el resto al triple, máximo el último año.\n"
+        . "- Cifras de horas extra que sigan el método del despacho (herramienta calcular_horas_extra, 1-dic-2026): hora = salario diario ÷ 8 (nocturna ÷ 7, mixta ÷ 7.5), lo que pase de 48 h a la semana (2026), las primeras 9 al doble y el resto al triple, máximo el último año.\n"
         . "- Fechas de plazo de demanda que difieran 1 o 2 días de \"2 meses exactos\": calcular_plazo_demanda usa a propósito la fecha que venza PRIMERO entre 60 días naturales y 2 meses de fecha a fecha (criterio conservador). Ej.: despido 10-nov -> 9-ene es correcto.\n"
         . "- Salarios devengados (días trabajados y no pagados) dentro del finiquito: la calculadora SÍ los incluye (dias_salarios_devengados); si en CÁLCULOS aparece \"salarios devengados\", el total no está hecho a mano.\n"
         . "- Decir que el aguinaldo de hace 2 años ya prescribió y el del año pasado todavía se reclama hasta el 20 de diciembre: es correcto (Art. 516, un año desde que fue exigible, el 20 de diciembre).\n"

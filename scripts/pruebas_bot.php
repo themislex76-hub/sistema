@@ -753,10 +753,8 @@ caso('horas extra: 48 h/sem en 2026 no da horas extra', calcular_horas_extra(400
 caso('horas extra: nocturna, hora = salario ÷ 7', calcular_horas_extra(350, 50, 'nocturna', null, '2026-11-29')['valor_hora'] == 50);
 caso('horas extra: 2027 usa 46 h', calcular_horas_extra(400, 50, 'diurna', '2027-01-04', '2027-02-01')['jornada_maxima_semanal'] === 46);
 caso('1975: 8 extra a $56.25 -> $900/sem', calcular_horas_extra(450, 56, 'diurna', null, '2026-11-29')['pago_por_semana'] == 900);
-caso('4-dic 2302: nocturna 4 turnos de 11 h (44 h) = 16 h extra', calcular_horas_extra(350, 44, 'nocturna', null, '2026-11-29', null, 4)['horas_extra_semana'] == 16);
-caso('4-dic: nocturna 16 extra -> 9 al doble y 7 al triple', calcular_horas_extra(350, 44, 'nocturna', null, '2026-11-29', null, 4)['horas_al_triple_semana'] == 7);
-caso('4-dic: nocturna 6 días x 7 h = 42 h no da extra', calcular_horas_extra(350, 42, 'nocturna', null, '2026-11-29', null, 6)['total_estimado'] == 0);
-caso('4-dic: nocturna 7 días nunca pasa de 48 de ordinaria', calcular_horas_extra(350, 56, 'nocturna', null, '2026-11-29', null, 7)['horas_extra_semana'] == 8);
+caso('4-dic (regla nocturna por día APAGADA): 44 h nocturna en 4 días = 0 extra (semanal 48)', calcular_horas_extra(350, 44, 'nocturna', null, '2026-11-29', null, 4)['horas_extra_semana'] == 0);
+caso('4-dic: regla nocturna por día apagada hasta decisión del Lic.', HORAS_EXTRA_NOCTURNA_POR_DIA === false);
 caso('4-dic: diurna no cambia con días', calcular_horas_extra(400, 50, 'diurna', null, '2026-11-29', null, 5)['horas_extra_semana'] == 2);
 caso('herramienta calcular_horas_extra registrada', in_array('calcular_horas_extra', array_column(IA_TOOLS, 'name'), true) && in_array('programar_recordatorio_pago', array_column(IA_TOOLS, 'name'), true));
 
