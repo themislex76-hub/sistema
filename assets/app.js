@@ -1270,8 +1270,8 @@ const ETAPAS_DEF = [
   {key:'objeciones_replica', label:'Objeciones y réplica del actor presentadas', fundamento:'Art. 873-B LFT', plazoDesdeEtapa:'contestacion_recibida', plazoDias:8, plazoTipo:'habiles', plazoLabel:'El actor objeta pruebas y formula réplica dentro de los 8 días siguientes al traslado de la contestación (Art. 873-B LFT)'},
   {key:'contrarreplica', label:'Contrarréplica de la demandada presentada', fundamento:'Art. 873-C LFT', plazoDesdeEtapa:'objeciones_replica', plazoDias:5, plazoTipo:'habiles', plazoLabel:'La demandada contrarreplica dentro de los 5 días siguientes al traslado de la réplica (Art. 873-C LFT)'},
   {key:'manifestaciones_3dias', label:'Manifestaciones sobre pruebas nuevas (si las hubo en la contrarréplica)', fundamento:'Art. 873-C LFT', plazoDesdeEtapa:'contrarreplica', plazoDias:3, plazoTipo:'habiles', plazoLabel:'Solo aplica si la demandada ofreció pruebas nuevas en su contrarréplica; el actor tiene 3 días para manifestarse (Art. 873-C LFT)'},
-  {key:'audiencia_preliminar', label:'Audiencia preliminar celebrada', fundamento:'Arts. 873-E a 873-G LFT', plazoDesdeEtapa:'contrarreplica', plazoDias:10, plazoTipo:'habiles', plazoLabel:'El Tribunal la fija dentro de los 10 días siguientes a que concluya la fase escrita (Art. 873-C LFT)', conHora:true},
-  {key:'audiencia_juicio', label:'Audiencia de juicio celebrada', fundamento:'Arts. 873-H a 891 LFT', conHora:true},
+  {key:'audiencia_preliminar', label:'Audiencia preliminar', fundamento:'Arts. 873-E a 873-G LFT', plazoDesdeEtapa:'contrarreplica', plazoDias:10, plazoTipo:'habiles', plazoLabel:'El Tribunal la fija dentro de los 10 días siguientes a que concluya la fase escrita (Art. 873-C LFT)', conHora:true},
+  {key:'audiencia_juicio', label:'Audiencia de juicio', fundamento:'Arts. 873-H a 891 LFT', conHora:true},
   {key:'sentencia', label:'Sentencia / laudo emitido', fundamento:'Art. 873-J LFT'},
   {key:'amparo_directo', label:'Amparo directo presentado (si procede)', fundamento:'Art. 17 Ley de Amparo — 15 días hábiles desde la notificación de la sentencia', plazoDesdeEtapa:'sentencia', plazoDias:15, plazoTipo:'habiles', plazoLabel:'Captura la fecha de notificación de la sentencia en la pestaña "Amparo" para un cómputo exacto del plazo'},
 ];
@@ -10266,9 +10266,15 @@ function bindModalTabEvents(){
       document.querySelectorAll('[data-etapa-row]').forEach(row=>{
         const inp = row.querySelector('.etapa-fecha');
         const f = inp ? inp.value : '';
-        if(!f || f === (inp.dataset.orig || '')) return;
         const def = ETAPAS_DEF.find(d=> d.key === row.dataset.etapaRow);
         const nombre = def ? def.label : row.dataset.etapaRow;
+        // (4-dic) Palomita sin fecha: antes se descartaba en silencio y parecía que "no guardaba".
+        const chk = row.querySelector('.etapa-check');
+        if(chk && chk.checked && !f){
+          erroresEt.push(`"${nombre}": está palomeada pero sin fecha. Escribe la fecha en que ocurrió; si todavía no ocurre, quita la palomita (la fecha agendada se guarda igual).`);
+          return;
+        }
+        if(!f || f === (inp.dataset.orig || '')) return;
         const progInput = row.querySelector('.etapa-fecha-programada');
         const prog = progInput ? progInput.value : '';
         if(f > hoyEt){
