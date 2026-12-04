@@ -5990,7 +5990,9 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         . 'Por cada etapa que reportes, agrega una línea con este formato exacto: "EVENTO: <clave_etapa> | FECHA: '
         . 'YYYY-MM-DD | CITA: <frase copiada LITERAL del documento, 4 a 30 palabras, que dice que ese acto YA '
         . 'ocurrió>" (FECHA puede ser (ninguna); puedes repetir esta línea tantas veces como etapas distintas '
-        . 'encuentres). La CITA es obligatoria: sin ella la etapa se descarta. Si no encuentras ninguna, escribe una '
+        . 'encuentres). La CITA es obligatoria: sin ella la etapa se descarta. "contestacion_recibida" SOLO si el acuerdo '
+        . 'dice que se tiene por contestada la demanda o "se tiene a la demandada dando contestación"; si solo la tiene por '
+        . 'presentada o se reserva acordarla, NO la reportes. Si no encuentras ninguna, escribe una '
         . 'sola línea "EVENTO: (ninguno)".'
         . "\n\n"
         . 'PARTE 3 -- categoría sugerida: el documento se guardó con la categoría "' . ($categoria ?: '(sin definir)') . '". '
@@ -6236,6 +6238,14 @@ function ia_evento_cita_invalida(string $etapaKey, string $cita, ?string $textoL
     $tema = IA_EVENTO_TEMA[$etapaKey] ?? null;
     if ($tema && !preg_match($tema, $c)) return 'la cita no habla de esta etapa';
     if (!preg_match(IA_EVENTO_RX_HECHO, $c)) return 'la cita no dice que el acto ya ocurrió';
+    // (4-dic-2026, decisión del Lic., caso 824/2026: el acuerdo "tiene por presentada" la contestación pero se reserva
+    // acordarla mientras resuelve la competencia; la IA llenó la etapa y salió una réplica falsa). La contestación solo
+    // se marca si el Tribunal la TIENE POR CONTESTADA (o "se tiene a la demandada dando contestación", caso real 501
+    // aprobado el 1-dic); "tiene por presentada" o "se reserva acordar la contestación" no.
+    if ($etapaKey === 'contestacion_recibida') {
+        if (preg_match('/se reserva|reservandose|reserva acordar/u', $c)) return 'el acuerdo se reserva acordar la contestación';
+        if (!preg_match('/por contestada|(tiene|tienen|tuvo) a .{0,200}dando contestacion/u', $c)) return 'la cita no dice que el Tribunal tiene por contestada la demanda';
+    }
     // (1-dic) En la prevención el "para que… en el término de" siempre viene y la prevención en sí YA ocurrió (824, 841, 1056).
     $esPrevencion = $etapaKey === 'prevencion' && preg_match('/previene|se previno|prevenid|prevencion/u', $c);
     if (!$esPrevencion && preg_match(IA_EVENTO_RX_ORDEN, $c)) return 'la cita es una orden o un plazo, no un hecho ya ocurrido';

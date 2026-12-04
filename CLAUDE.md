@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. Siguiente libre: 083.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (432 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (436 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -330,6 +330,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Contestación solo si "se tiene por contestada" (4-dic, decisión del Lic., 824/2026):** acuerdo del 03-12 tuvo por PRESENTADA la
+  contestación y se RESERVÓ acordarla (competencia, Arts. 701/703/704; 3 días a las partes, ese término sí lo puso bien la IA); la IA llenó
+  "Contestación recibida" 02-12 -> réplica falsa (Art. 873-B corre con el traslado). `ia_evento_cita_invalida()`: contestacion_recibida exige
+  "por contestada" (o "se tiene a ... dando contestación", 501) y rechaza "se reserva". SQL de borrado del 824 DADO 4-dic. Zip `api/ia_helpers.php`.
 - **Supervisor: fecha en la etapa equivocada (4-dic, OK del Lic., caso 824/2026):** la pregunta de "Contestación" preguntó cuándo se
   NOTIFICÓ; la Lic. Lindsay contestó 10-nov (notificación) y quedó como contestación -> réplica falsa "venció hace 10 días". SQL CORRIDO 4-dic
   (etapa borrada; emplazamiento 10-nov se queda). Código: la pregunta debe nombrar su etapa (si no, pregunta fija `supervisor_pregunta_fija()`,
