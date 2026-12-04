@@ -10834,8 +10834,17 @@ async function init(){
         iniciarPolling();
       }
     }
-  }catch(e){ /* no hay sesión activa: se queda en la pantalla de acceso */ }
-  render();
+  }catch(e){
+    /* no hay sesión activa: se queda en la pantalla de acceso */
+    if(CURRENT_USER) console.error('init', e);
+  }
+  try{
+    render();
+  }catch(e){
+    if(window.__mostrarErrorArranque) window.__mostrarErrorArranque('render: ' + (e && e.message) + ' ' + (e && e.stack || ''));
+    return;
+  }
+  window.__appArranco = true;
 
   const googleParam = new URLSearchParams(location.search).get('google');
   if(googleParam){

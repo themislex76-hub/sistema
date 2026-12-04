@@ -17,8 +17,44 @@
 <meta name="apple-mobile-web-app-title" content="Exp. Laborales">
 </head>
 <body>
-<div id="root"></div>
-<script src="assets/app.js?v=179"></script>
+<div id="root"><div id="cargandoInicial" style="padding:40px 20px;text-align:center;font-family:sans-serif;color:#16233d;">Cargando…</div></div>
+<script>
+// Pantalla blanca en iPhone (4-dic): si algo falla ANTES de que el sistema
+// termine de abrir, se muestra el error exacto en vez de dejar todo en blanco.
+// Después de abrir (window.__appArranco) no se muestra nada aquí.
+(function(){
+  function mostrar(msg){
+    if(window.__appArranco) return;
+    var r = document.getElementById('root'); if(!r) return;
+    var d = document.createElement('div');
+    d.style.cssText = 'margin:30px 16px;padding:16px;border:2px solid #b42318;border-radius:10px;background:#fef3f2;color:#7a271a;font-family:sans-serif;font-size:14px;word-break:break-word;';
+    d.innerHTML = '<b>El sistema no pudo abrir.</b><br>Tómale captura a este aviso y mándala.<br><br><code></code><br><br>';
+    d.querySelector('code').textContent = String(msg).slice(0, 600) + ' | ' + navigator.userAgent;
+    var b = document.createElement('button'); b.textContent = 'Reintentar';
+    b.style.cssText = 'padding:10px 18px;font-size:15px;border-radius:8px;border:none;background:#16233d;color:#fff;';
+    b.onclick = function(){ location.reload(); };
+    d.appendChild(b);
+    r.innerHTML = ''; r.appendChild(d);
+  }
+  window.__mostrarErrorArranque = mostrar;
+  window.addEventListener('error', function(e){
+    mostrar((e.message || 'Error') + (e.filename ? ' [' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno + ']' : '') + (e.error && e.error.stack ? ' ' + e.error.stack : ''));
+  });
+  window.addEventListener('unhandledrejection', function(e){
+    var x = e.reason; mostrar('Promesa: ' + (x && x.message ? x.message + ' ' + (x.stack || '') : x));
+  });
+  setTimeout(function(){
+    var c = document.getElementById('cargandoInicial');
+    if(c && !window.__appArranco){
+      c.innerHTML = 'Sigue cargando… (más de 30 segundos)<br><br>';
+      var b = document.createElement('button'); b.textContent = 'Reintentar';
+      b.style.cssText = 'padding:10px 18px;font-size:15px;border-radius:8px;border:none;background:#16233d;color:#fff;';
+      b.onclick = function(){ location.reload(); }; c.appendChild(b);
+    }
+  }, 30000);
+})();
+</script>
+<script src="assets/app.js?v=180"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
