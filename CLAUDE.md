@@ -333,7 +333,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **Contestación solo si "se tiene por contestada" (4-dic, decisión del Lic., 824/2026):** acuerdo del 03-12 tuvo por PRESENTADA la
   contestación y se RESERVÓ acordarla (competencia, Arts. 701/703/704; 3 días a las partes, ese término sí lo puso bien la IA); la IA llenó
   "Contestación recibida" 02-12 -> réplica falsa (Art. 873-B corre con el traslado). `ia_evento_cita_invalida()`: contestacion_recibida exige
-  "por contestada" (o "se tiene a ... dando contestación", 501) y rechaza "se reserva". SQL de borrado del 824 DADO 4-dic. Zip `api/ia_helpers.php`.
+  "por contestada" (o "se tiene a ... dando contestación", 501) y rechaza "se reserva". SQL de borrado del 824 CORRIDO 4-dic. Zip `api/ia_helpers.php` SUBIDO 4-dic.
 - **Supervisor: fecha en la etapa equivocada (4-dic, OK del Lic., caso 824/2026):** la pregunta de "Contestación" preguntó cuándo se
   NOTIFICÓ; la Lic. Lindsay contestó 10-nov (notificación) y quedó como contestación -> réplica falsa "venció hace 10 días". SQL CORRIDO 4-dic
   (etapa borrada; emplazamiento 10-nov se queda). Código: la pregunta debe nombrar su etapa (si no, pregunta fija `supervisor_pregunta_fija()`,
