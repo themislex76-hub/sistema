@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=175`, `sw.js ela-shell-v99`). Manda los 3 archivos.
+  (hoy `app.js?v=176`, `sw.js ela-shell-v100`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -334,7 +334,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (etapa borrada; emplazamiento 10-nov se queda). Código: la pregunta debe nombrar su etapa (si no, pregunta fija `supervisor_pregunta_fija()`,
   log `[pregunta_supervisor_otra_etapa]`); al responder, la fecha solo se aplica si la respuesta no habla de otra etapa
   (`supervisor_respuesta_de_otra_etapa()`) y la IA dice ETAPA_CONFIRMADA SI; si no, `auditoria_ia_rechazo_*` + `[supervisor_respuesta_otra_etapa]`.
-  Zip: `api/ia_helpers.php`, `api/supervisor_pregunta_responder.php`. Pendiente: revisar con SQL las demás preguntas "aplicada".
+  Zip: `api/ia_helpers.php`, `api/supervisor_pregunta_responder.php`. Revisadas las 5 "aplicada": 1296 contestación 18-ago = emplazamiento
+  (SQL de borrado DADO 4-dic); 463 y 26 bien. 463 audiencia preliminar "celebrada" 24-nov (la capturó a mano la Lic. Lindsay el día del acuerdo;
+  agendada 12-ene-2027): SQL CORRIDO 3-dic. Etapas (app.js v=176, OK del Lic.): una fecha de "celebrada" NUEVA no puede ser futura ni anterior
+  a la fecha agendada (alerta y no guarda; solo revisa fechas cambiadas, `data-orig`). Zip app.js + index.html + sw.js v100.
 - **Apartado sin soltarse mientras escribe + un solo "Se liberó" (3-dic, OK del Lic. "solo A y C"; noche 2-dic: 19 apartaron, 1 pagó):**
   casos 5215537028074 (se le liberó MIENTRAS mandaba sus datos) y 5213339470383 (dos "se liberó"). `citas_expirar_pendientes_vencidas()`
   no libera si la persona escribió en los últimos 30 min (`CITAS_GRACIA_ACTIVO_MINUTOS`; el link de MP dura 2 días); "te quedan 10 min"

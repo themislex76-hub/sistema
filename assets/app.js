@@ -9826,7 +9826,7 @@ function modalTabContent(k,p,meta){
           </select></div>` : ''}
         ${esAudiencia ? `<div style="text-align:right;"><label style="font-size:10px; color:var(--gray); display:block;">Fecha agendada</label><input type="date" class="etapa-fecha-programada" data-etapa="${def.key}" value="${programada}" style="padding:6px 8px; border:1px solid var(--brass-dim); border-radius:6px; font-size:12px;"></div>` : ''}
         ${esAudiencia && def.conHora ? `<div style="text-align:right;"><label style="font-size:10px; color:var(--gray); display:block;">Hora agendada</label><input type="time" class="etapa-hora" data-etapa="${def.key}" value="${hora}" style="padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px;"></div>` : ''}
-        <div style="text-align:right;"><label style="font-size:10px; color:var(--gray); display:block;">${esAudiencia?'Fecha en que se celebró':''}</label><input type="date" class="etapa-fecha" data-etapa="${def.key}" value="${val||''}" style="padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px;"></div>
+        <div style="text-align:right;"><label style="font-size:10px; color:var(--gray); display:block;">${esAudiencia?'Fecha en que se celebró':''}</label><input type="date" class="etapa-fecha" data-etapa="${def.key}" data-orig="${val||''}" value="${val||''}" style="padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px;"></div>
         ${(!esAudiencia && def.conHora) ? `<div style="text-align:right;"><label style="font-size:10px; color:var(--gray); display:block;">Hora</label><input type="time" class="etapa-hora" data-etapa="${def.key}" value="${hora}" style="padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px;"></div>` : ''}
       </div>`;
     }).join("")}
@@ -10258,6 +10258,26 @@ function bindModalTabEvents(){
   const saveEtapasBtn = document.getElementById('saveEtapasBtn');
   if(saveEtapasBtn){
     saveEtapasBtn.addEventListener('click', async ()=>{
+      // (4-dic-2026, caso 463/2026, OK del Lic.) Audiencia agendada para el 12-ene-2027 quedó "celebrada" el 24-nov
+      // (el día que se capturó). Una fecha de "celebrada" nueva no puede ser futura ni anterior a la fecha agendada.
+      // Solo se revisan las fechas que se cambiaron ahora, para no trabar el guardado por datos viejos.
+      const _h = new Date(); const hoyEt = `${_h.getFullYear()}-${String(_h.getMonth()+1).padStart(2,'0')}-${String(_h.getDate()).padStart(2,'0')}`;
+      const erroresEt = [];
+      document.querySelectorAll('[data-etapa-row]').forEach(row=>{
+        const inp = row.querySelector('.etapa-fecha');
+        const f = inp ? inp.value : '';
+        if(!f || f === (inp.dataset.orig || '')) return;
+        const def = ETAPAS_DEF.find(d=> d.key === row.dataset.etapaRow);
+        const nombre = def ? def.label : row.dataset.etapaRow;
+        const progInput = row.querySelector('.etapa-fecha-programada');
+        const prog = progInput ? progInput.value : '';
+        if(f > hoyEt){
+          erroresEt.push(`"${nombre}": la fecha ${fmtDate(f)} todavía no llega. Si es una audiencia, ponla en "Fecha agendada"; la de "celebrada" solo se llena cuando ya ocurrió.`);
+        } else if(prog && f < prog){
+          erroresEt.push(`"${nombre}": está agendada para el ${fmtDate(prog)}, pero pusiste que se celebró el ${fmtDate(f)}. La fecha de "celebrada" solo se llena cuando la audiencia ya ocurrió. Si aún no se celebra, deja vacía esa casilla.`);
+        }
+      });
+      if(erroresEt.length){ alert('No se guardó. Revisa:\n\n' + erroresEt.join('\n\n')); return; }
       const etapas = {};
       document.querySelectorAll('[data-etapa-row]').forEach(row=>{
         const key = row.dataset.etapaRow;
