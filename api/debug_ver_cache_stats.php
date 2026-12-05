@@ -46,5 +46,47 @@ echo "=== Resumen de caché de prompts — {$total} llamadas registradas ===\n\n
     . "(entre más cerca de 100%, mejor está funcionando; si sale muy bajo casi\n"
     . "siempre, puede ser que el tráfico esté muy espaciado — más de 1 hora entre\n"
     . "mensajes — o que algo esté rompiendo el caché de nuevo.)\n\n"
+    . ia_cache_stats_por_dia($lineas) . "\n"
     . "=== Últimas 30 llamadas (más reciente al final) ===\n"
     . implode("\n", array_slice($lineas, -30)) . "\n";
+
+/**
+ * (5-dic-2026, OK del Lic.) Gasto por día y por parte (bot / revisión), en
+ * dólares aproximados con el precio de lista por millón de tokens. Las
+ * líneas viejas sin "area=" son del bot (era lo único que escribía aquí).
+ * Lo demás (acuerdos, documentos, términos, auditoría...) NO se anota aquí:
+ * es la diferencia contra el total del día en la consola de Anthropic.
+ */
+function ia_cache_stats_por_dia(array $lineas): string
+{
+    // USD por millón: entrada, salida, caché leída, caché escrita.
+    $precios = [
+        'claude-sonnet-5'   => [2.0, 10.0, 0.20, 4.0],
+        'claude-sonnet-5-5' => [2.0, 10.0, 0.10, 4.0],
+    ];
+    $dias = [];
+    foreach ($lineas as $l) {
+        if (!preg_match('/^(\d{4}-\d{2}-\d{2})T.*?model=([\w.-]*)(?: \| area=(\w+))? \| cache_read=(\d+) \| cache_creation=(\d+) \| input=(\d+) \| output=(\d+)/', $l, $m)) continue;
+        [$_, $dia, $modelo, $area, $cr, $cc, $in, $out] = $m;
+        $area = $area !== '' ? $area : 'bot';
+        $p = $precios[$modelo] ?? $precios['claude-sonnet-5'];
+        if ($area === 'revision') $p[3] = 2.5; // caché de 5 min (1.25x), no de 1 h
+        $usd = ($in * $p[0] + $out * $p[1] + $cr * $p[2] + $cc * $p[3]) / 1e6;
+        $k = "$dia|$area";
+        $dias[$k] = $dias[$k] ?? ['dia' => $dia, 'area' => $area, 'n' => 0, 'tok' => 0, 'usd' => 0.0];
+        $dias[$k]['n']++;
+        $dias[$k]['tok'] += $cr + $cc + $in + $out;
+        $dias[$k]['usd'] += $usd;
+    }
+    ksort($dias);
+    $dias = array_slice($dias, -30);
+    $out = "=== Gasto aproximado por día (USD, precio de lista) ===\n"
+        . str_pad('Fecha', 12) . str_pad('Parte', 10) . str_pad('Llamadas', 10, ' ', STR_PAD_LEFT)
+        . str_pad('Tokens (M)', 12, ' ', STR_PAD_LEFT) . str_pad('USD', 9, ' ', STR_PAD_LEFT) . "\n";
+    foreach ($dias as $d) {
+        $out .= str_pad($d['dia'], 12) . str_pad($d['area'], 10) . str_pad((string)$d['n'], 10, ' ', STR_PAD_LEFT)
+            . str_pad(number_format($d['tok'] / 1e6, 1), 12, ' ', STR_PAD_LEFT)
+            . str_pad(number_format($d['usd'], 2), 9, ' ', STR_PAD_LEFT) . "\n";
+    }
+    return $out . "(La revisión se anota desde el 5-dic. Lo que falte contra la consola de Anthropic = acuerdos, documentos, términos, auditoría y demás.)\n";
+}

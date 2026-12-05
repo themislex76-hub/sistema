@@ -327,6 +327,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **Gasto IA dic (3-dic, consola):** 1-dic USD 21.80, 2-dic 20.71, 3-dic 45.66 (solo 18 h a 8 am CDMX; salto por la lectura de acuerdos/
   promociones viejas que bajaron los robots, de una sola vez, + 1a noche del bot). Límite subido por el Lic. a **USD 1,000/mes** (espacio Default
   sin límite propio). Estimado bot+revisión con horario 7-24: USD 14-17/día (~USD 420-510/mes, +USD 90-180 vs nov). Días normales deben quedar en USD 15-22.
+- **Gasto por día y por parte (5-dic, OK del Lic.):** `api/debug_ver_cache_stats.php` ahora trae tabla por día: bot y revisión (`area=` en
+  `ia_cache_stats.log`, USD aprox. a precio de lista). Lo que falte contra la consola = acuerdos/documentos/términos/auditoría.
+  Documentos leídos: 172 (1-dic), 121 (2), 51 (3), 2 (4) -> ya no son los viejos; 4-dic ~USD 38.
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos

@@ -2614,7 +2614,7 @@ function ia_llamar_claude(array $mensajes, ?string $modelo = null): ?array
     $uso = $data['usage'] ?? [];
     if ($uso) {
         file_put_contents(__DIR__ . '/ia_cache_stats.log', date('c')
-            . " | model=$modelo"
+            . " | model=$modelo | area=bot"
             . " | cache_read=" . (int)($uso['cache_read_input_tokens'] ?? 0)
             . " | cache_creation=" . (int)($uso['cache_creation_input_tokens'] ?? 0)
             . " | input=" . (int)($uso['input_tokens'] ?? 0)
@@ -7627,6 +7627,17 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         return null;
     }
     $data = json_decode($raw, true);
+    // (5-dic, OK del Lic.) Gasto por día y por parte: mismo log que el bot,
+    // con area=revision (ver debug_ver_cache_stats.php).
+    $uso = $data['usage'] ?? [];
+    if ($uso) {
+        @file_put_contents(__DIR__ . '/ia_cache_stats.log', date('c')
+            . ' | model=' . ($payload['model'] ?? '') . ' | area=revision'
+            . ' | cache_read=' . (int)($uso['cache_read_input_tokens'] ?? 0)
+            . ' | cache_creation=' . (int)($uso['cache_creation_input_tokens'] ?? 0)
+            . ' | input=' . (int)($uso['input_tokens'] ?? 0)
+            . ' | output=' . (int)($uso['output_tokens'] ?? 0) . "\n", FILE_APPEND);
+    }
     $texto = '';
     foreach (($data['content'] ?? []) as $bloque) {
         if (($bloque['type'] ?? '') === 'text') $texto .= $bloque['text'];
