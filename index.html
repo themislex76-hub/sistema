@@ -35,8 +35,22 @@
     b.style.cssText = 'padding:10px 18px;font-size:15px;border-radius:8px;border:none;background:#16233d;color:#fff;';
     b.onclick = function(){ location.reload(); };
     d.appendChild(b);
+    d.appendChild(ligaReiniciar());
     r.innerHTML = ''; r.appendChild(d);
   }
+  // (5-dic) "¿No abre? Reiniciar": borra lo guardado en el aparato (api/reiniciar.php).
+  function ligaReiniciar(){
+    var p = document.createElement('div'); p.style.cssText = 'margin-top:18px;font-size:14px;';
+    var a = document.createElement('a'); a.href = 'api/reiniciar.php'; a.textContent = '¿No abre? Reiniciar el sistema en este aparato';
+    a.style.cssText = 'color:#16233d;text-decoration:underline;';
+    p.appendChild(a); return p;
+  }
+  setTimeout(function(){
+    var c = document.getElementById('cargandoInicial');
+    if(c && !window.__appArranco && !document.getElementById('ligaReiniciar')){
+      var l = ligaReiniciar(); l.id = 'ligaReiniciar'; c.appendChild(l);
+    }
+  }, 8000);
   window.__mostrarErrorArranque = mostrar;
   window.addEventListener('error', function(e){
     mostrar((e.message || 'Error') + (e.filename ? ' [' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno + ']' : '') + (e.error && e.error.stack ? ' ' + e.error.stack : ''));
@@ -50,7 +64,7 @@
       c.innerHTML = 'Sigue cargando… (más de 30 segundos)<br><br>';
       var b = document.createElement('button'); b.textContent = 'Reintentar';
       b.style.cssText = 'padding:10px 18px;font-size:15px;border-radius:8px;border:none;background:#16233d;color:#fff;';
-      b.onclick = function(){ location.reload(); }; c.appendChild(b);
+      b.onclick = function(){ location.reload(); }; c.appendChild(b); c.appendChild(ligaReiniciar());
     }
   }, 30000);
 })();

@@ -350,6 +350,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   `[error_fijo:art133_acoso]` (133 XII/XIII = solo acoso sexual; malos tratos = 51-II/IX; discriminación = Art. 3). La herramienta
   `programar_recordatorio_pago` es SOLO para el día del dinero (fuera de 24 h llega la plantilla genérica `despues_de_24_h`).
   Zip `api/ia_helpers.php`. Revisar esas etiquetas ~8-dic.
+- **"Reiniciar" el sistema en un aparato (5-dic, OK del Lic.; la Lic. Lindsay se queda en "Cargando" en iPhone Y Mac, Safari):**
+  `api/reiniciar.php` (en /api/ para que el service worker no la intercepte) borra service worker, cachés y localStorage
+  (+ header Clear-Site-Data) y manda a /sistema/. index.html: liga "¿No abre? Reiniciar..." a los 8 s de "Cargando", a los 30 s y en el
+  aviso rojo. Probado en Chromium. Dato clave: sesiones_log sin intentos en 2 días = ella YA tiene sesión y se atora DESPUÉS
+  (auth_me / refreshBootstrap con ~15 `await` seguidos sin tiempo límite); si el reinicio no basta, proponer tiempo límite + mostrar qué paso se atora.
 - **iPhone de la Lic. Lindsay (4-dic, OK del Lic.):** su iPhone SÍ está registrado (2 suscripciones Apple, 9-nov y 1-dic) y Apple acepta
   los avisos. Arreglo (app.js v=179, style.css v=13, sw.js v103): menú con alto `100dvh` + margen inferior (en iPhone el pie quedaba
   escondido), "Probar notificación" aparece al activar sin reabrir, y en iPhone sin instalar el mensaje explica "Agregar a pantalla de
