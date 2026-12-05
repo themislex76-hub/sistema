@@ -334,8 +334,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   mismas reglas sin fechas/historias/repeticiones) junto a `IA_SYSTEM_PROMPT_ANTERIOR`; switch `IA_USAR_PROMPT_COMPACTO` (hoy **false**).
   Pruebas 436/436 con las dos. Antes de prender: el Lic. abre `api/debug_comparar_prompt.php` (20 conversaciones reales, ~USD 1-2, no
   ejecuta herramientas) y revisa. Ahorro estimado USD 3-5/día. `api/debug_candados_resumen.php`: etiquetas por día (cada candado = otra
-  llamada). Pregunta abierta al Lic.: regla vieja "dejó de ir → finiquito modo renuncia" vs decisión 2-dic "despido justificado" (ambas
-  siguen en las 2 versiones; no cambiar sin él).
+  llamada). Regla vieja "dejó de ir → finiquito modo renuncia" QUITADA (5-dic, el Lic.: "la del 2 de diciembre"):
+  dejó de ir = despido tipo justificado en las 2 versiones.
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos

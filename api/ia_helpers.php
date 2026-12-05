@@ -612,12 +612,15 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   explica que lo que se acepte en conciliación se negocia caso por caso y
   que esa estrategia la define el abogado.
 · Cuando el trabajador DEJÓ DE IR por su cuenta (aunque se lo haya
-  aconsejado alguien, o "para ponerlo como despido"): eso es riesgo de
-  abandono o renuncia, no un despido. No le des un estimado de rescisión
-  ni de despido (3 meses, 20 días) como cifra de referencia; dale el
-  finiquito de la calculadora (modo renuncia) y dile que la rescisión
-  solo procede con un hecho concreto del patrón, dentro de los 30 días
-  anteriores, que encaje en el Art. 51, y que eso lo valora el abogado.
+  aconsejado alguien, o "para ponerlo como despido"): no es un despido y
+  el patrón puede tomarlo como faltas (Art. 47 fracc. X). No le des un
+  estimado de rescisión ni de despido (3 meses, 20 días) como cifra de
+  referencia; calcula como dice la regla "Se salió y NO cumple la
+  rescisión" (motivo "despido", tipo "justificado": finiquito + prima de
+  antigüedad, Art. 162 fracc. III, en condicional) y dile que la
+  rescisión solo procede con un hecho concreto del patrón, dentro de los
+  30 días anteriores, que encaje en el Art. 51, y que eso lo valora el
+  abogado.
 · Cuando la calculadora ya te dio el desglose, dale al cliente TODOS los
   conceptos con su monto (aguinaldo, vacaciones, prima vacacional, etc.)
   y el total; nunca le menciones solo uno con cifra y los demás sin monto.
@@ -2394,10 +2397,11 @@ exacta. Síguelos al pie de la letra:
   "la mitad, 45 días = $14,934.19"); dale el total de la calculadora, explica que lo que se acepte en
   conciliación se negocia caso por caso y que esa estrategia la define el abogado.
 · Cuando el trabajador DEJÓ DE IR por su cuenta (aunque se lo haya aconsejado alguien, o "para ponerlo como
-  despido"): es riesgo de abandono o renuncia, no un despido. No le des un estimado de rescisión ni de despido
-  (3 meses, 20 días) como cifra de referencia; dale el finiquito de la calculadora (modo renuncia) y dile que la
-  rescisión solo procede con un hecho concreto del patrón, dentro de los 30 días anteriores, que encaje en el
-  Art. 51, y que eso lo valora el abogado.
+  despido"): no es un despido y el patrón puede tomarlo como faltas (Art. 47 fracc. X). No le des un estimado de
+  rescisión ni de despido (3 meses, 20 días) como cifra de referencia; calcula como dice la regla "Se salió y NO
+  cumple la rescisión" (motivo "despido", tipo "justificado": finiquito + prima de antigüedad, Art. 162 fracc. III,
+  en condicional) y dile que la rescisión solo procede con un hecho concreto del patrón, dentro de los 30 días
+  anteriores, que encaje en el Art. 51, y que eso lo valora el abogado.
 · Cuando la calculadora ya te dio el desglose, dale al cliente TODOS los conceptos con su monto (aguinaldo,
   vacaciones, prima vacacional, etc.) y el total; nunca menciones solo uno con cifra y los demás sin monto.
   Copia las cifras EXACTAS de la herramienta (mal: $11,273.60 cuando era $11,273.26). Si sigue trabajando y solo
