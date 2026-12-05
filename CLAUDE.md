@@ -361,7 +361,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   con el Lic. Rubén Buerhend se realizó con éxito hoy sábado 5 de diciembre de 2026, a las 4:00 pm, con llamada del 55 7991 3025 a tu número
   ..." y "Hoy <fecha>, a las <hora>, hora de tu asesoría legal telefónica pagada, el Lic. ... te llamó 2 veces ...". Fuera de 24 h van con
   PLANTILLAS de Meta `constancia_asesoria` y `asesoria_no_contesto` (3 variables: fecha larga, hora, teléfono del cliente; texto exacto en
-  `citas_texto_*(..., plantilla=true)`). Zip SUBIDO 5-dic (app.js v=183). **Pendiente: el Lic. las da de alta en Meta y esperar aprobación;** mientras, fuera de 24 h sale
+  `citas_texto_*(..., plantilla=true)`). Zip SUBIDO 5-dic (app.js v=183). Plantillas ENVIADAS a Meta 5-dic (revisar que estén "Activa"); mientras, fuera de 24 h sale
   "no se pudo mandar" (la cita sí queda marcada).
 - **"Espero a enero" con causa de rescisión (5-dic, OK del Lic. "si dale"; vendedor con humillaciones/discriminación por origen y
   sueldo base que le quitan en enero; el bot citó Art. 133 XII/XIII y prometió "recordatorio para enero"):** prompt (2 versiones) +
