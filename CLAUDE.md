@@ -331,7 +331,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   `ia_cache_stats.log`, USD aprox. a precio de lista). Lo que falte contra la consola = acuerdos/documentos/términos/auditoría.
   Documentos leídos: 172 (1-dic), 121 (2), 51 (3), 2 (4) -> ya no son los viejos; 4-dic ~USD 38.
 - **Instrucciones compactas del bot (4/5-dic, OK del Lic. "si dale"):** `IA_SYSTEM_PROMPT_COMPACTO` (101K caracteres vs 134.5K, -25%,
-  mismas reglas sin fechas/historias/repeticiones) junto a `IA_SYSTEM_PROMPT_ANTERIOR`; switch `IA_USAR_PROMPT_COMPACTO` (hoy **false**).
+  mismas reglas sin fechas/historias/repeticiones) junto a `IA_SYSTEM_PROMPT_ANTERIOR`; switch `IA_USAR_PROMPT_COMPACTO` = **true desde 5-dic** (comparación de 20 pláticas: iguales o mejores, 0 errores nuevos; OK del Lic.; regresar = false). Vigilar 3 días revisión diaria y ventas (8/9-dic).
   Pruebas 436/436 con las dos. Antes de prender: el Lic. abre `api/debug_comparar_prompt.php` (20 conversaciones reales, ~USD 1-2, no
   ejecuta herramientas) y revisa. Ahorro estimado USD 3-5/día. `api/debug_candados_resumen.php`: etiquetas por día (cada candado = otra
   llamada). Regla vieja "dejó de ir → finiquito modo renuncia" QUITADA (5-dic, el Lic.: "la del 2 de diciembre"):

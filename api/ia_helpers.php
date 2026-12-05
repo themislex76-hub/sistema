@@ -3123,7 +3123,7 @@ conversación, con seguridad y natural, nunca repetida (insistir se siente pesad
   valor a la llamada pagada.
 TXT;
 
-const IA_USAR_PROMPT_COMPACTO = false;
+const IA_USAR_PROMPT_COMPACTO = true;
 const IA_SYSTEM_PROMPT = IA_USAR_PROMPT_COMPACTO ? IA_SYSTEM_PROMPT_COMPACTO : IA_SYSTEM_PROMPT_ANTERIOR;
 
 const IA_TOOLS = [
