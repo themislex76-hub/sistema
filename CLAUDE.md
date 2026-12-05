@@ -135,7 +135,8 @@ Del 17 al 26-nov se probó Sonnet 5.5 con razonamiento y coincidió con la caíd
   (nocturna 7, mixta 7.5); lo que pase del máximo semanal = jornada diaria x 6 (Arts. 61 y 69) sin pasar del del año (Art. 59): 2026 diurna 48,
   nocturna 42, mixta 45 (criterio del Lic. 4-dic; 2027 diurna 46); las primeras 9 al doble y el resto al triple;
   máximo el último año (Art. 516). Estimado APARTE, nunca sumado a la calculadora. Hora de comida: si solo da su horario, el bot PREGUNTA si tiene
-  comida y de cuánto (nunca la supone; decisión del Lic. 5-dic, caso: las 2 versiones suponían 1 h).
+  comida y de cuánto (nunca la supone; decisión del Lic. 5-dic, caso: las 2 versiones suponían 1 h) y si es DENTRO o FUERA
+  del trabajo: si no puede salir, cuenta como jornada y no se resta (Art. 64 LFT, OK del Lic. 5-dic).
 - Jornada (reforma DOF 01-05-2026) gradual: 2026=48 h y 9 extra; 2027=46/9; 2028=44/10; 2029=42/11;
   2030=40/12. Horas extra Art. 66 (doble) y 68 (triple). El Art. 67 ya no regula horas extra.
 - Juicios solo en CDMX y Edomex regiones Tlalnepantla y Ecatepec (lista de municipios en el prompt;

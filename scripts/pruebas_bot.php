@@ -633,6 +633,7 @@ caso('prompt: "ahorita le confirmo" cuenta como sí y se dan horarios ya', strpo
 caso('prompt: nunca "lo más prudente es que no apartes"', strpos(IA_SYSTEM_PROMPT, 'NUNCA le digas que "lo más prudente es') !== false);
 caso('horas extra: pregunta la hora de comida antes de calcular (5-dic)',
     strpos(IA_SYSTEM_PROMPT, 'pregúntale si tiene hora de comida') !== false
+    && strpos(IA_SYSTEM_PROMPT, 'DENTRO o FUERA del') !== false && strpos(IA_SYSTEM_PROMPT, 'Art. 64 LFT') !== false
     && strpos(json_encode(IA_TOOLS, JSON_UNESCAPED_UNICODE), 'restando 1 hora de comida') === false);
 caso('prompt: caso real => asesoría a más tardar con el estimado', strpos($P, 'a más tardar en el mensaje donde das el estimado') !== false);
 caso('prompt: Art. 74 con 1o. de octubre cada seis años y los lunes', strpos(IA_SYSTEM_PROMPT, '1o. de octubre de cada seis años') !== false && strpos(IA_SYSTEM_PROMPT, 'tercer lunes de noviembre') !== false);

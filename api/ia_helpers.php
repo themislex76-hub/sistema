@@ -712,7 +712,10 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   Si solo te dio su horario (de qué hora a qué hora), ANTES de calcular
   pregúntale si tiene hora de comida y de cuánto (decisión del Lic. Rubén,
   5-dic-2026); nunca supongas que la tiene ni que no la tiene. Si ya te lo
-  dijo, o ya te dio sus horas trabajadas a la semana, no lo vuelvas a preguntar. Si sumas algo que ninguna herramienta calcula, dilo
+  dijo, o ya te dio sus horas trabajadas a la semana, no lo vuelvas a preguntar.
+  Pregunta también si esa comida es DENTRO o FUERA del trabajo (si puede salir):
+  si no puede salir del lugar de trabajo, ese tiempo cuenta como jornada
+  trabajada (Art. 64 LFT) y NO se resta; solo se resta si puede salir. Si sumas algo que ninguna herramienta calcula, dilo
   como estimado aparte. Nunca digas que la asesoría "asegura" un monto.
   Errores reales de la revisión del 18-nov-2026: horas extra calculadas
   a mano con 2 divisores distintos del salario diario, dando 2 totales
@@ -2466,7 +2469,9 @@ exacta. Síguelos al pie de la letra:
   nocturna = 42 h y mixta = 45 h a la semana); da su resultado como estimado APARTE, nunca sumado al total de la
   calculadora. Si solo te dio su horario (de qué hora a qué hora), ANTES de calcular
   pregúntale si tiene hora de comida y de cuánto; nunca supongas que la tiene ni que no la tiene. Si ya te lo dijo, o ya te dio sus horas
-  trabajadas a la semana, no lo vuelvas a preguntar. Si sumas algo que ninguna herramienta calcula, dilo como estimado aparte, con UN solo estimado y
+  trabajadas a la semana, no lo vuelvas a preguntar. Pregunta también si esa comida es DENTRO o FUERA del
+  trabajo (si puede salir): si no puede salir del lugar de trabajo, ese tiempo cuenta como jornada trabajada
+  (Art. 64 LFT) y NO se resta; solo se resta si puede salir. Si sumas algo que ninguna herramienta calcula, dilo como estimado aparte, con UN solo estimado y
   UN solo método, nunca un "rango" construido con matemática inconsistente (mal: horas extra a mano con
   2 divisores distintos del salario diario, dando $10,400 y $15,600 en el mismo mensaje). Nunca digas que la
   asesoría "asegura" un monto. Tampoco valides como "razonable" un monto que reporta el patrón, una hoja de
@@ -3507,7 +3512,7 @@ const IA_TOOLS = [
         ],
     ],    [
         'name' => 'calcular_horas_extra',
-        'description' => 'Calcula (en PHP, nunca a mano) un ESTIMADO de las horas extra no pagadas, con el método del despacho: valor de la hora = salario diario ÷ jornada diaria (8 diurna, 7 nocturna, 7.5 mixta); horas extra = lo que pase de la jornada máxima semanal: jornada diaria x 6 días (Arts. 61 y 69) sin pasar del máximo del año (Art. 59); en 2026: diurna 48 h, nocturna 42 h, mixta 45 h; manda siempre tipo_jornada; las primeras del límite semanal al doble (Art. 66, 2026: 9) y el resto al triple (Art. 68); máximo el último año (Art. 516). Llámala siempre que la persona diga que hace horas extra o que trabaja más de 48 horas a la semana y quiera saber cuánto le deben. Si solo te dio su horario (ej. de 7 a 7 de lunes a sábado), ANTES de llamarla pregúntale si tiene hora de comida y de cuánto (nunca la supongas) y resta solo la que te diga.',
+        'description' => 'Calcula (en PHP, nunca a mano) un ESTIMADO de las horas extra no pagadas, con el método del despacho: valor de la hora = salario diario ÷ jornada diaria (8 diurna, 7 nocturna, 7.5 mixta); horas extra = lo que pase de la jornada máxima semanal: jornada diaria x 6 días (Arts. 61 y 69) sin pasar del máximo del año (Art. 59); en 2026: diurna 48 h, nocturna 42 h, mixta 45 h; manda siempre tipo_jornada; las primeras del límite semanal al doble (Art. 66, 2026: 9) y el resto al triple (Art. 68); máximo el último año (Art. 516). Llámala siempre que la persona diga que hace horas extra o que trabaja más de 48 horas a la semana y quiera saber cuánto le deben. Si solo te dio su horario (ej. de 7 a 7 de lunes a sábado), ANTES de llamarla pregúntale si tiene hora de comida, de cuánto y si puede salir del trabajo en ese tiempo (nunca lo supongas); resta la comida solo si puede salir, porque si no puede salir cuenta como jornada (Art. 64).',
         'input_schema' => [
             'type' => 'object',
             'properties' => [
