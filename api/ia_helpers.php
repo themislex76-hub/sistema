@@ -7627,7 +7627,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         return null;
     }
     $data = json_decode($raw, true);
-    // (5-dic, OK del Lic.) Gasto por día y por parte: mismo log que el bot,
+    // (4-dic, OK del Lic.) Gasto por día y por parte: mismo log que el bot,
     // con area=revision (ver debug_ver_cache_stats.php).
     $uso = $data['usage'] ?? [];
     if ($uso) {

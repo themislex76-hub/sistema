@@ -51,7 +51,7 @@ echo "=== Resumen de caché de prompts — {$total} llamadas registradas ===\n\n
     . implode("\n", array_slice($lineas, -30)) . "\n";
 
 /**
- * (5-dic-2026, OK del Lic.) Gasto por día y por parte (bot / revisión), en
+ * (4-dic-2026, OK del Lic.) Gasto por día y por parte (bot / revisión), en
  * dólares aproximados con el precio de lista por millón de tokens. Las
  * líneas viejas sin "area=" son del bot (era lo único que escribía aquí).
  * Lo demás (acuerdos, documentos, términos, auditoría...) NO se anota aquí:
@@ -88,5 +88,5 @@ function ia_cache_stats_por_dia(array $lineas): string
             . str_pad(number_format($d['tok'] / 1e6, 1), 12, ' ', STR_PAD_LEFT)
             . str_pad(number_format($d['usd'], 2), 9, ' ', STR_PAD_LEFT) . "\n";
     }
-    return $out . "(La revisión se anota desde el 5-dic. Lo que falte contra la consola de Anthropic = acuerdos, documentos, términos, auditoría y demás.)\n";
+    return $out . "(La revisión se anota desde la madrugada del 5-dic. Lo que falte contra la consola de Anthropic = acuerdos, documentos, términos, auditoría y demás.)\n";
 }
