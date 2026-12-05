@@ -165,8 +165,10 @@ prefijo a `ia_es_mensaje_automatico()`.
 
 **Revisión diaria** (`cron_revisar_conversaciones_bot.php`, Ferozo horas 1-5): revisa cada conversación
 contra la LFT y los criterios; desde el 28-nov también marca **ventas perdidas** (`tipo: venta`).
-Panel en Equipo; lista JSON en `api/bot_revisiones_list.php` (el usuario la pega). Acordado bajar a
-muestra (solo hora 1) tras ~2 semanas.
+Panel en Equipo; lista JSON en `api/bot_revisiones_list.php` (el usuario la pega). **Muestra (4-dic, el Lic.: "ok esperamos"):**
+se sigue revisando TODO hasta la medición del 9-dic; si los errores legales están estables o bajando, pasar a 40 AL AZAR por
+día (hoy toma de la más reciente hacia atrás = solo noche/live; hay que cambiar el ORDER BY por RAND()). Ahorro ~USD 3-4/día.
+Gasto real de la revisión: fila `revision` en debug_ver_cache_stats.php desde el 5-dic.
 
 **Ventas 15 días (análisis 1-dic):** apartan/vieron $499 subió de 3-6% (16-26 nov) a 9% (27-28) y 17-23% (29-30) con las reglas de
 cierre; los pagos siguen ~2/día (12 y 13 por semana) y solo pagan ~3 de cada 10 que apartan (antes 5). Errores legales por cada 100
