@@ -59,7 +59,9 @@ if ($cita['telefono'] && (int)$cita['atendida'] === 0) {
             $ok = whatsapp_enviar($t, $texto); $via = 'texto';
         } else {
             $texto = $esNo ? citas_texto_no_contesto($f, $h, $t, null, true) : citas_texto_constancia($f, $h, $t, null, true);
-            $ok = whatsapp_enviar_plantilla($t, $esNo ? CITAS_PLANTILLA_NO_CONTESTO : CITAS_PLANTILLA_CONSTANCIA, citas_parametros_plantilla($f, $h, $t));
+            $ok = $esNo
+                ? whatsapp_enviar_plantilla($t, CITAS_PLANTILLA_NO_CONTESTO, citas_parametros_plantilla($f, $h, $t), CITAS_PLANTILLA_NO_CONTESTO_IDIOMA)
+                : whatsapp_enviar_plantilla($t, CITAS_PLANTILLA_CONSTANCIA, citas_parametros_plantilla($f, $h, $t));
             $via = 'plantilla';
         }
     } catch (\Throwable $e) { $ok = false; }

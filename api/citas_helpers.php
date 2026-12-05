@@ -71,6 +71,8 @@ const CITAS_PREFIJO_CONSTANCIA = 'Tu asesoría legal telefónica de máximo 1 ho
 const CITAS_FRASE_NO_CONTESTO = 'hora de tu asesoría legal telefónica pagada, el Lic. Rubén Buerhend te llamó 2 veces';
 const CITAS_PLANTILLA_CONSTANCIA = 'constancia_asesoria';
 const CITAS_PLANTILLA_NO_CONTESTO = 'asesoria_no_contesto';
+// En Meta quedó dada de alta como "English" (5-dic) y no se puede cambiar: el texto SÍ es en español.
+const CITAS_PLANTILLA_NO_CONTESTO_IDIOMA = 'en';
 
 /** "viernes 5 de diciembre de 2026". */
 function citas_fecha_larga(string $fecha): string
