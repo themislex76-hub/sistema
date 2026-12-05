@@ -33,7 +33,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
-  expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) DADA 5-dic (correrla ANTES de subir). Siguiente libre: 084.**
+  expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. Siguiente libre: 084.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (445 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -349,7 +349,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   le llega al cliente "Tu asesoría telefónica se realizó hoy a la hora acordada del 55 7991 3025 a tu número ..." (`citas_texto_constancia()`,
   log `[constancia_asesoria]`; fuera de 24 h WhatsApp no deja y avisa); (C) botón "📄 Evidencia" en la cita y en el prospecto:
   `api/cita_evidencia.php?id= | ?operacion= | ?telefono=` = PDF (dompdf; sin él, HTML para imprimir) con operación, servicio, teléfonos,
-  atendida/constancia y la plática completa con hora. Migración 083. app.js v=181, sw v105.
+  atendida/constancia y la plática completa con hora. Migración 083 corrida y zip SUBIDO 5-dic (app.js v=181, sw v105). Probar con la siguiente asesoría atendida.
 - **"Espero a enero" con causa de rescisión (5-dic, OK del Lic. "si dale"; vendedor con humillaciones/discriminación por origen y
   sueldo base que le quitan en enero; el bot citó Art. 133 XII/XIII y prometió "recordatorio para enero"):** prompt (2 versiones) +
   `ia_candado_conversacion_5dic()`: `[espera_con_rescision]` (quiere esperar semanas/meses + causa Art. 51 sin "30 días" -> avisar
