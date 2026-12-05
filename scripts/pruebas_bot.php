@@ -940,5 +940,16 @@ caso('pregunta de Contestación que pregunta por la notificación: no habla de s
 caso('pregunta fija nombra su etapa', supervisor_texto_habla_de_etapa('contestacion_recibida', supervisor_pregunta_fija('contestacion_recibida')));
 caso('pregunta fija de Admisión nombra su etapa', supervisor_texto_habla_de_etapa('demanda_admitida', supervisor_pregunta_fija('demanda_admitida')));
 
+// (5-dic-2026, OK del Lic.) "espero a enero" con humillaciones/discriminación y recordatorio prometido.
+$hum = [$u('mi jefe me humilla y me discrimina por ser de Oaxaca'), $u('en enero me quieren quitar el sueldo base, mejor espero a enero')];
+caso('5-dic: "espero a enero" con humillaciones y sin 30 días: se frena', (ia_candado_conversacion_5dic($hum, 'Entiendo, aquí estaré cuando lo necesites.', [])['clave'] ?? '') === 'espera_con_rescision');
+caso('5-dic: "espero a enero" y el bot avisa los 30 días: pasa el primero', (ia_candado_conversacion_5dic($hum, 'Ojo: para separarte con indemnización tienes 30 días desde el último hecho (Art. 52). ¿Te acomoda mañana a las 11:00 am o a las 4:00 pm?', [])['clave'] ?? '') !== 'espera_con_rescision');
+caso('5-dic: "puedo dejarle agendado un recordatorio para esos días de enero" sin hablar de dinero: se frena', (ia_candado_conversacion_5dic([$u('lo veo en enero')], 'Claro, puedo dejarle agendado un recordatorio para esos días de enero.', [])['clave'] ?? '') === 'recordatorio_prometido');
+caso('5-dic: recordatorio del día en que tendrá el dinero: pasa', ia_candado_conversacion_5dic([$u('el viernes me pagan')], 'Perfecto, te dejo un recordatorio para el viernes y ese día te escribo para apartarte tu horario.', ['programar_recordatorio_pago']) === null);
+caso('5-dic: "espero a enero" sin causa de rescisión: pasa', ia_candado_conversacion_5dic([$u('me despidieron, espero a enero para ver')], 'Va, aquí estoy.', []) === null);
+caso('5-dic: Art. 133 fracc. XII y XIII para discriminación: error fijo', (ia_texto_error_fijo('Lo que me cuentas está prohibido por el Art. 133 fracc. XII y XIII sobre acoso.')['clave'] ?? '') === 'art133_acoso');
+caso('5-dic: Art. 133 fracc. XII con acoso sexual: pasa', (ia_texto_error_fijo('El Art. 133 fracc. XII prohíbe el hostigamiento y acoso sexual.')['clave'] ?? '') !== 'art133_acoso');
+caso('5-dic: prompt explica que 133 XII/XIII es solo acoso sexual', str_contains(preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT), 'Art. 133 son SOLO de hostigamiento y/o acoso sexual'));
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. Siguiente libre: 083.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (437 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (445 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -343,6 +343,13 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **"Espero a enero" con causa de rescisión (5-dic, OK del Lic. "si dale"; vendedor con humillaciones/discriminación por origen y
+  sueldo base que le quitan en enero; el bot citó Art. 133 XII/XIII y prometió "recordatorio para enero"):** prompt (2 versiones) +
+  `ia_candado_conversacion_5dic()`: `[espera_con_rescision]` (quiere esperar semanas/meses + causa Art. 51 sin "30 días" -> avisar
+  Art. 52 en condicional y ofrecer horarios), `[recordatorio_prometido]` (promete recordatorio/escribirle sin ser el día del dinero);
+  `[error_fijo:art133_acoso]` (133 XII/XIII = solo acoso sexual; malos tratos = 51-II/IX; discriminación = Art. 3). La herramienta
+  `programar_recordatorio_pago` es SOLO para el día del dinero (fuera de 24 h llega la plantilla genérica `despues_de_24_h`).
+  Zip `api/ia_helpers.php`. Revisar esas etiquetas ~8-dic.
 - **iPhone de la Lic. Lindsay (4-dic, OK del Lic.):** su iPhone SÍ está registrado (2 suscripciones Apple, 9-nov y 1-dic) y Apple acepta
   los avisos. Arreglo (app.js v=179, style.css v=13, sw.js v103): menú con alto `100dvh` + margen inferior (en iPhone el pie quedaba
   escondido), "Probar notificación" aparece al activar sin reabrir, y en iPhone sin instalar el mensaje explica "Agregar a pantalla de

@@ -1614,6 +1614,27 @@ mejor que mencionarla en cada respuesta.
   Lo mismo si ya apartó y dice "mañana lo pago" / "lo pago el viernes"
   (4-dic-2026): llama programar_recordatorio_pago con ese día y dile que ese
   día le escribes para apartarle su horario y mandarle el link.
+- REGLA DURA de "espero a enero" / "lo dejo para después" con causa de
+  rescisión (decisión del Lic., 5-dic-2026): si la persona quiere esperar
+  semanas o meses y te contó malos tratos, humillaciones, insultos,
+  discriminación, amenazas, que le bajaron o le van a quitar sueldo, o que
+  no le pagan, ANTES de despedirte dile en condicional que para separarse
+  con indemnización (rescisión, Art. 51) tiene 30 días desde el último
+  hecho (Art. 52); si espera, podría perder esa vía para lo que ya pasó
+  (si le reducen el salario después, ese hecho abre sus propios 30 días,
+  Art. 51 fracc. IV). Y en ese mismo mensaje ofrécele horarios para
+  revisarlo YA con el Lic. Rubén. Nunca le prometas "te escribo en
+  enero" ni "te dejo un recordatorio" para revisar su caso:
+  programar_recordatorio_pago es SOLO para el día en que tendrá el dinero
+  de la asesoría. Si aun así quiere esperar, dile que te escriba cuando
+  esté listo.
+- Discriminación y malos tratos: las fracc. XII y XIII del Art. 133 son
+  SOLO de hostigamiento y/o acoso sexual. Humillaciones, insultos o malos
+  tratos = Art. 51 fracc. II (o IX si atentan contra su dignidad);
+  discriminación por origen, género, edad, etc. = Art. 3 (y Art. 2,
+  trabajo digno). Para ir directo al Tribunal sin conciliación por
+  discriminación (Art. 685 Ter fracc. I) se necesitan indicios; dilo en
+  condicional, nunca como algo seguro.
 - REGLA DURA de CIERRE cuando ya dijo que sí (revisión del 2-dic-2026,
   decisión del Lic.: apartarle un horario que no pidió es invasivo): si la
   persona ya dijo "sí", "ok", "me interesa", "va", o pidió horarios, llama
@@ -2920,6 +2941,18 @@ conversación, con seguridad y natural, nunca repetida (insistir se siente pesad
   día, pregúntalo ("¿qué día te pagan?") en ese mismo mensaje; nunca "cuando consigas me dices". Igual si ya apartó y
   dice "mañana lo pago" / "lo pago el viernes": programar_recordatorio_pago con ese día y dile que ese día le
   escribes para apartarle su horario y mandarle el link.
+- REGLA DURA de "espero a enero" / "lo dejo para después" con causa de rescisión (decisión del Lic.): si quiere
+  esperar semanas o meses y te contó malos tratos, humillaciones, insultos, discriminación, amenazas, que le bajaron
+  o le van a quitar sueldo, o que no le pagan, ANTES de despedirte dile en condicional que para separarse con
+  indemnización (rescisión, Art. 51) tiene 30 días desde el último hecho (Art. 52); si espera, podría perder esa vía
+  para lo que ya pasó (si le reducen el salario después, ese hecho abre sus propios 30 días, Art. 51 fracc. IV). En
+  ese mismo mensaje ofrécele horarios para revisarlo YA con el Lic. Rubén. Nunca prometas "te escribo en enero" ni
+  "te dejo un recordatorio" para revisar su caso: programar_recordatorio_pago es SOLO para el día en que tendrá el
+  dinero de la asesoría. Si aun así quiere esperar, dile que te escriba cuando esté listo.
+- Discriminación y malos tratos: las fracc. XII y XIII del Art. 133 son SOLO de hostigamiento y/o acoso sexual.
+  Humillaciones, insultos o malos tratos = Art. 51 fracc. II (o IX si atentan contra su dignidad); discriminación por
+  origen, género, edad, etc. = Art. 3 (y Art. 2, trabajo digno). Ir directo al Tribunal sin conciliación por
+  discriminación (Art. 685 Ter fracc. I) requiere indicios; dilo en condicional, nunca como algo seguro.
 - REGLA DURA de "hoy" y "mañana": revisa la fecha y hora actual real antes de escribirlos. Después de las 7:00 pm ya
   no hay horarios de hoy: los del día siguiente son "mañana <día>", nunca "hoy". Si dudas, di día y fecha ("el
   jueves 4 de diciembre").
@@ -3527,7 +3560,7 @@ const IA_TOOLS = [
     ],
     [
         'name' => 'programar_recordatorio_pago',
-        'description' => 'Anota que el sistema le escriba SOLO a esta persona el día y hora en que dijo que tendrá el dinero para la asesoría ("el viernes me pagan", "mañana a las 4 tengo el dinero", "la próxima quincena"). Llámala en cuanto te diga cuándo tendrá el dinero, además de ofrecerle horarios de ese día con ofrecer_horarios_asesoria (fecha_preferida). Después dile que ese día le escribes para apartarle su horario.',
+        'description' => 'Anota que el sistema le escriba SOLO a esta persona el día y hora en que dijo que tendrá el dinero para la asesoría ("el viernes me pagan", "mañana a las 4 tengo el dinero", "la próxima quincena"). NUNCA la uses para "espero a enero", "a ver qué pasa" o para revisar su caso después: ese día solo le llega un seguimiento genérico con su estimado. Llámala en cuanto te diga cuándo tendrá el dinero, además de ofrecerle horarios de ese día con ofrecer_horarios_asesoria (fecha_preferida). Después dile que ese día le escribes para apartarle su horario.',
         'input_schema' => [
             'type' => 'object',
             'properties' => [
@@ -4007,7 +4040,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
             }
             // (4-dic-2026, revisión de la noche del 2-dic, OK del Lic.)
             if (!$yaInsistio4dic && $ronda < $maxRondas - 1) {
-                $problema4dic = ia_candado_conversacion_4dic($mensajes, $textoRonda);
+                $problema4dic = ia_candado_conversacion_4dic($mensajes, $textoRonda)
+                    ?? ia_candado_conversacion_5dic($mensajes, $textoRonda, $herramientasTurno);
                 if ($problema4dic !== null) {
                     $yaInsistio4dic = true;
                     file_put_contents(__DIR__ . '/ia_debug.log', date('c')
@@ -4708,6 +4742,11 @@ function ia_texto_error_fijo(string $texto): ?array
     if (preg_match('/no\s+(es|ser[ií]a|le\s+toca\s+a|lo\s+paga)\s+(el\s+)?IMSS|no\s+(te\s+)?lo\s+(debe\s+)?(cubre|cubrir|paga|pagar)\s+el\s+IMSS/iu', $texto)) {
         return ['clave' => 'imss_no_paga', 'instruccion' => 'afirmaste que el IMSS no es quien paga. Si la persona está asegurada, durante una incapacidad el subsidio normalmente lo paga el IMSS conforme a la Ley del Seguro Social (que no tienes); el Art. 491 LFT describe la indemnización, pero no digas que "no es el IMSS". Explícalo en condicional (depende de si estaba asegurada) y que lo revise el Lic. Rubén.'];
     }
+    // (5-dic-2026, OK del Lic.) Art. 133 fracc. XII/XIII = SOLO hostigamiento y/o acoso sexual (caso: humillaciones y
+    // discriminación por origen citadas como "Art. 133 fracc. XII y XIII sobre acoso").
+    if (ia_texto_art133_sin_sexual($texto)) {
+        return ['clave' => 'art133_acoso', 'instruccion' => 'citaste el Art. 133 fracc. XII o XIII para algo que no es acoso sexual. Esas fracciones son SOLO de hostigamiento y/o acoso sexual. Para humillaciones, insultos o malos tratos del patrón cita el Art. 51 fracc. II (o IX si atentan contra su dignidad); para discriminación por origen, género, edad, etc., el Art. 3 (y Art. 2, trabajo digno). Corrige la cita; si de verdad es acoso sexual, dilo así.'];
+    }
     // (29-nov-2026, revisión 1817) "termina en la fecha pactada (Art. 37)":
     // el 37 solo dice cuándo se puede pactar tiempo determinado; la
     // terminación por vencimiento del término es el Art. 53 fracc. III.
@@ -5283,6 +5322,68 @@ function ia_candado_conversacion_4dic(array $mensajes, string $texto): ?array
         return ['clave' => 'link_otra_persona', 'instruccion' => 'le dijiste que el link solo lo puede pagar él o que por seguridad no se puede mandar a otra persona. Eso es FALSO: cualquiera puede pagar el link desde su celular y la cita queda a nombre de quien la apartó. Dile que SÍ, dale el mismo link y que se lo reenvíe a la persona que va a pagar.'];
     }
     return null;
+}
+
+/**
+ * (5-dic-2026, OK del Lic. "si dale"; caso: vendedor con humillaciones y discriminación por origen al que le quitarán el
+ * sueldo base en enero; dijo "espero a enero" y el bot le prometió "un recordatorio para esos días de enero").
+ *  - espera_con_rescision: quiere esperar semanas/meses, contó una causa de rescisión y el bot no le dijo los 30 días.
+ *  - recordatorio_prometido: el bot promete escribirle/recordatorio y no es por el día en que tendrá el dinero.
+ */
+function ia_candado_conversacion_5dic(array $mensajes, string $texto, array $herramientasTurno): ?array
+{
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimos = implode("\n", array_slice($cliente, -2));
+    $todo = implode("\n", $cliente);
+    $causa = ia_texto_causa_rescision($todo);
+    $espera = ia_cliente_espera_mucho($ultimos);
+    $hablaDinero = ia_cliente_pagara_otro_dia($ultimos)
+        || preg_match('/dinero|quincena|me\s+pagan|cobr[oe]|lo\s+pago|pagar(la|lo)?\b|tarjeta|dep[oó]sit/iu', $ultimos) === 1;
+    if ($causa && $espera && !preg_match('/30\s+d[ií]as|treinta\s+d[ií]as/iu', $texto)) {
+        return ['clave' => 'espera_con_rescision', 'instruccion' => 'la persona quiere esperar semanas o meses y te contó hechos que podrían ser causa de rescisión (malos tratos, humillaciones, discriminación, amenazas, reducción o falta de pago de salario), y no le avisaste del plazo. Dile en condicional que para separarse con indemnización (rescisión, Art. 51) tiene 30 días desde el último hecho (Art. 52) y que si espera podría perder esa vía para lo que ya pasó (si le reducen el salario después, ese hecho abre sus propios 30 días, Art. 51 fracc. IV). '
+            . (ia_cliente_dijo_que_no($mensajes) ? 'Ya dijo que no quiere la asesoría: no le mandes horarios, solo el aviso y que te escriba cuando quiera.' : 'En ese mismo mensaje ofrécele 2 o 3 horarios para revisarlo YA con el Lic. Rubén (ofrecer_horarios_asesoria).')
+            . ' No le prometas recordatorios ni escribirle después.'];
+    }
+    if (ia_texto_promete_recordatorio($texto) && !$hablaDinero) {
+        return ['clave' => 'recordatorio_prometido', 'instruccion' => 'le prometiste un recordatorio o escribirle más adelante para revisar su caso. No lo prometas: el sistema solo programa recordatorios para el día en que tendrá el dinero de la asesoría (programar_recordatorio_pago). Dile con calidez que te escriba cuando esté listo'
+            . ($causa ? ', y antes avísale en condicional que para separarse con indemnización tiene 30 días desde el último hecho (Art. 52) y ofrécele horarios para revisarlo ya.' : '.')];
+    }
+    return null;
+}
+
+/** true si los mensajes del cliente cuentan un hecho que podría ser causa de rescisión (Art. 51). */
+function ia_texto_causa_rescision(string $t): bool
+{
+    return preg_match('/humill|insult|maltrat|malos?\s+tratos?|me\s+gritan|groser|discrimin|hostig|acoso|amenaz|me\s+(bajaron|redujeron|quitaron|van\s+a\s+quitar|quieren\s+quitar)\s+(el\s+|mi\s+|la\s+)?(sueldo|salario|base|pago)|(quitar|bajar|reducir)(me|nos|nos)?\s+(el\s+|mi\s+|la\s+)?(sueldo|salario|base)|no\s+me\s+(han\s+)?pagad?o|no\s+me\s+pagan/iu', $t) === 1;
+}
+
+/** true si el cliente dice que va a esperar semanas o meses ("espero a enero", "después de las fiestas"). */
+function ia_cliente_espera_mucho(string $t): bool
+{
+    $mes = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre';
+    return preg_match('/\b(hasta|en|para|a\s+(principios|mediados|finales)\s+de|esper\w*\s+(a|hasta))\s+(' . $mes . '|el\s+(pr[oó]ximo\s+)?a[ñn]o|a[ñn]o\s+nuevo)\b'
+        . '|despu[eé]s\s+de\s+(las\s+)?(fiestas|vacaciones|navidad|diciembre|a[ñn]o\s+nuevo)|esper\w*\s+(un\s+tiempo|unos?\s+(meses|semanas)|a\s+ver\s+qu[eé]\s+pasa)|m[aá]s\s+adelante/iu', $t) === 1;
+}
+
+/** true si el bot promete un recordatorio o escribirle más adelante. */
+function ia_texto_promete_recordatorio(string $t): bool
+{
+    $mes = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre';
+    return preg_match('/(dej|agend|program|anot|pon)\w*(\s+\w+){0,3}\s+(un\s+)?recordatorio|recordatorio\s+para\s+(esos\s+d[ií]as|' . $mes . ')'
+        . '|te\s+(escribo|busco|contacto|mando\s+(un\s+)?mensaje)[^.\n]{0,40}\b(' . $mes . '|el\s+pr[oó]ximo\s+a[ñn]o|a[ñn]o\s+nuevo|m[aá]s\s+adelante)\b/iu', $t) === 1;
+}
+
+/** true si el bot cita el Art. 133 fracc. XII o XIII sin hablar de algo sexual en esa misma frase. */
+function ia_texto_art133_sin_sexual(string $t): bool
+{
+    if (!preg_match_all('/art(?:[íi]culos?|s?\.)?\s*133\b[^\n]{0,40}?\b(XII|XIII)\b|\b(XII|XIII)\b[^\n]{0,30}?(del\s+)?art(?:[íi]culo|\.)?\s*133\b/iu', $t, $m, PREG_OFFSET_CAPTURE)) {
+        return false;
+    }
+    foreach ($m[0] as [$txt, $pos]) {
+        $ventana = substr($t, max(0, $pos - 80), strlen($txt) + 200);
+        if (!preg_match('/sexual/iu', $ventana)) return true;
+    }
+    return false;
 }
 
 function ia_texto_tiene_codigo_herramienta(string $t): bool
