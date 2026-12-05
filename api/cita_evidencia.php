@@ -62,9 +62,13 @@ $filas = [
     'Fecha y hora del pago' => $dt($cita['pagado_en'] ?? null),
     'Servicio contratado' => $servicio,
     'Cliente' => trim(($cita['nombre_cliente'] ?? '') . ' — tel. ' . citas_telefono_legible($tel), ' —'),
-    'Abogado que dio la asesoría' => trim(($cita['abogado_nombre'] ?? 'Lic. Rubén Buerhend') . ' — tel. ' . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)),
+    // Siempre el Lic.: usuarios.nombre puede ser "Administrador" (5-dic, evidencia del contracargo 190880267359).
+    'Abogado que dio la asesoría' => 'Lic. Rubén Buerhend — tel. ' . citas_telefono_legible(CITAS_TELEFONO_ABOGADO),
     'Fecha y hora acordadas' => citas_formatear_fecha_hora((string)$cita['fecha'], (string)$cita['hora_inicio']),
-    'Estado de la cita' => $estadoTxt,
+    // El webhook cancela la cita cuando llega el contracargo: no es que no se diera.
+    'Estado de la cita' => ($cita['estado'] === 'cancelada' && !empty($cita['pagado_en']))
+        ? 'Pagada el ' . $dt($cita['pagado_en']) . ' (el sistema la canceló después, al recibir el contracargo)'
+        : $estadoTxt,
     'Resultado de la llamada' => !empty($cita['no_contesto_en'])
         ? 'El cliente NO contestó 2 llamadas a la hora acordada (registrado el ' . $dt($cita['no_contesto_en']) . ')'
         : (!empty($cita['atendida']) ? ('Asesoría realizada' . (!empty($cita['atendida_en']) ? ' (registrado el ' . $dt($cita['atendida_en']) . ')' : '')) : 'Sin registrar'),
@@ -96,7 +100,8 @@ foreach ($filas as $k => $v) {
 $chat = '';
 foreach ($mensajes as $m) {
     $quien = $m['direccion'] === 'entrante' ? 'Cliente (' . citas_telefono_legible($tel) . ')' : 'Expertos Laborales';
-    $texto = trim((string)$m['texto']) !== '' ? nl2br($h($m['texto'])) : '<i>(mensaje sin texto: imagen, audio o archivo)</i>';
+    $texto = trim((string)$m['texto']) !== '' ? nl2br($h($m['texto']))
+        : ($m['direccion'] === 'entrante' ? '<i>(el cliente envió una imagen, audio o archivo)</i>' : '<i>(archivo enviado por el despacho)</i>');
     $clase = $m['direccion'] === 'entrante' ? 'in' : 'out';
     $chat .= '<div class="msg ' . $clase . '"><div class="meta">' . $h($dt($m['creado_en'])) . ' · ' . $h($quien) . '</div>' . $texto . '</div>';
 }
