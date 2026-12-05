@@ -76,7 +76,67 @@ function citas_texto_constancia(string $fechaCita, string $telefonoCliente, ?str
         $cuando = 'el ' . CITAS_DIA_SEMANA_ES[(int)$f->format('N')] . ' ' . $f->format('j') . ' de ' . CITAS_MES_ES[(int)$f->format('n')];
     }
     return CITAS_PREFIJO_CONSTANCIA . " {$cuando} a la hora acordada del " . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)
-        . ' a tu número ' . citas_telefono_legible($telefonoCliente) . '. Gracias por tu confianza.';
+        . ' a tu número ' . citas_telefono_legible($telefonoCliente) . '. Gracias por tu confianza.'
+        . "\n\n¿Nos confirmas que recibiste tu asesoría? Responde SÍ o NO.";
+}
+
+/** "hoy" o "el viernes 27 de noviembre". */
+function citas_cuando_texto(string $fechaCita, ?string $hoy = null): string
+{
+    $hoy = $hoy ?? date('Y-m-d');
+    if ($fechaCita === $hoy) return 'hoy';
+    $f = new DateTimeImmutable($fechaCita);
+    return 'el ' . CITAS_DIA_SEMANA_ES[(int)$f->format('N')] . ' ' . $f->format('j') . ' de ' . CITAS_MES_ES[(int)$f->format('n')];
+}
+
+// (5-dic-2026, decisión del Lic.: "puerta cerrada") El cliente no contestó las 2 llamadas.
+const CITAS_PREFIJO_NO_CONTESTO = 'a la hora acordada, el Lic. Rubén Buerhend te llamó 2 veces';
+function citas_texto_no_contesto(string $fechaCita, string $telefonoCliente, ?string $hoy = null): string
+{
+    $cuando = citas_cuando_texto($fechaCita, $hoy);
+    $cuando = mb_strtoupper(mb_substr($cuando, 0, 1)) . mb_substr($cuando, 1);
+    return "{$cuando} " . CITAS_PREFIJO_NO_CONTESTO . ' del ' . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)
+        . ' a tu número ' . citas_telefono_legible($telefonoCliente) . ' y no fue posible contactarte.'
+        . ' Como se indicó al confirmar tu pago, en ese caso no aplica devolución ni reprogramación.';
+}
+
+/**
+ * Respuesta del cliente a "¿Nos confirmas que recibiste tu asesoría? Responde SÍ o NO".
+ * 'no' si dice que no / que no le llamaron / que se cortó; 'si' si confirma claro; null si no es claro
+ * (entonces lo contesta el bot normal). El "no" se revisa primero: "sí, pero no me llamaron" = no.
+ */
+function citas_clasificar_respuesta_constancia(string $texto): ?string
+{
+    $t = mb_strtolower(trim($texto));
+    if ($t === '') return null;
+    if (preg_match('/^\W*(no+|nop|nel)\W*$/u', $t)
+        || preg_match('/\bno\s+(me\s+|nos\s+)?(llam|marc|recib|contest|habl|entr|lleg|realiz|hub|dio|dier)/u', $t)
+        || preg_match('/\bnunca\s+(me\s+)?(llam|marc|recib|habl)|\bse\s+cort|\bni\s+me\s+llam|\bnadie\s+me\s+(llam|marc)|\bfalso\b|\bmentira/u', $t)
+        || preg_match('/^\W*no[\s,.!]/u', $t)) {
+        return 'no';
+    }
+    if (preg_match('/^\W*(s[ií]+|sip|claro|confirmo|correcto|as[ií]\s+es|afirmativo|efectivamente)\b/u', $t)
+        || preg_match('/\b(s[ií]\s+la\s+recib|ya\s+la\s+recib|la\s+recib[ií]|s[ií]\s+me\s+llam|ya\s+me\s+llam)/u', $t)) {
+        return 'si';
+    }
+    return null;
+}
+
+/**
+ * Cita de este teléfono que espera respuesta: constancia o "no contestó" enviado en las últimas 72 h
+ * y sin respuesta guardada. Devuelve la fila o null.
+ */
+function citas_esperando_respuesta_constancia(PDO $pdo, string $telefono): ?array
+{
+    $st = $pdo->prepare(
+        "SELECT id, telefono, fecha, no_contesto_en, constancia_enviada_en FROM citas_asesoria
+         WHERE telefono = :t AND constancia_enviada_en IS NOT NULL AND constancia_respuesta IS NULL
+           AND constancia_enviada_en >= :desde
+         ORDER BY constancia_enviada_en DESC LIMIT 1"
+    );
+    $st->execute([':t' => $telefono, ':desde' => date('Y-m-d H:i:s', time() - 72 * 3600)]);
+    $r = $st->fetch();
+    return $r ?: null;
 }
 
 function citas_formatear_fecha_hora(string $fecha, string $horaInicio): string

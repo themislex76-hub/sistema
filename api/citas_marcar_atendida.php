@@ -16,6 +16,8 @@ require_csrf();
 $in = json_input();
 $id = (int)($in['id'] ?? 0);
 if ($id <= 0) fail('Falta el id de la cita.', 400);
+// (5-dic-2026) 'atendida' (la llamada se dio) o 'no_contesto' (2 llamadas sin respuesta).
+$resultado = ($in['resultado'] ?? 'atendida') === 'no_contesto' ? 'no_contesto' : 'atendida';
 
 $pdo = db();
 $stmt = $pdo->prepare('SELECT id, usuario_id, estado, telefono, fecha, atendida FROM citas_asesoria WHERE id = :id');
@@ -38,14 +40,17 @@ if ($cita['estado'] !== 'confirmada') {
     fail('Esta cita todavía no está pagada (estado: ' . $cita['estado'] . ') -- no se puede marcar como atendida. Si el horario ya no debe seguir ocupado, cancélala en vez de marcarla como atendida.', 409);
 }
 
-$upd = $pdo->prepare('UPDATE citas_asesoria SET atendida = 1, atendida_en = NOW() WHERE id = :id');
+$upd = $pdo->prepare('UPDATE citas_asesoria SET atendida = 1, atendida_en = NOW()'
+    . ($resultado === 'no_contesto' ? ', no_contesto_en = NOW()' : '') . ' WHERE id = :id');
 $upd->execute([':id' => $id]);
 
 // (5-dic-2026, decisión del Lic., contracargo 190880267359) Constancia por WhatsApp al cliente: queda por
 // escrito que la llamada se dio, del número del Lic. al suyo. Solo una vez por cita.
 $constancia = 'no_aplica';
 if ($cita['telefono'] && (int)$cita['atendida'] === 0) {
-    $texto = citas_texto_constancia((string)$cita['fecha'], (string)$cita['telefono']);
+    $texto = $resultado === 'no_contesto'
+        ? citas_texto_no_contesto((string)$cita['fecha'], (string)$cita['telefono'])
+        : citas_texto_constancia((string)$cita['fecha'], (string)$cita['telefono']);
     $ok = false;
     try { $ok = whatsapp_enviar((string)$cita['telefono'], $texto); } catch (\Throwable $e) { $ok = false; }
     if ($ok) {
@@ -57,7 +62,7 @@ if ($cita['telefono'] && (int)$cita['atendida'] === 0) {
         // Lo más común: pasaron más de 24 h desde el último mensaje del cliente (WhatsApp no deja escribirle libre).
         $constancia = 'no_enviada';
     }
-    file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [constancia_asesoria] cita=$id tel={$cita['telefono']} resultado=$constancia\n", FILE_APPEND);
+    file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [constancia_asesoria] cita=$id tel={$cita['telefono']} tipo=$resultado resultado=$constancia\n", FILE_APPEND);
 }
 
 // Bug real detectado en producción: al marcar la cita como atendida, el

@@ -7312,6 +7312,7 @@ function citasPanelHTML(forzar){
         </div>
         <div style="flex-shrink:0; font-size:12px; color:var(--gray); text-align:right;">${c.tiene_link_pago ? `$${c.monto.toFixed(0)} MXN` : 'sin link de pago'}</div>
         ${c.estado === 'confirmada' ? `<button class="btn secondary cita-atendida-btn" data-cita-id="${c.id}" style="flex-shrink:0; font-size:11px; padding:6px 10px;">Marcar atendida</button>` : ''}
+        ${c.estado === 'confirmada' ? `<button class="btn secondary cita-nocontesto-btn" data-cita-id="${c.id}" title="Le marcaste 2 veces y no contestó" style="flex-shrink:0; font-size:11px; padding:6px 10px;">No contestó</button>` : ''}
         ${c.estado === 'confirmada' ? `<a class="btn secondary" href="api/cita_evidencia.php?id=${c.id}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="PDF para una reclamación o contracargo de Mercado Pago" style="flex-shrink:0; font-size:11px; padding:6px 10px; text-decoration:none;">📄 Evidencia</a>` : ''}
         <button class="btn secondary cita-cancelar-btn" data-cita-id="${c.id}" style="flex-shrink:0; font-size:11px; padding:6px 10px; color:var(--red); border-color:var(--red);">Cancelar</button>
       </div>`;}).join("") : '<div class="empty">Sin asesorías agendadas por ahora.</div>'}
@@ -8695,6 +8696,25 @@ function bindViewBody(){
         renderViewBody();
       }catch(err){
         alert('No se pudo marcar: ' + err.message);
+        el.disabled = false;
+      }
+    });
+  });
+  document.querySelectorAll('.cita-nocontesto-btn').forEach(el=>{
+    el.addEventListener('click', async (e)=>{
+      e.stopPropagation();
+      const id = parseInt(el.dataset.citaId);
+      if(!confirm('¿Le marcaste 2 veces a la hora acordada y no contestó?\n\nAl cliente le llega por WhatsApp: "... el Lic. Rubén Buerhend te llamó 2 veces del 55 7991 3025 a tu número ... y no fue posible contactarte. Como se indicó al confirmar tu pago, en ese caso no aplica devolución ni reprogramación."\n\nToma captura del registro de llamadas de tu celular: es tu mejor prueba.')) return;
+      el.disabled = true;
+      try{
+        const r = await api('POST', 'citas_marcar_atendida.php', {id, resultado:'no_contesto'});
+        if(r && r.constancia === 'no_enviada'){
+          alert('Quedó registrado que no contestó, pero WhatsApp no dejó mandarle el aviso (probablemente pasaron más de 24 h desde su último mensaje).');
+        }
+        await loadCitas();
+        renderViewBody();
+      }catch(err){
+        alert('No se pudo registrar: ' + err.message);
         el.disabled = false;
       }
     });

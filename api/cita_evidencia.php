@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/citas_helpers.php';
+require_once __DIR__ . '/mercadopago_helpers.php';
 
 // (5-dic-2026, decisión del Lic., contracargo 190880267359) "Evidencia para contracargo":
 // un PDF con todo lo que demuestra que la asesoría se contrató y se dio: operación de
@@ -64,9 +65,29 @@ $filas = [
     'Abogado que dio la asesoría' => trim(($cita['abogado_nombre'] ?? 'Lic. Rubén Buerhend') . ' — tel. ' . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)),
     'Fecha y hora acordadas' => citas_formatear_fecha_hora((string)$cita['fecha'], (string)$cita['hora_inicio']),
     'Estado de la cita' => $estadoTxt,
-    'Marcada como atendida' => !empty($cita['atendida']) ? ('Sí' . (!empty($cita['atendida_en']) ? ', el ' . $dt($cita['atendida_en']) : '')) : 'No',
-    'Constancia enviada al cliente por WhatsApp' => !empty($cita['constancia_enviada_en']) ? $dt($cita['constancia_enviada_en']) : '—',
+    'Resultado de la llamada' => !empty($cita['no_contesto_en'])
+        ? 'El cliente NO contestó 2 llamadas a la hora acordada (registrado el ' . $dt($cita['no_contesto_en']) . ')'
+        : (!empty($cita['atendida']) ? ('Asesoría realizada' . (!empty($cita['atendida_en']) ? ' (registrado el ' . $dt($cita['atendida_en']) . ')' : '')) : 'Sin registrar'),
+    'Aviso enviado al cliente por WhatsApp' => !empty($cita['constancia_enviada_en']) ? $dt($cita['constancia_enviada_en']) : '—',
+    'Respuesta del cliente al aviso' => !empty($cita['constancia_respuesta'])
+        ? (['si' => 'Confirmó que SÍ recibió la asesoría', 'no' => 'Dijo que NO', 'mensaje' => 'Respondió'][$cita['constancia_respuesta']] ?? $cita['constancia_respuesta'])
+          . ' — ' . $dt($cita['constancia_respuesta_en'] ?? null) . ': "' . ($cita['constancia_respuesta_texto'] ?? '') . '"'
+        : '—',
 ];
+
+// (5-dic-2026, decisión del Lic.) Quién pagó según Mercado Pago: si coincide con el cliente, se cae el "yo no fui".
+$pago = !empty($cita['mp_payment_id']) ? mercadopago_obtener_pago((string)$cita['mp_payment_id']) : null;
+if ($pago) {
+    $titular = trim((string)($pago['card']['cardholder']['name'] ?? ''));
+    $pagador = trim(((string)($pago['payer']['first_name'] ?? '')) . ' ' . ((string)($pago['payer']['last_name'] ?? '')));
+    $tarjeta = trim(((string)($pago['payment_method_id'] ?? '')) . (!empty($pago['card']['last_four_digits']) ? ' terminación ' . $pago['card']['last_four_digits'] : ''));
+    $filas['Titular de la tarjeta (Mercado Pago)'] = $titular !== '' ? $titular : '—';
+    if ($pagador !== '') $filas['Nombre del pagador (Mercado Pago)'] = $pagador;
+    if (!empty($pago['payer']['email'])) $filas['Correo del pagador (Mercado Pago)'] = (string)$pago['payer']['email'];
+    if ($tarjeta !== '') $filas['Medio de pago'] = $tarjeta;
+    $filas['Estado del pago en Mercado Pago'] = trim(((string)($pago['status'] ?? '')) . ' ' . ((string)($pago['status_detail'] ?? '')));
+    if (!empty($pago['date_approved'])) $filas['Pago aprobado (Mercado Pago)'] = $dt((string)$pago['date_approved']);
+}
 
 $tabla = '';
 foreach ($filas as $k => $v) {

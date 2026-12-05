@@ -26,14 +26,14 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=181`, `style.css?v=13`, `sw.js ela-shell-v105`). Manda los 3 archivos.
+  (hoy `app.js?v=182`, `style.css?v=13`, `sw.js ela-shell-v106`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
-  expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. Siguiente libre: 084.**
+  expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) DADA 5-dic (correrla ANTES de subir). Siguiente libre: 085.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (445 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -350,6 +350,13 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   log `[constancia_asesoria]`; fuera de 24 h WhatsApp no deja y avisa); (C) botón "📄 Evidencia" en la cita y en el prospecto:
   `api/cita_evidencia.php?id= | ?operacion= | ?telefono=` = PDF (dompdf; sin él, HTML para imprimir) con operación, servicio, teléfonos,
   atendida/constancia y la plática completa con hora. Migración 083 corrida y zip SUBIDO 5-dic (app.js v=181, sw v105). Probar con la siguiente asesoría atendida.
+  **2a parte (5-dic, OK del Lic. "puerta cerrada"):** la constancia termina con "¿Nos confirmas que recibiste tu asesoría? Responde SÍ o NO"
+  (un solo mensaje). Respuesta (72 h, `whatsapp_procesar.php` + `citas_clasificar_respuesta_constancia()`): SÍ = se guarda y se agradece;
+  NO / "no me llamaron" / "se cortó" = mensaje fijo, bot pausado y push "🚨 Dice que NO recibió su asesoría"; dudoso ("ok", "gracias") = bot normal.
+  Botón "No contestó": "...te llamó 2 veces del 55 7991 3025 a tu número ... y no fue posible contactarte. Como se indicó al confirmar tu
+  pago, en ese caso no aplica devolución ni reprogramación." Cualquier respuesta a ese aviso = bot pausado + push (el bot no promete nada).
+  El PDF agrega titular de la tarjeta, pagador y correo según MP (`mercadopago_obtener_pago()`), resultado y respuesta. Log `[constancia_respuesta]`.
+  Al marcar "No contestó", el Lic. debe guardar captura del registro de llamadas (el sistema no sabe si marcó).
 - **"Espero a enero" con causa de rescisión (5-dic, OK del Lic. "si dale"; vendedor con humillaciones/discriminación por origen y
   sueldo base que le quitan en enero; el bot citó Art. 133 XII/XIII y prometió "recordatorio para enero"):** prompt (2 versiones) +
   `ia_candado_conversacion_5dic()`: `[espera_con_rescision]` (quiere esperar semanas/meses + causa Art. 51 sin "30 días" -> avisar

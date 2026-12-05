@@ -11,6 +11,7 @@ require_once __DIR__ . '/whatsapp_helpers.php';
 require_once __DIR__ . '/ia_helpers.php';
 require_once __DIR__ . '/prospectos_helpers.php';
 require_once __DIR__ . '/push_helpers.php';
+require_once __DIR__ . '/citas_helpers.php';
 require_once __DIR__ . '/soporte_tecnico_helpers.php';
 
 // Protege contra un número que abuse del bot (spam, pruebas, troleo) y
@@ -522,6 +523,44 @@ function procesar_mensaje_entrante(PDO $pdo, array $msg, ?string $nombrePerfil):
             ], true);
             if (!$prospecto) {
                 push_notificar_prospecto($pdo, null, 'Conversación atorada — contactar directo', mb_strimwidth($texto, 0, 140, '…'), '/sistema/?abrir=' . urlencode($telefono));
+            }
+            return;
+        }
+    }
+
+    // (5-dic-2026, decisión del Lic., contracargos) Respuesta a la constancia de la asesoría
+    // ("¿Nos confirmas que recibiste tu asesoría? Responde SÍ o NO") o al aviso de "no contestó".
+    // SÍ: se guarda (prueba para Mercado Pago) y se agradece. NO: se guarda, mensaje fijo, bot pausado y
+    // aviso al abogado para que él lo resuelva antes de que vaya a su banco. Tras "no contestó" (puerta
+    // cerrada) cualquier respuesta pasa al abogado: el bot no promete devolución ni reprogramación.
+    $citaConst = citas_esperando_respuesta_constancia($pdo, $telefono);
+    if ($citaConst) {
+        $esNoContesto = !empty($citaConst['no_contesto_en']);
+        $resp = $esNoContesto ? 'mensaje' : citas_clasificar_respuesta_constancia($texto);
+        if ($resp !== null) {
+            $pdo->prepare('UPDATE citas_asesoria SET constancia_respuesta = :r, constancia_respuesta_en = NOW(), constancia_respuesta_texto = :x WHERE id = :id')
+                ->execute([':r' => $resp, ':x' => mb_substr($texto, 0, 500), ':id' => $citaConst['id']]);
+            file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                . " | [constancia_respuesta] cita={$citaConst['id']} tel=$telefono resp=$resp | texto=\"" . mb_strimwidth($texto, 0, 120, '…') . "\"\n", FILE_APPEND);
+            if ($resp === 'si') {
+                $msg = '¡Gracias por confirmarlo! 🙏 Aquí estamos para lo que necesites.';
+            } else {
+                $msg = $resp === 'no'
+                    ? 'Gracias por avisarnos. El Lic. Rubén Buerhend lo revisa y se comunica contigo por este mismo medio. 🙏'
+                    : 'Recibimos tu mensaje. El Lic. Rubén Buerhend lo revisa y te contesta por este mismo medio. 🙏';
+            }
+            whatsapp_enviar($telefono, $msg);
+            $pdo->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'ia')")
+                ->execute([':t' => $telefono, ':texto' => $msg]);
+            if ($resp !== 'si') {
+                $motivo = $resp === 'no'
+                    ? 'URGENTE: dijo que NO recibió su asesoría (cita ' . $citaConst['id'] . '). Bot pausado: llámale y resuélvelo antes de que reclame a su banco.'
+                    : 'Escribió después del aviso de "no contestó" (cita ' . $citaConst['id'] . '). Bot pausado: contéstale tú.';
+                $resumen = $motivo . ' Mensaje: "' . mb_strimwidth($texto, 0, 150, '…') . '"';
+                guardar_prospecto($pdo, $telefono, $nombrePerfil, ['tipo' => 'reclamo', 'estado' => '', 'nombre' => '', 'resumen' => $resumen], true, true);
+                push_notificar_prospecto($pdo, null,
+                    $resp === 'no' ? '🚨 Dice que NO recibió su asesoría' : 'Respondió al aviso de "no contestó"',
+                    $telefono . ' — "' . mb_strimwidth($texto, 0, 120, '…') . '"', '/sistema/?abrir=' . urlencode($telefono));
             }
             return;
         }
