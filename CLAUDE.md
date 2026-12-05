@@ -359,7 +359,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Zip `api/ia_helpers.php`. Revisar esas etiquetas ~8-dic.
 - **"Reiniciar" el sistema en un aparato (5-dic, OK del Lic.; la Lic. Lindsay se queda en "Cargando" en iPhone Y Mac, Safari):**
   `api/reiniciar.php` (en /api/ para que el service worker no la intercepte) borra service worker, cachés y localStorage
-  (+ header Clear-Site-Data) y manda a /sistema/. index.html: liga "¿No abre? Reiniciar..." a los 8 s de "Cargando", a los 30 s y en el
+  (+ header Clear-Site-Data) y manda a /sistema/. index.html: liga "Reiniciar" SOLO al minuto de "Cargando" (decisión del Lic. 5-dic: a los 8 s era muy pronto) y en el
   aviso rojo. Probado en Chromium. Dato clave: sesiones_log sin intentos en 2 días = ella YA tiene sesión y se atora DESPUÉS
   (auth_me / refreshBootstrap con ~15 `await` seguidos sin tiempo límite); si el reinicio no basta, proponer tiempo límite + mostrar qué paso se atora.
 - **iPhone de la Lic. Lindsay (4-dic, OK del Lic.):** su iPhone SÍ está registrado (2 suscripciones Apple, 9-nov y 1-dic) y Apple acepta
