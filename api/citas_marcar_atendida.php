@@ -20,7 +20,7 @@ if ($id <= 0) fail('Falta el id de la cita.', 400);
 $resultado = ($in['resultado'] ?? 'atendida') === 'no_contesto' ? 'no_contesto' : 'atendida';
 
 $pdo = db();
-$stmt = $pdo->prepare('SELECT id, usuario_id, estado, telefono, fecha, atendida FROM citas_asesoria WHERE id = :id');
+$stmt = $pdo->prepare('SELECT id, usuario_id, estado, telefono, fecha, hora_inicio, atendida FROM citas_asesoria WHERE id = :id');
 $stmt->execute([':id' => $id]);
 $cita = $stmt->fetch();
 if (!$cita) fail('Cita no encontrada.', 404);
@@ -48,21 +48,31 @@ $upd->execute([':id' => $id]);
 // escrito que la llamada se dio, del número del Lic. al suyo. Solo una vez por cita.
 $constancia = 'no_aplica';
 if ($cita['telefono'] && (int)$cita['atendida'] === 0) {
-    $texto = $resultado === 'no_contesto'
-        ? citas_texto_no_contesto((string)$cita['fecha'], (string)$cita['telefono'])
-        : citas_texto_constancia((string)$cita['fecha'], (string)$cita['telefono']);
-    $ok = false;
-    try { $ok = whatsapp_enviar((string)$cita['telefono'], $texto); } catch (\Throwable $e) { $ok = false; }
+    // (5-dic-2026, detalle del Lic.: "¿y si pagó hace más de 24 horas?") Fuera de las 24 h WhatsApp no deja mandar
+    // texto libre (Meta lo acepta pero NO llega): entonces va la plantilla aprobada con el mismo texto.
+    $f = (string)$cita['fecha']; $h = (string)$cita['hora_inicio']; $t = (string)$cita['telefono'];
+    $esNo = $resultado === 'no_contesto';
+    $ok = false; $via = '';
+    try {
+        if (whatsapp_dentro_ventana_24h($pdo, $t)) {
+            $texto = $esNo ? citas_texto_no_contesto($f, $h, $t) : citas_texto_constancia($f, $h, $t);
+            $ok = whatsapp_enviar($t, $texto); $via = 'texto';
+        } else {
+            $texto = $esNo ? citas_texto_no_contesto($f, $h, $t, null, true) : citas_texto_constancia($f, $h, $t, null, true);
+            $ok = whatsapp_enviar_plantilla($t, $esNo ? CITAS_PLANTILLA_NO_CONTESTO : CITAS_PLANTILLA_CONSTANCIA, citas_parametros_plantilla($f, $h, $t));
+            $via = 'plantilla';
+        }
+    } catch (\Throwable $e) { $ok = false; }
     if ($ok) {
         $pdo->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'humano')")
-            ->execute([':t' => $cita['telefono'], ':texto' => $texto]);
+            ->execute([':t' => $t, ':texto' => $texto]);
         $pdo->prepare('UPDATE citas_asesoria SET constancia_enviada_en = NOW() WHERE id = :id')->execute([':id' => $id]);
         $constancia = 'enviada';
     } else {
-        // Lo más común: pasaron más de 24 h desde el último mensaje del cliente (WhatsApp no deja escribirle libre).
+        // Plantilla aún no aprobada en Meta, o falla de WhatsApp.
         $constancia = 'no_enviada';
     }
-    file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [constancia_asesoria] cita=$id tel={$cita['telefono']} tipo=$resultado resultado=$constancia\n", FILE_APPEND);
+    file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [constancia_asesoria] cita=$id tel={$cita['telefono']} tipo=$resultado via=$via resultado=$constancia\n", FILE_APPEND);
 }
 
 // Bug real detectado en producción: al marcar la cita como atendida, el

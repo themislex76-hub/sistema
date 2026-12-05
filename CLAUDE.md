@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=182`, `style.css?v=13`, `sw.js ela-shell-v106`). Manda los 3 archivos.
+  (hoy `app.js?v=183`, `style.css?v=13`, `sw.js ela-shell-v107`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -357,6 +357,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   pago, en ese caso no aplica devolución ni reprogramación." Cualquier respuesta a ese aviso = bot pausado + push (el bot no promete nada).
   El PDF agrega titular de la tarjeta, pagador y correo según MP (`mercadopago_obtener_pago()`), resultado y respuesta. Log `[constancia_respuesta]`.
   Al marcar "No contestó", el Lic. debe guardar captura del registro de llamadas (el sistema no sabe si marcó).
+  **Texto final (5-dic, Lic.: "mensaje completo, que no haya lugar a dudas" + "con éxito"):** "Tu asesoría legal telefónica de máximo 1 hora
+  con el Lic. Rubén Buerhend se realizó con éxito hoy sábado 5 de diciembre de 2026, a las 4:00 pm, con llamada del 55 7991 3025 a tu número
+  ..." y "Hoy <fecha>, a las <hora>, hora de tu asesoría legal telefónica pagada, el Lic. ... te llamó 2 veces ...". Fuera de 24 h van con
+  PLANTILLAS de Meta `constancia_asesoria` y `asesoria_no_contesto` (3 variables: fecha larga, hora, teléfono del cliente; texto exacto en
+  `citas_texto_*(..., plantilla=true)`). **Pendiente: el Lic. las da de alta en Meta y esperar aprobación;** mientras, fuera de 24 h sale
+  "no se pudo mandar" (la cita sí queda marcada).
 - **"Espero a enero" con causa de rescisión (5-dic, OK del Lic. "si dale"; vendedor con humillaciones/discriminación por origen y
   sueldo base que le quitan en enero; el bot citó Art. 133 XII/XIII y prometió "recordatorio para enero"):** prompt (2 versiones) +
   `ia_candado_conversacion_5dic()`: `[espera_con_rescision]` (quiere esperar semanas/meses + causa Art. 51 sin "30 días" -> avisar

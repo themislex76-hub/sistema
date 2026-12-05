@@ -8685,12 +8685,12 @@ function bindViewBody(){
     el.addEventListener('click', async (e)=>{
       e.stopPropagation();
       const id = parseInt(el.dataset.citaId);
-      if(!confirm('¿La llamada sí se realizó?\n\nAl marcarla, al cliente le llega por WhatsApp: "Tu asesoría telefónica se realizó hoy a la hora acordada del 55 7991 3025 a tu número...". Queda como prueba ante Mercado Pago.')) return;
+      if(!confirm('¿La llamada sí se realizó?\n\nAl marcarla, al cliente le llega por WhatsApp: "Tu asesoría legal telefónica de máximo 1 hora con el Lic. Rubén Buerhend se realizó con éxito hoy (fecha), a las (hora), con llamada del 55 7991 3025 a tu número ... ¿Nos confirmas que recibiste tu asesoría? Responde SÍ o NO". Queda como prueba ante Mercado Pago.')) return;
       el.disabled = true;
       try{
         const r = await api('POST', 'citas_marcar_atendida.php', {id});
         if(r && r.constancia === 'no_enviada'){
-          alert('Quedó marcada como atendida, pero WhatsApp no dejó mandarle la constancia (probablemente pasaron más de 24 h desde su último mensaje). Si quieres, escríbele tú directo.');
+          alert('Quedó marcada como atendida, pero WhatsApp no dejó mandarle el mensaje. Si pasaron más de 24 h desde su último mensaje, falta que Meta apruebe la plantilla (constancia_asesoria / asesoria_no_contesto). Mándale captura de esto a Claude.');
         }
         await loadCitas();
         renderViewBody();
@@ -8704,12 +8704,12 @@ function bindViewBody(){
     el.addEventListener('click', async (e)=>{
       e.stopPropagation();
       const id = parseInt(el.dataset.citaId);
-      if(!confirm('¿Le marcaste 2 veces a la hora acordada y no contestó?\n\nAl cliente le llega por WhatsApp: "... el Lic. Rubén Buerhend te llamó 2 veces del 55 7991 3025 a tu número ... y no fue posible contactarte. Como se indicó al confirmar tu pago, en ese caso no aplica devolución ni reprogramación."\n\nToma captura del registro de llamadas de tu celular: es tu mejor prueba.')) return;
+      if(!confirm('¿Le marcaste 2 veces a la hora acordada y no contestó?\n\nAl cliente le llega por WhatsApp: "Hoy (fecha), a las (hora), hora de tu asesoría legal telefónica pagada, el Lic. Rubén Buerhend te llamó 2 veces del 55 7991 3025 a tu número ... y no fue posible contactarte. Como se indicó al confirmar tu pago, en ese caso no aplica devolución ni reprogramación."\n\nToma captura del registro de llamadas de tu celular: es tu mejor prueba.')) return;
       el.disabled = true;
       try{
         const r = await api('POST', 'citas_marcar_atendida.php', {id, resultado:'no_contesto'});
         if(r && r.constancia === 'no_enviada'){
-          alert('Quedó registrado que no contestó, pero WhatsApp no dejó mandarle el aviso (probablemente pasaron más de 24 h desde su último mensaje).');
+          alert('Quedó registrado que no contestó, pero WhatsApp no dejó mandarle el mensaje. Si pasaron más de 24 h desde su último mensaje, falta que Meta apruebe la plantilla (constancia_asesoria / asesoria_no_contesto). Mándale captura de esto a Claude.');
         }
         await loadCitas();
         renderViewBody();

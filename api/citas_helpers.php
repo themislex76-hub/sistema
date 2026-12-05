@@ -38,7 +38,6 @@ function citas_formatear_hora(string $horaInicio): string
 // (5-dic-2026, decisión del Lic., contracargo de la operación 190880267359) Datos del servicio para que en
 // Mercado Pago quede identificado qué se contrató, cuándo y entre qué números fue la llamada.
 const CITAS_TELEFONO_ABOGADO = '5579913025';
-const CITAS_PREFIJO_CONSTANCIA = 'Tu asesoría telefónica se realizó';
 
 /** Últimos 10 dígitos de un teléfono (5215554768417 -> 5554768417). */
 function citas_telefono_10(string $tel): string
@@ -65,38 +64,44 @@ function citas_descripcion_servicio(string $fecha, string $horaInicio, string $t
         . ' — llamada del ' . CITAS_TELEFONO_ABOGADO . ' al ' . citas_telefono_10($telefonoCliente);
 }
 
-/** Mensaje de constancia al cliente al marcar la cita como atendida (texto del Lic., 5-dic-2026). */
-function citas_texto_constancia(string $fechaCita, string $telefonoCliente, ?string $hoy = null): string
+// (5-dic-2026, decisión del Lic.: "el mensaje completo con toda la información, que no haya lugar a dudas")
+// Constancia y "no contestó" con fecha completa (con año) y hora de la cita. Dentro de las 24 h de WhatsApp
+// va como texto libre ("hoy viernes ..."); fuera, con plantilla de Meta (mismo texto, "el viernes ...").
+const CITAS_PREFIJO_CONSTANCIA = 'Tu asesoría legal telefónica de máximo 1 hora con el Lic. Rubén Buerhend se realizó con éxito';
+const CITAS_FRASE_NO_CONTESTO = 'hora de tu asesoría legal telefónica pagada, el Lic. Rubén Buerhend te llamó 2 veces';
+const CITAS_PLANTILLA_CONSTANCIA = 'constancia_asesoria';
+const CITAS_PLANTILLA_NO_CONTESTO = 'asesoria_no_contesto';
+
+/** "viernes 5 de diciembre de 2026". */
+function citas_fecha_larga(string $fecha): string
 {
-    $hoy = $hoy ?? date('Y-m-d');
-    if ($fechaCita === $hoy) {
-        $cuando = 'hoy';
-    } else {
-        $f = new DateTimeImmutable($fechaCita);
-        $cuando = 'el ' . CITAS_DIA_SEMANA_ES[(int)$f->format('N')] . ' ' . $f->format('j') . ' de ' . CITAS_MES_ES[(int)$f->format('n')];
-    }
-    return CITAS_PREFIJO_CONSTANCIA . " {$cuando} a la hora acordada del " . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)
-        . ' a tu número ' . citas_telefono_legible($telefonoCliente) . '. Gracias por tu confianza.'
+    $f = new DateTimeImmutable($fecha);
+    return CITAS_DIA_SEMANA_ES[(int)$f->format('N')] . ' ' . $f->format('j') . ' de ' . CITAS_MES_ES[(int)$f->format('n')] . ' de ' . $f->format('Y');
+}
+
+/** Parámetros de las 2 plantillas: [fecha larga, hora, teléfono del cliente]. */
+function citas_parametros_plantilla(string $fechaCita, string $horaInicio, string $telefonoCliente): array
+{
+    return [citas_fecha_larga($fechaCita), citas_formatear_hora(substr($horaInicio, 0, 5)), citas_telefono_legible($telefonoCliente)];
+}
+
+/** Constancia al marcar atendida. $plantilla=true da el texto tal como lo manda la plantilla de Meta. */
+function citas_texto_constancia(string $fechaCita, string $horaInicio, string $telefonoCliente, ?string $hoy = null, bool $plantilla = false): string
+{
+    [$fechaL, $hora, $tel] = citas_parametros_plantilla($fechaCita, $horaInicio, $telefonoCliente);
+    $cuando = (!$plantilla && $fechaCita === ($hoy ?? date('Y-m-d'))) ? 'hoy' : 'el';
+    return CITAS_PREFIJO_CONSTANCIA . " {$cuando} {$fechaL}, a las {$hora}, con llamada del " . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)
+        . " a tu número {$tel}. Gracias por tu confianza."
         . "\n\n¿Nos confirmas que recibiste tu asesoría? Responde SÍ o NO.";
 }
 
-/** "hoy" o "el viernes 27 de noviembre". */
-function citas_cuando_texto(string $fechaCita, ?string $hoy = null): string
+/** Aviso de "no contestó" (puerta cerrada). */
+function citas_texto_no_contesto(string $fechaCita, string $horaInicio, string $telefonoCliente, ?string $hoy = null, bool $plantilla = false): string
 {
-    $hoy = $hoy ?? date('Y-m-d');
-    if ($fechaCita === $hoy) return 'hoy';
-    $f = new DateTimeImmutable($fechaCita);
-    return 'el ' . CITAS_DIA_SEMANA_ES[(int)$f->format('N')] . ' ' . $f->format('j') . ' de ' . CITAS_MES_ES[(int)$f->format('n')];
-}
-
-// (5-dic-2026, decisión del Lic.: "puerta cerrada") El cliente no contestó las 2 llamadas.
-const CITAS_PREFIJO_NO_CONTESTO = 'a la hora acordada, el Lic. Rubén Buerhend te llamó 2 veces';
-function citas_texto_no_contesto(string $fechaCita, string $telefonoCliente, ?string $hoy = null): string
-{
-    $cuando = citas_cuando_texto($fechaCita, $hoy);
-    $cuando = mb_strtoupper(mb_substr($cuando, 0, 1)) . mb_substr($cuando, 1);
-    return "{$cuando} " . CITAS_PREFIJO_NO_CONTESTO . ' del ' . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)
-        . ' a tu número ' . citas_telefono_legible($telefonoCliente) . ' y no fue posible contactarte.'
+    [$fechaL, $hora, $tel] = citas_parametros_plantilla($fechaCita, $horaInicio, $telefonoCliente);
+    $inicio = $plantilla ? 'Te informamos que el' : ($fechaCita === ($hoy ?? date('Y-m-d')) ? 'Hoy' : 'El');
+    return "{$inicio} {$fechaL}, a las {$hora}, " . CITAS_FRASE_NO_CONTESTO . ' del ' . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)
+        . " a tu número {$tel} y no fue posible contactarte."
         . ' Como se indicó al confirmar tu pago, en ese caso no aplica devolución ni reprogramación.';
 }
 
