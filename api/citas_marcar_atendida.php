@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/citas_helpers.php';
+require_once __DIR__ . '/whatsapp_helpers.php';
 
 // El abogado (o el Administrador) marca una asesoría como atendida una vez
 // que ya dio la llamada — es lo que la saca de "Próximas asesorías
@@ -16,7 +18,7 @@ $id = (int)($in['id'] ?? 0);
 if ($id <= 0) fail('Falta el id de la cita.', 400);
 
 $pdo = db();
-$stmt = $pdo->prepare('SELECT id, usuario_id, estado, telefono FROM citas_asesoria WHERE id = :id');
+$stmt = $pdo->prepare('SELECT id, usuario_id, estado, telefono, fecha, atendida FROM citas_asesoria WHERE id = :id');
 $stmt->execute([':id' => $id]);
 $cita = $stmt->fetch();
 if (!$cita) fail('Cita no encontrada.', 404);
@@ -36,8 +38,27 @@ if ($cita['estado'] !== 'confirmada') {
     fail('Esta cita todavía no está pagada (estado: ' . $cita['estado'] . ') -- no se puede marcar como atendida. Si el horario ya no debe seguir ocupado, cancélala en vez de marcarla como atendida.', 409);
 }
 
-$upd = $pdo->prepare('UPDATE citas_asesoria SET atendida = 1 WHERE id = :id');
+$upd = $pdo->prepare('UPDATE citas_asesoria SET atendida = 1, atendida_en = NOW() WHERE id = :id');
 $upd->execute([':id' => $id]);
+
+// (5-dic-2026, decisión del Lic., contracargo 190880267359) Constancia por WhatsApp al cliente: queda por
+// escrito que la llamada se dio, del número del Lic. al suyo. Solo una vez por cita.
+$constancia = 'no_aplica';
+if ($cita['telefono'] && (int)$cita['atendida'] === 0) {
+    $texto = citas_texto_constancia((string)$cita['fecha'], (string)$cita['telefono']);
+    $ok = false;
+    try { $ok = whatsapp_enviar((string)$cita['telefono'], $texto); } catch (\Throwable $e) { $ok = false; }
+    if ($ok) {
+        $pdo->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'humano')")
+            ->execute([':t' => $cita['telefono'], ':texto' => $texto]);
+        $pdo->prepare('UPDATE citas_asesoria SET constancia_enviada_en = NOW() WHERE id = :id')->execute([':id' => $id]);
+        $constancia = 'enviada';
+    } else {
+        // Lo más común: pasaron más de 24 h desde el último mensaje del cliente (WhatsApp no deja escribirle libre).
+        $constancia = 'no_enviada';
+    }
+    file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [constancia_asesoria] cita=$id tel={$cita['telefono']} resultado=$constancia\n", FILE_APPEND);
+}
 
 // Bug real detectado en producción: al marcar la cita como atendida, el
 // prospecto se quedaba con pausado_bot=1 para siempre -- la llamada ya se
@@ -49,4 +70,4 @@ if ($cita['telefono']) {
     $pdo->prepare('UPDATE prospectos SET pausado_bot = 0 WHERE telefono = :t')->execute([':t' => $cita['telefono']]);
 }
 
-respond(['ok' => true]);
+respond(['ok' => true, 'constancia' => $constancia]);

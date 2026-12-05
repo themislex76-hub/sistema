@@ -26,14 +26,14 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=180`, `style.css?v=13`, `sw.js ela-shell-v104`). Manda los 3 archivos.
+  (hoy `app.js?v=181`, `style.css?v=13`, `sw.js ela-shell-v105`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
-  expediente_pendientes) corrida 3-dic. Siguiente libre: 083.**
+  expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) DADA 5-dic (correrla ANTES de subir). Siguiente libre: 084.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (445 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -343,6 +343,13 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Contracargos de Mercado Pago (5-dic, decisión del Lic.; contracargo 190880267359, cita 1258, MP quitó los $499 como "pago de deuda"):**
+  (A) el título del pago en MP dice "Asesoría legal telefónica de máximo 1 hora con Lic. Rubén Buerhend el vie 27-nov-2026 a las 4:00 pm —
+  llamada del 5579913025 al <cliente>" (`citas_descripcion_servicio()`); (B) sin horas de inicio/fin: al "Marcar atendida" (con confirmación)
+  le llega al cliente "Tu asesoría telefónica se realizó hoy a la hora acordada del 55 7991 3025 a tu número ..." (`citas_texto_constancia()`,
+  log `[constancia_asesoria]`; fuera de 24 h WhatsApp no deja y avisa); (C) botón "📄 Evidencia" en la cita y en el prospecto:
+  `api/cita_evidencia.php?id= | ?operacion= | ?telefono=` = PDF (dompdf; sin él, HTML para imprimir) con operación, servicio, teléfonos,
+  atendida/constancia y la plática completa con hora. Migración 083. app.js v=181, sw v105.
 - **"Espero a enero" con causa de rescisión (5-dic, OK del Lic. "si dale"; vendedor con humillaciones/discriminación por origen y
   sueldo base que le quitan en enero; el bot citó Art. 133 XII/XIII y prometió "recordatorio para enero"):** prompt (2 versiones) +
   `ia_candado_conversacion_5dic()`: `[espera_con_rescision]` (quiere esperar semanas/meses + causa Art. 51 sin "30 días" -> avisar

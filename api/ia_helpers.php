@@ -8584,6 +8584,7 @@ function ia_es_mensaje_automatico(string $texto): bool
         . '|Tu asesoría con el abogado es en 1 hora'
         . '|Te recordamos que nuestro horario de atención'
         . '|^\s*Tu banco no aceptó el pago de tu asesoría'
+        . '|^\s*Tu asesoría telefónica se realizó'
         . '|^\s*¡Buenos días! 😊 Vi que ayer ya no alcanzaste a completar tu pago'
         . '|¡No se te vaya a ir tu horario!'
         . '|^\s*Se liberó el horario que te había apartado'

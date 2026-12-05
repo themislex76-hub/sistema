@@ -202,9 +202,21 @@ function mercadopago_crear_preferencia_asesoria(int $citaId, string $telefono, s
         return null;
     }
 
+    // (5-dic-2026, decisión del Lic.) El pago dice exactamente qué se contrató: fecha, hora y los dos teléfonos.
+    $tituloItem = 'Asesoría legal telefónica de máximo 1 hora con Lic. Rubén Buerhend';
+    try {
+        require_once __DIR__ . '/citas_helpers.php';
+        $stCita = db()->prepare('SELECT fecha, hora_inicio FROM citas_asesoria WHERE id = :id');
+        $stCita->execute([':id' => $citaId]);
+        if ($rc = $stCita->fetch()) {
+            $tituloItem = citas_descripcion_servicio((string)$rc['fecha'], (string)$rc['hora_inicio'], $telefono);
+        }
+    } catch (\Throwable $e) { /* si falla, se queda el título general */ }
+
     $payload = [
         'items' => [[
-            'title' => 'Asesoría laboral personalizada (llamada telefónica, 1 hora)',
+            'title' => $tituloItem,
+            'description' => $tituloItem,
             'quantity' => 1,
             'currency_id' => 'MXN',
             'unit_price' => $monto,

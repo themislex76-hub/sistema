@@ -35,6 +35,50 @@ function citas_formatear_hora(string $horaInicio): string
     return "{$horaTxt} {$ampm}";
 }
 
+// (5-dic-2026, decisión del Lic., contracargo de la operación 190880267359) Datos del servicio para que en
+// Mercado Pago quede identificado qué se contrató, cuándo y entre qué números fue la llamada.
+const CITAS_TELEFONO_ABOGADO = '5579913025';
+const CITAS_PREFIJO_CONSTANCIA = 'Tu asesoría telefónica se realizó';
+
+/** Últimos 10 dígitos de un teléfono (5215554768417 -> 5554768417). */
+function citas_telefono_10(string $tel): string
+{
+    $d = preg_replace('/\D/', '', $tel) ?? '';
+    return strlen($d) > 10 ? substr($d, -10) : $d;
+}
+
+/** "5579913025" -> "55 7991 3025". */
+function citas_telefono_legible(string $tel): string
+{
+    $d = citas_telefono_10($tel);
+    return strlen($d) === 10 ? substr($d, 0, 2) . ' ' . substr($d, 2, 4) . ' ' . substr($d, 6) : $d;
+}
+
+/** Texto del servicio para Mercado Pago (pedido por el Lic. 5-dic-2026). */
+function citas_descripcion_servicio(string $fecha, string $horaInicio, string $telefonoCliente): string
+{
+    $f = new DateTimeImmutable($fecha);
+    $dia = mb_substr(CITAS_DIA_SEMANA_ES[(int)$f->format('N')], 0, 3);
+    $mes = mb_substr(CITAS_MES_ES[(int)$f->format('n')], 0, 3);
+    return "Asesoría legal telefónica de máximo 1 hora con Lic. Rubén Buerhend el {$dia} {$f->format('d')}-{$mes}-{$f->format('Y')}"
+        . ' a las ' . citas_formatear_hora(substr($horaInicio, 0, 5))
+        . ' — llamada del ' . CITAS_TELEFONO_ABOGADO . ' al ' . citas_telefono_10($telefonoCliente);
+}
+
+/** Mensaje de constancia al cliente al marcar la cita como atendida (texto del Lic., 5-dic-2026). */
+function citas_texto_constancia(string $fechaCita, string $telefonoCliente, ?string $hoy = null): string
+{
+    $hoy = $hoy ?? date('Y-m-d');
+    if ($fechaCita === $hoy) {
+        $cuando = 'hoy';
+    } else {
+        $f = new DateTimeImmutable($fechaCita);
+        $cuando = 'el ' . CITAS_DIA_SEMANA_ES[(int)$f->format('N')] . ' ' . $f->format('j') . ' de ' . CITAS_MES_ES[(int)$f->format('n')];
+    }
+    return CITAS_PREFIJO_CONSTANCIA . " {$cuando} a la hora acordada del " . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)
+        . ' a tu número ' . citas_telefono_legible($telefonoCliente) . '. Gracias por tu confianza.';
+}
+
 function citas_formatear_fecha_hora(string $fecha, string $horaInicio): string
 {
     $f = new DateTimeImmutable($fecha);

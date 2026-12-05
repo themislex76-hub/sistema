@@ -6241,7 +6241,7 @@ function renderProspectoModal(){
     <div class="modal-head">
       <button class="close" id="modalClose">&times;</button>
       <h2>${escapeHTML(p.nombre || 'Sin nombre')}</h2>
-      <div class="sub">${escapeHTML(p.telefono)}</div>
+      <div class="sub">${escapeHTML(p.telefono)} · <a href="api/cita_evidencia.php?telefono=${encodeURIComponent(p.telefono||'')}" target="_blank" rel="noopener" title="PDF con el pago, el servicio y la plática completa, para una reclamación de Mercado Pago">📄 Evidencia de su asesoría pagada</a></div>
     </div>
     <div class="modal-body">${prospectoDetalleHTML(p)}</div>
   </div>`;
@@ -7312,6 +7312,7 @@ function citasPanelHTML(forzar){
         </div>
         <div style="flex-shrink:0; font-size:12px; color:var(--gray); text-align:right;">${c.tiene_link_pago ? `$${c.monto.toFixed(0)} MXN` : 'sin link de pago'}</div>
         ${c.estado === 'confirmada' ? `<button class="btn secondary cita-atendida-btn" data-cita-id="${c.id}" style="flex-shrink:0; font-size:11px; padding:6px 10px;">Marcar atendida</button>` : ''}
+        ${c.estado === 'confirmada' ? `<a class="btn secondary" href="api/cita_evidencia.php?id=${c.id}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="PDF para una reclamación o contracargo de Mercado Pago" style="flex-shrink:0; font-size:11px; padding:6px 10px; text-decoration:none;">📄 Evidencia</a>` : ''}
         <button class="btn secondary cita-cancelar-btn" data-cita-id="${c.id}" style="flex-shrink:0; font-size:11px; padding:6px 10px; color:var(--red); border-color:var(--red);">Cancelar</button>
       </div>`;}).join("") : '<div class="empty">Sin asesorías agendadas por ahora.</div>'}
     </div>
@@ -8683,9 +8684,13 @@ function bindViewBody(){
     el.addEventListener('click', async (e)=>{
       e.stopPropagation();
       const id = parseInt(el.dataset.citaId);
+      if(!confirm('¿La llamada sí se realizó?\n\nAl marcarla, al cliente le llega por WhatsApp: "Tu asesoría telefónica se realizó hoy a la hora acordada del 55 7991 3025 a tu número...". Queda como prueba ante Mercado Pago.')) return;
       el.disabled = true;
       try{
-        await api('POST', 'citas_marcar_atendida.php', {id});
+        const r = await api('POST', 'citas_marcar_atendida.php', {id});
+        if(r && r.constancia === 'no_enviada'){
+          alert('Quedó marcada como atendida, pero WhatsApp no dejó mandarle la constancia (probablemente pasaron más de 24 h desde su último mensaje). Si quieres, escríbele tú directo.');
+        }
         await loadCitas();
         renderViewBody();
       }catch(err){
