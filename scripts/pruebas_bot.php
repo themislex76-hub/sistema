@@ -507,11 +507,9 @@ caso('detecta cuando el bot ya preguntó por vacaciones de años anteriores',
     && !ia_bot_pregunto_vacaciones_anteriores([['role' => 'assistant', 'content' => '¿Cuántas vacaciones de este periodo te faltan?']]));
 caso('prompt: prima de antigüedad en jubilación forzada, plazo tras constancia, IMSS, 499, 51-II, finiquito firmado',
     strpos(IA_SYSTEM_PROMPT, 'forzaron a jubilarse') !== false
-    && strpos(IA_SYSTEM_PROMPT, 'nunca digas
-  "tendrás 60 días"') !== false
+    && strpos(preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT), 'nunca digas "tendrás 60 días"') !== false
     && strpos(IA_SYSTEM_PROMPT, 'Ley del Seguro Social (subsidios') !== false
-    && strpos(IA_SYSTEM_PROMPT, 'de conformidad con las disposiciones del
-  contrato colectivo') !== false
+    && strpos(preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT), 'de conformidad con las disposiciones del contrato colectivo') !== false
     && strpos(IA_SYSTEM_PROMPT, 'Finiquito o documento YA firmado') !== false);
 
 // ---------------------------------------------------------------------
