@@ -362,7 +362,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   y el robot buscar ese amparo en la sesión colegiados. Revisar con el SQL de avisos/acuerdos/historial (usuario_id NULL) del id 126.
 - **Número de expediente solo "N/AAAA" (6-dic, decisión del Lic., caso 427/2024-I de Lesly):** la IA de alta guarda `exp` solo como
   número/año (`datos_ia_normalizar_valor()`; un folio sin número/año no se llena). Todos los robots comparan número/año; el Federal
-  comparaba exacto y ahora tiene respaldo 'N:'+número/año (si 2 federales comparten número/año, no cruza). Zip: datos_ia_helpers.php + federal.js.
+  comparaba exacto y ahora tiene respaldo 'N:'+número/año (si 2 federales comparten número/año, no cruza). Zip: datos_ia_helpers.php + federal.js SUBIDO 6-dic.
 - **Amparos desde acuerdos (6-dic, OK del Lic.):** la IA de acuerdos (PARTE 5, `ia_parsear_amparos()`) reporta amparos/recursos SOLO con número
   asignado y cita literal que lo traiga; `ia_aplicar_amparos()` (expediente_helpers.php, en los 2 crons; nunca con aviso descartado ni promociones)
   lo agrega al siguiente renglón libre de la pestaña Amparo como N/AAAA (así sale en el portal; `amparo_numero_corto()`), marca amparo activo,
