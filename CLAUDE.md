@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. Siguiente libre: 085.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (470 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (472 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -346,8 +346,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **Ventas vs octubre (6-dic, SQL semanal):** semana 30-nov = $11,976 asesorías (24 pagos, 3.9 por cada 100 nuevos, igual que oct ~4)
   + 22 cursos (antes 1-6/semana) ≈ $18,500, mejor semana desde octubre; 16 y 23-nov fueron el bache ($5,988 c/u, 2.5 por 100).
   Punto débil: apartaron 100 y pagaron 24 (oct: 3-4 de cada 10 que apartan). **9-dic (OK del Lic. "si dale"):** revisar uno por uno a los
-  que apartaron y no pagaron y proponer arreglos; también errores por día y etiquetas del 6-dic. Recordatorio programado en esta sesión
-  (9-dic 10:00, trig_014rwL71wxP8mVv9NV33igLv).
+  que apartaron y no pagaron y proponer arreglos; también errores por día y etiquetas del 6-dic. Recordatorio programado en la sesión del 6-dic
+  (9-dic 10:00, trig_014rwL71wxP8mVv9NV33igLv); el Lic. borró ese chat, así que puede no llegar: hacer esta revisión el 9-dic en el chat que esté abierto.
 - **Revisión del bot del 2 al 4-dic (6-dic, OK del Lic. "arreglos del 1 al 9 ok"):** de ~95 conversaciones, ~35 ya estaban arregladas,
   ~30 falsas alarmas, ~20 errores reales. Hecho: (1) aviso del límite de 30 mensajes = `WHATSAPP_AVISO_LIMITE` (whatsapp_procesar.php):
   ofrece la asesoría $499 y "contéstame HORARIOS" (sin "Por hoy ya platicamos bastante": el Lic. dice que suena grosero; el viejo prometía
