@@ -357,6 +357,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 ## 9. Pendientes abiertos
 - **Prueba 344/2024 (id 126, Denys Martínez vs SEPOMEX, 6-dic):** tenía 0 avisos/acuerdos. Corrida a mano: la cuenta Mariana Centeno (Mcentenoj)
   SÍ lo ve; registra avisos (sin PDF) pero el visor del PJF da ERR_TOO_MANY_REDIRECTS (también a mano al Lic. = falla del portal; no tocar código).
+  2a corrida (Lic. ya sin sesión abierta en el portal): PDFs 1-4 recuperados y avisos 1-7 OK -> probable causa = misma cuenta abierta a mano y por el robot a la vez. Regla: no usar la cuenta en el portal mientras corre el robot.
   Esperar a que las corridas bajen PDFs y promociones; luego la IA debe llenar etapas y, si un acuerdo trae número, la pestaña Amparo ->
   y el robot buscar ese amparo en la sesión colegiados. Revisar con el SQL de avisos/acuerdos/historial (usuario_id NULL) del id 126.
 - **Amparos desde acuerdos (6-dic, OK del Lic.):** la IA de acuerdos (PARTE 5, `ia_parsear_amparos()`) reporta amparos/recursos SOLO con número
