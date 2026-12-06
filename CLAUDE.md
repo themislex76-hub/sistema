@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=183`, `style.css?v=13`, `sw.js ela-shell-v107`). Manda los 3 archivos.
+  (hoy `app.js?v=184`, `style.css?v=13`, `sw.js ela-shell-v108`). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -361,7 +361,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   con el Lic. Rubén Buerhend se realizó con éxito hoy sábado 5 de diciembre de 2026, a las 4:00 pm, con llamada del 55 7991 3025 a tu número
   ..." y "Hoy <fecha>, a las <hora>, hora de tu asesoría legal telefónica pagada, el Lic. ... te llamó 2 veces ...". Fuera de 24 h van con
   PLANTILLAS de Meta `constancia_asesoria` y `asesoria_no_contesto` (3 variables: fecha larga, hora, teléfono del cliente; `asesoria_no_contesto` quedó en Meta como "English" -> se manda con idioma `en` (zip SUBIDO 5-dic); texto exacto en
-  `citas_texto_*(..., plantilla=true)`). Zip SUBIDO 5-dic (app.js v=183). Plantillas ACTIVAS en Meta 5-dic (Meta las pasó a Marketing); mientras, fuera de 24 h sale
+  `citas_texto_*(..., plantilla=true)`). Zip SUBIDO 5-dic (app.js v=183). Plantillas ACTIVAS en Meta 5-dic (Meta las pasó a Marketing). **6-dic (decisión del Lic.): la constancia YA NO lleva "¿Nos confirmas...? Responde SÍ o NO"** (termina en "Gracias por tu confianza."; el Lic. edita la misma plantilla `constancia_asesoria` en Meta); las respuestas de 72 h se siguen vigilando ("no me llamaron" = push + pausa); mientras, fuera de 24 h sale
   "no se pudo mandar" (la cita sí queda marcada).
 - **"Espero a enero" con causa de rescisión (5-dic, OK del Lic. "si dale"; vendedor con humillaciones/discriminación por origen y
   sueldo base que le quitan en enero; el bot citó Art. 133 XII/XIII y prometió "recordatorio para enero"):** prompt (2 versiones) +

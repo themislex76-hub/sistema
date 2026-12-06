@@ -93,8 +93,9 @@ function citas_texto_constancia(string $fechaCita, string $horaInicio, string $t
     [$fechaL, $hora, $tel] = citas_parametros_plantilla($fechaCita, $horaInicio, $telefonoCliente);
     $cuando = (!$plantilla && $fechaCita === ($hoy ?? date('Y-m-d'))) ? 'hoy' : 'el';
     return CITAS_PREFIJO_CONSTANCIA . " {$cuando} {$fechaL}, a las {$hora}, con llamada del " . citas_telefono_legible(CITAS_TELEFONO_ABOGADO)
-        . " a tu número {$tel}. Gracias por tu confianza."
-        . "\n\n¿Nos confirmas que recibiste tu asesoría? Responde SÍ o NO.";
+        . " a tu número {$tel}. Gracias por tu confianza.";
+    // (6-dic-2026, decisión del Lic.) Sin "¿Nos confirmas...? Responde SÍ o NO". Si el cliente contesta por su
+    // cuenta en 72 h, whatsapp_procesar.php igual atrapa "no me llamaron / se cortó" (push urgente y pausa).
 }
 
 /** Aviso de "no contestó" (puerta cerrada). */

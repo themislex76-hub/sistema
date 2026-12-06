@@ -8685,7 +8685,7 @@ function bindViewBody(){
     el.addEventListener('click', async (e)=>{
       e.stopPropagation();
       const id = parseInt(el.dataset.citaId);
-      if(!confirm('¿La llamada sí se realizó?\n\nAl marcarla, al cliente le llega por WhatsApp: "Tu asesoría legal telefónica de máximo 1 hora con el Lic. Rubén Buerhend se realizó con éxito hoy (fecha), a las (hora), con llamada del 55 7991 3025 a tu número ... ¿Nos confirmas que recibiste tu asesoría? Responde SÍ o NO". Queda como prueba ante Mercado Pago.')) return;
+      if(!confirm('¿La llamada sí se realizó?\n\nAl marcarla, al cliente le llega por WhatsApp: "Tu asesoría legal telefónica de máximo 1 hora con el Lic. Rubén Buerhend se realizó con éxito hoy (fecha), a las (hora), con llamada del 55 7991 3025 a tu número ... Gracias por tu confianza". Queda como prueba ante Mercado Pago.')) return;
       el.disabled = true;
       try{
         const r = await api('POST', 'citas_marcar_atendida.php', {id});
