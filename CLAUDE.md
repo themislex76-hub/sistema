@@ -343,6 +343,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Ventas vs octubre (6-dic, SQL semanal):** semana 30-nov = $11,976 asesorías (24 pagos, 3.9 por cada 100 nuevos, igual que oct ~4)
+  + 22 cursos (antes 1-6/semana) ≈ $18,500, mejor semana desde octubre; 16 y 23-nov fueron el bache ($5,988 c/u, 2.5 por 100).
+  Punto débil: apartaron 100 y pagaron 24 (oct: 3-4 de cada 10 que apartan). **9-dic (OK del Lic. "si dale"):** revisar uno por uno a los
+  que apartaron y no pagaron y proponer arreglos; también errores por día y etiquetas del 6-dic. Recordatorio programado en esta sesión
+  (9-dic 10:00, trig_014rwL71wxP8mVv9NV33igLv).
 - **Revisión del bot del 2 al 4-dic (6-dic, OK del Lic. "arreglos del 1 al 9 ok"):** de ~95 conversaciones, ~35 ya estaban arregladas,
   ~30 falsas alarmas, ~20 errores reales. Hecho: (1) aviso del límite de 30 mensajes = `WHATSAPP_AVISO_LIMITE` (whatsapp_procesar.php):
   ofrece la asesoría $499 y "contéstame HORARIOS" (sin "Por hoy ya platicamos bastante": el Lic. dice que suena grosero; el viejo prometía
