@@ -188,6 +188,15 @@ function datos_ia_normalizar_valor(string $campo, $valor, array $tribunales = []
     $v = trim((string)$valor);
     if ($v === '' || preg_match('/^\(?(no se (sabe|menciona|indica)|sin dato|n\/?a|null|ninguno)\)?$/iu', $v)) return null;
 
+    // (6-dic-2026, decisión del Lic., caso 427/2024-I) El número de expediente se guarda
+    // solo como "número/año" (427/2024): así lo muestran los portales y así comparan
+    // todos los robots. Si no trae número/año (ej. un folio del Centro de Conciliación),
+    // no se llena.
+    if ($campo === 'exp') {
+        if (!preg_match('/(?<!\d)(\d{1,6})\s*\/\s*(\d{4})(?!\d)/', $v, $m)) return null;
+        return ((int)$m[1]) . '/' . $m[2];
+    }
+
     switch ($def['tipo']) {
         case 'fecha':
             if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) return null;
@@ -328,7 +337,7 @@ function datos_ia_prompt(array $expediente, array $tribunales, string $nombreArc
         . '(art. 51 LFT) = "Rescisión Art. 51" y "Rescisión (Art. 51 LFT)"; prima de antigüedad = "Prima de antigüedad" en ambos.'
         . "\n7. tribunal: solo si el documento nombra al Tribunal y corresponde a uno de la lista; copia el nombre EXACTO de la "
         . 'lista. Si no coincide con ninguno, no lo pongas y escribe lo que dice el documento en tribunal_texto.'
-        . "\n8. exp: el número de expediente judicial del Tribunal (ej. 123/2026), no un folio del Centro de Conciliación."
+        . "\n8. exp: el número de expediente judicial del Tribunal, SOLO número y año (ej. 123/2026, sin letras ni terminaciones como -I o -1), no un folio del Centro de Conciliación."
         . "\n9. dias_laborados: en texto (ej. \"lunes a sábado\"); dias_laborados_num: cuántos días son por semana."
         . "\n10. firmo_renuncia: solo si el documento dice expresamente si firmó o no una renuncia."
         . "\n11. Para CADA dato pon en \"cita\" el fragmento literal del documento de donde sale (máximo 200 caracteres)."

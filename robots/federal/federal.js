@@ -1528,7 +1528,11 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl = {
     let fallasSeguidas = 0;
     for (const fila of filas) {
       const numExp = (fila['Número de expediente'] || {}).texto || '';
-      const match = sesion.esAmparo ? porNumero.get(claveAmparo(numExp)) : porNumero.get(normalizeExp(numExp));
+      let match = sesion.esAmparo ? porNumero.get(claveAmparo(numExp)) : porNumero.get(normalizeExp(numExp));
+      if (!match && !sesion.esAmparo && numeroCorto(numExp)) {
+        match = porNumero.get('N:' + numeroCorto(numExp)) || null;
+        if (match) console.log(`    ${numExp} cruzó por número/año con "${match.exp}" del sistema.`);
+      }
       if (!match) continue;
       if (ctl.hechos.has(normalizeExp(numExp))) continue; // ya revisado antes de volver a iniciar sesión
       // (30 nov 2026) 2 expedientes seguidos que no se pudieron abrir = el
@@ -1584,7 +1588,18 @@ async function main() {
   for (const e of expedientes) {
     const candidatos = [e.junta, e.tribunal].filter(Boolean);
     const esFederal = candidatos.some(c => /FEDERAL/i.test(c));
-    if (esFederal && e.exp) porNumero.set(normalizeExp(e.exp), e);
+    if (esFederal && e.exp) {
+      porNumero.set(normalizeExp(e.exp), e);
+      // (6-dic-2026) Respaldo por "número/año" (caso 427/2024-I: en el sistema
+      // trae letras que el portal no muestra, o al revés). Si dos expedientes
+      // federales comparten número/año, el respaldo se anula para no cruzarlos.
+      const corto = numeroCorto(e.exp);
+      if (corto) {
+        const k = 'N:' + corto;
+        if (porNumero.has(k) && porNumero.get(k) !== e) porNumero.set(k, null);
+        else porNumero.set(k, e);
+      }
+    }
     // El amparo directo SIEMPRE lo resuelve un Tribunal Colegiado de
     // Circuito (órgano federal), sin importar si el juicio laboral
     // original fue local o federal -- por eso se indexa aparte, sin

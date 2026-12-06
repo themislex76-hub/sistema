@@ -38,6 +38,9 @@ $check('tribunal fuera de catálogo no', datos_ia_normalizar_valor('tribunal', '
 $check('tribunal del catálogo sí', datos_ia_normalizar_valor('tribunal', '3 LABORAL DE ASUNTOS INDIVIDUALES DE LA CDMX', $trib) === '3 LABORAL DE ASUNTOS INDIVIDUALES DE LA CDMX');
 $check('"no se menciona" no se guarda', datos_ia_normalizar_valor('puesto', 'No se menciona') === null);
 $check('días por semana 8 no', datos_ia_normalizar_valor('dias_laborados_num', '8') === null);
+$check('expediente 427/2024-I queda 427/2024', datos_ia_normalizar_valor('exp', '427/2024-I') === '427/2024');
+$check('expediente con ceros y espacios', datos_ia_normalizar_valor('exp', 'Exp. 0427 / 2024') === '427/2024');
+$check('folio sin número/año no se llena', datos_ia_normalizar_valor('exp', 'CDMX/CI/2026/27602') === null);
 
 echo "Diferencias\n";
 $check('mismo nombre con acentos/mayúsculas no difiere', !datos_ia_difiere('actor', 'JUAN PEREZ', 'Juan Pérez'));
