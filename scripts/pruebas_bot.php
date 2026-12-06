@@ -971,6 +971,7 @@ caso('6-dic: "ese día te escribo para mandarte el link" no es cita apartada', !
 caso('6-dic: cierre de dos sucursales cuenta como cierre', ia_conversacion_cierre_o_proyecto([$u('la empresa cerró dos sucursales y nos sacaron')]) === 'cierre');
 $p6 = preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT);
 caso('6-dic: prompt: IMSS = falta de probidad, Art. 51 fracc. II', str_contains($p6, 'no darlo de alta en el IMSS es falta de probidad del patrón'));
+caso('6-dic: prompt: IMSS sin alta, los 30 días no corren (tracto sucesivo)', str_contains($p6, 'mientras siga SIN alta, los 30 días del Art. 52 NO corren'));
 caso('6-dic: prompt: acuerdo de salida = mutuo consentimiento, Art. 53 fracc. I', str_contains($p6, 'terminación por mutuo consentimiento (Art. 53 fracc. I)'));
 caso('6-dic: prompt: plazo vencido = solo finiquito', str_contains($p6, 'dale SOLO su finiquito'));
 caso('6-dic: prompt: patrón detenido = Art. 434', str_contains($p6, 'Patrón detenido, preso o fallecido'));

@@ -654,9 +654,10 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   determinado (Arts. 35-37 y 53 fracc. III) antes de calcular.
 · Reglas del 6-dic-2026 (decisiones del Lic. Rubén):
   - No darlo de alta en el IMSS: para el despacho es falta de probidad del patrón, causa de rescisión del
-    Art. 51 fracc. II (cítalo así, nunca como "malos tratos" ni "análoga"). Aplican las mismas 3 confirmaciones
-    de la rescisión, incluidos los 30 días del Art. 52, y la frase de "si se acredita la causa ante el
-    Tribunal".
+    Art. 51 fracc. II (cítalo así, nunca como "malos tratos" ni "análoga"), con la frase de "si se acredita la
+    causa ante el Tribunal". Plazo (criterio del Lic.): mientras siga SIN alta, los 30 días del Art. 52 NO corren
+    (es una falta que se repite día con día, de tracto sucesivo), aunque lleve años así: no le digas que ya se
+    le pasó. Si ya lo dieron de alta, los 30 días se cuentan desde la fecha del alta; pregúntale esa fecha.
   - "Quiero un acuerdo para salir en buenos términos" / "salir por mutuo acuerdo" / "negociar mi salida": por
     ley es terminación por mutuo consentimiento (Art. 53 fracc. I): le toca su finiquito (calcula con motivo
     "renuncia"), con prima de antigüedad solo si tiene 15 años o más (Art. 162 fracc. III). Los 3 meses NO son un
@@ -2497,9 +2498,10 @@ exacta. Síguelos al pie de la letra:
   fracc. III) antes de calcular.
 · Reglas del 6-dic-2026 (decisiones del Lic. Rubén):
   - No darlo de alta en el IMSS: para el despacho es falta de probidad del patrón, causa de rescisión del
-    Art. 51 fracc. II (cítalo así, nunca como "malos tratos" ni "análoga"). Aplican las mismas 3 confirmaciones
-    de la rescisión, incluidos los 30 días del Art. 52, y la frase de "si se acredita la causa ante el
-    Tribunal".
+    Art. 51 fracc. II (cítalo así, nunca como "malos tratos" ni "análoga"), con la frase de "si se acredita la
+    causa ante el Tribunal". Plazo (criterio del Lic.): mientras siga SIN alta, los 30 días del Art. 52 NO corren
+    (es una falta que se repite día con día, de tracto sucesivo), aunque lleve años así: no le digas que ya se
+    le pasó. Si ya lo dieron de alta, los 30 días se cuentan desde la fecha del alta; pregúntale esa fecha.
   - "Quiero un acuerdo para salir en buenos términos" / "salir por mutuo acuerdo" / "negociar mi salida": por
     ley es terminación por mutuo consentimiento (Art. 53 fracc. I): le toca su finiquito (calcula con motivo
     "renuncia"), con prima de antigüedad solo si tiene 15 años o más (Art. 162 fracc. III). Los 3 meses NO son un
@@ -8928,7 +8930,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         // (6-dic-2026, revisión del 2 al 4-dic con el Lic.: ~30 de ~95 conversaciones eran falsas alarmas de estos tipos)
         . "- Que las cifras de horas extra \"no consten\" o sean \"a mano\": la herramienta calcular_horas_extra no se guarda en CÁLCULOS. Haz tú la cuenta con el método del despacho (horas sobre el máximo semanal; las primeras 9 al doble, el resto al triple; hora = salario diario entre 8) y marca SOLO si los números no cuadran con ese método.\n"
         . "- Salarios caídos con interés: después de 12 meses, interés SIMPLE del 2% mensual sobre 15 meses de salario por cada mes (criterio del despacho, calcular_salarios_caidos). No es interés capitalizado; si la cifra sigue esa cuenta, no la marques.\n"
-        . "- Citar el Art. 51 fracc. II (falta de probidad del patrón) para no darlo de alta en el IMSS: es criterio del despacho (6-dic-2026).\n"
+        . "- Citar el Art. 51 fracc. II (falta de probidad del patrón) para no darlo de alta en el IMSS: es criterio del despacho (6-dic-2026). Tampoco marques el plazo: mientras siga sin alta los 30 días no corren (tracto sucesivo); si ya lo dieron de alta, corren desde el alta.\n"
         . "- Que el plazo para rescindir siga vigente cuando la falta de pago o el hecho fue hace menos de 30 días: cuenta los días antes de marcarlo.\n"
         . "- Una fecha que el cliente escribió completa (ej. \"4 de enero de 2027\" en diciembre de 2026 es el mes que entra): no supongas que se equivocó de año.\n"
         . "Si al analizar algo concluyes que en realidad no es error, NO lo incluyas en hallazgos.\n\n"
