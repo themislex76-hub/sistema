@@ -41,6 +41,42 @@ const EXTENSIONES_LEGIBLES = ['pdf', 'jpg', 'jpeg', 'png'];
 
 $pdo = db();
 
+// (6-dic-2026, decisión del Lic.) Datos del expediente desde los documentos: la demanda, lo
+// que manda el cliente (texto, capturas, INE, CURP, IMSS) y lo que se suba después llenan
+// solos los campos vacíos; si algo no coincide se pregunta al abogado. Ver datos_ia_helpers.php.
+// Va antes del análisis de siempre porque ese termina el script cuando no hay pendientes.
+// Espera 3 minutos tras la subida: la pantalla de "Nuevo expediente con IA" los lee sola.
+const DATOS_IA_LOTE_CRON = 4;
+try {
+    require_once __DIR__ . '/datos_ia_helpers.php';
+    $cats = "'" . implode("','", DATOS_IA_CATEGORIAS) . "'";
+    $pend = $pdo->query(
+        "SELECT id FROM expediente_documentos
+         WHERE ia_datos_revisado_en IS NULL AND ia_datos_intentos < " . DATOS_IA_INTENTOS_MAX . "
+           AND categoria IN ($cats)
+           AND (subido_por IS NOT NULL OR categoria IN ('demanda', 'constancia_no_conciliacion'))
+           AND creado_en < DATE_SUB(NOW(), INTERVAL 3 MINUTE)
+         ORDER BY id ASC LIMIT " . DATOS_IA_LOTE_CRON
+    )->fetchAll(PDO::FETCH_COLUMN);
+    $datosLeidos = 0;
+    $datosLlenados = 0;
+    $datosPreguntas = 0;
+    foreach ($pend as $did) {
+        $r = datos_ia_procesar_documento($pdo, (int)$did);
+        if ($r === null) continue;
+        $datosLeidos++;
+        $datosLlenados += count($r['llenados']);
+        $datosPreguntas += $r['preguntas'];
+    }
+    // Lo que no se puede leer por su tipo (xlsx, doc viejo) no se vuelve a intentar.
+    $pdo->exec("UPDATE expediente_documentos SET ia_datos_revisado_en = NOW()
+                WHERE ia_datos_revisado_en IS NULL AND categoria NOT IN ($cats)");
+    echo "Datos del expediente: " . count($pend) . " documento(s), $datosLeidos leído(s), $datosLlenados dato(s) llenado(s), $datosPreguntas pregunta(s) al abogado.\n";
+} catch (\Throwable $e) {
+    error_log('datos_ia en cron (¿falta migración 085?): ' . $e->getMessage());
+    echo "Datos del expediente: no se pudo (¿falta la migración 085?).\n";
+}
+
 $stmt = $pdo->prepare(
     "SELECT d.id, d.expediente_id, d.nombre_archivo, d.nombre_disco, d.tipo_mime, d.categoria,
             ab.id AS aviso_id, ab.ia_resumen AS aviso_ia_resumen, ab.ia_etapa_sugerida AS aviso_ia_etapa,

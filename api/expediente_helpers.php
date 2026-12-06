@@ -48,6 +48,10 @@ const EDITABLE_CAMPOS = [
     'periodo_recibo_desde','periodo_recibo_hasta','salario_quincenal_num','rfc_emisor_demandado',
     'fecha_hoja_servicios','numero_documento_fump','fecha_documento_fump',
     'fecha_desde_incumplimiento','persona_responsable_incumplimiento',
+    // (6-dic-2026, decisión del Lic.) Datos iniciales que manda el cliente (migración 085);
+    // la IA los llena sola desde la demanda, el texto del cliente, INE, CURP e IMSS.
+    'firmo_renuncia','domicilio_actor','numero_ine','estado_civil','relato_hechos',
+    'nss','semanas_cotizadas','salario_imss','fecha_alta_imss','patron_imss',
 ];
 
 const ETAPA_KEYS = [
@@ -484,7 +488,7 @@ function cast_numeric_fields(array $row): array
 // alcance HTTP directo (data/.htaccess tiene "Require all denied"); solo se
 // sirven a través de documentos_descargar.php, que valida sesión y permisos.
 // ----------------------------------------------------------------------------
-const CATEGORIA_DOCUMENTO_KEYS = ['constancia_no_conciliacion', 'demanda', 'contestacion', 'pruebas', 'actas', 'convenio', 'acuerdo', 'acuerdo_amparo', 'promocion', 'otro'];
+const CATEGORIA_DOCUMENTO_KEYS = ['constancia_no_conciliacion', 'demanda', 'contestacion', 'pruebas', 'actas', 'convenio', 'acuerdo', 'acuerdo_amparo', 'promocion', 'datos_cliente', 'otro'];
 
 const EXTENSION_DOCUMENTO_PERMITIDA = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx', 'txt'];
 

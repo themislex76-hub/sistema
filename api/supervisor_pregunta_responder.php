@@ -65,6 +65,16 @@ if ($archivoSubido) {
     if ($respuesta === '') $respuesta = '(el abogado adjuntó un documento/foto sin comentario de texto)';
 }
 
+// (6-dic-2026) Pregunta de un dato que no coincide (datos_ia_helpers.php): "documento", "dejar" o el dato correcto.
+if ($pregunta['etapa_key'] === 'dato') {
+    require_once __DIR__ . '/datos_ia_helpers.php';
+    $rd = datos_ia_resolver_respuesta($pdo, $pregunta, $respuesta, $user) ?? ['aplicado' => false, 'entendido' => true, 'mensaje' => ''];
+    if (!$rd['entendido']) fail($rd['mensaje'], 400); // la pregunta sigue abierta
+    $pdo->prepare('UPDATE supervisor_preguntas SET respuesta = :r, estado = :s, respondido_por = :u, respondido_en = NOW() WHERE id = :id')
+        ->execute([':r' => $respuesta, ':s' => $rd['aplicado'] ? 'aplicada' : 'respondida', ':u' => $user['id'], ':id' => $id]);
+    respond(['ok' => true, 'aplicado' => $rd['aplicado'], 'mensaje' => $rd['mensaje']]);
+}
+
 $etapaPregunta = in_array($pregunta['etapa_key'], ETAPA_KEYS, true) ? $pregunta['etapa_key'] : null;
 $resultado = ia_interpretar_respuesta_supervisor($pregunta['pregunta'], $respuesta, date('Y-m-d'), $rutaDocumento, $mimeDocumento, $etapaPregunta);
 $fechaMencionada = $resultado['fecha_mencionada'] ?? null;

@@ -347,6 +347,13 @@ const EDITABLE_FIELDS = [
   {key:'curp', label:'CURP del actor'},
   {key:'telefono', label:'Teléfono'},
   {key:'correo', label:'Correo electrónico'},
+  // (6-dic-2026, decisión del Lic.) Datos iniciales que se le piden al cliente (migración 085).
+  // La IA los llena sola desde la demanda, el texto del cliente, INE, CURP e IMSS.
+  {key:'domicilio_actor', label:'Domicilio particular del trabajador', type:'textarea'},
+  {key:'numero_ine', label:'Número de INE'},
+  {key:'estado_civil', label:'Estado civil'},
+  {key:'firmo_renuncia', label:'¿Firmó renuncia?', type:'select', options:['Sí','No']},
+  {key:'relato_hechos', label:'Relatoría de los hechos del despido (lo que contó el cliente)', type:'textarea'},
   {key:'demandado', label:'Nombre del demandado (razón social)'},
   {key:'giro_empresa', label:'Giro de la empresa'},
   {key:'dom_demandado', label:'Domicilio del demandado (para emplazamiento)'},
@@ -356,6 +363,13 @@ const EDITABLE_FIELDS = [
   {key:'salario_mensual', label:'Salario mensual', type:'number'},
   {key:'salario_diario', label:'Salario diario', type:'number'},
   {key:'sdi', label:'Salario diario integrado', type:'number'},
+  // Constancia de semanas cotizadas del IMSS (6-dic-2026). La fecha de alta del IMSS NO es
+  // la fecha de ingreso: va aparte.
+  {key:'nss', label:'IMSS — Número de Seguridad Social (NSS)'},
+  {key:'semanas_cotizadas', label:'IMSS — semanas cotizadas', type:'number'},
+  {key:'salario_imss', label:'IMSS — salario registrado (SBC)', type:'number'},
+  {key:'fecha_alta_imss', label:'IMSS — fecha de alta con este patrón', type:'date'},
+  {key:'patron_imss', label:'IMSS — patrón registrado (razón social)'},
   {key:'instancia', label:'Centro de Conciliación (mientras el asunto no pase a Tribunal)'},
   {key:'tribunal', label:'Tribunal', type:'tribunal'},
   {key:'exp', label:'Número de expediente'},
@@ -2795,6 +2809,7 @@ const CATEGORIA_DOCUMENTO_LABEL = {
   acuerdo: 'Acuerdo (boletín)',
   acuerdo_amparo: 'Acuerdo (amparo)',
   promocion: 'Promoción (de las partes)',
+  datos_cliente: 'Datos del cliente (INE, CURP, IMSS, texto, capturas)',
   otro: 'Otro',
 };
 const CATEGORIA_DOCUMENTO_ORDEN = Object.keys(CATEGORIA_DOCUMENTO_LABEL);
@@ -2839,6 +2854,121 @@ function fmtBytes(n){
   if(n < 1024) return n + " B";
   if(n < 1024*1024) return (n/1024).toFixed(1) + " KB";
   return (n/(1024*1024)).toFixed(1) + " MB";
+}
+
+// ---------------------------------------------------------------
+// (6-dic-2026, decisión del Lic.) "Nuevo con IA" / "Llenar datos con IA": se sube la
+// demanda, los datos que mandó el cliente (texto copiado de WhatsApp, capturas, fotos,
+// INE, CURP, constancia del IMSS) y la IA llena sola los datos vacíos del expediente.
+// Si algo no coincide con lo guardado, pregunta en "Preguntas al abogado".
+// Cada documento se lee en su propia llamada (expedientes_datos_ia_leer.php) para no
+// pasar del tiempo del servidor; lo que no se alcance, el cron lo termina solo.
+// ---------------------------------------------------------------
+function abrirDatosIA(expedienteId){
+  const viejo = document.getElementById('datosIAOverlay');
+  if(viejo) viejo.remove();
+  const ov = document.createElement('div');
+  ov.id = 'datosIAOverlay';
+  ov.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:30px 12px;';
+  const campo = 'width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--parchment); font-size:13px; box-sizing:border-box;';
+  ov.innerHTML = `
+    <div style="background:#fff; border-radius:12px; max-width:620px; width:100%; padding:22px 24px; box-shadow:0 10px 40px rgba(0,0,0,.25);">
+      <div style="font-family:var(--serif); font-weight:700; font-size:17px; color:var(--ink); margin-bottom:6px;">🤖 ${expedienteId ? 'Llenar datos con IA' : 'Nuevo expediente con IA'}</div>
+      <div style="font-size:12.5px; color:var(--gray); margin-bottom:14px;">Sube lo que tengas (no hace falta todo). La IA solo toma lo que esté escrito, llena lo que esté vacío y nunca cambia un dato ya guardado: si algo no coincide, te pregunta en "Preguntas al abogado". Todo queda guardado en Documentos.</div>
+      <div class="field" style="margin-bottom:12px;"><label>Demanda (PDF, Word o fotos)</label>
+        <input type="file" id="datosIADemanda" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="${campo}"></div>
+      <div class="field" style="margin-bottom:12px;"><label>Documentos del cliente: INE (ambos lados), CURP, constancia de semanas cotizadas del IMSS, capturas de pantalla, fotos, recibos</label>
+        <input type="file" id="datosIAArchivos" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt" style="${campo}"></div>
+      <div class="field" style="margin-bottom:14px;"><label>Datos que mandó el cliente (pega aquí el texto de WhatsApp, la relatoría de los hechos, etc.)</label>
+        <textarea id="datosIATexto" rows="8" placeholder="Nombre del trabajador: ...&#10;Nombre de la empresa: ...&#10;Fecha de ingreso: ..." style="${campo} font-family:inherit;"></textarea></div>
+      <div id="datosIAProgreso" style="font-size:13px; margin-bottom:12px;"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn secondary" id="datosIACerrar">Cancelar</button>
+        <button class="btn" id="datosIAIniciar">${expedienteId ? 'Leer y llenar' : 'Crear expediente y leer'}</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  const progreso = ov.querySelector('#datosIAProgreso');
+  const btnIniciar = ov.querySelector('#datosIAIniciar');
+  const btnCerrar = ov.querySelector('#datosIACerrar');
+  let creadoId = null;
+  btnCerrar.addEventListener('click', async ()=>{
+    ov.remove();
+    if(creadoId){
+      await refreshBootstrap();
+      MODAL_TAB = 'editar';
+      const c = findCase(creadoId);
+      renderViewBody();
+      if(c) openModal(c);
+    }
+  });
+  btnIniciar.addEventListener('click', async ()=>{
+    const demanda = ov.querySelector('#datosIADemanda').files[0] || null;
+    const archivos = Array.from(ov.querySelector('#datosIAArchivos').files || []);
+    const texto = ov.querySelector('#datosIATexto').value.trim();
+    if(!demanda && !archivos.length && !texto){ alert('Sube la demanda, algún documento o pega los datos del cliente.'); return; }
+    btnIniciar.disabled = true;
+    btnCerrar.disabled = true;
+    progreso.innerHTML = 'Subiendo documentos <span class="loading-dots"><span></span><span></span><span></span></span>';
+    const fd = new FormData();
+    if(expedienteId) fd.append('id', String(expedienteId));
+    if(demanda) fd.append('demanda', demanda);
+    archivos.forEach(f=> fd.append('archivos[]', f));
+    if(texto) fd.append('texto', texto);
+    const headers = {};
+    if(CSRF_TOKEN) headers['X-CSRF-Token'] = CSRF_TOKEN;
+    let subida;
+    try{
+      const res = await fetch(API_BASE + 'expedientes_datos_ia_subir.php', {method:'POST', credentials:'same-origin', headers, body:fd});
+      const json = await res.json().catch(()=>null);
+      if(!json || json.ok !== true) throw new Error((json && json.error) ? json.error : ('Error del servidor ('+res.status+'). Si los archivos son muy pesados, súbelos de uno en uno.'));
+      subida = json.data;
+    }catch(err){
+      progreso.innerHTML = `<span style="color:var(--red);">No se pudo subir: ${escapeHTML(err.message)}</span>`;
+      btnIniciar.disabled = false; btnCerrar.disabled = false;
+      return;
+    }
+    if(!expedienteId) creadoId = subida.id;
+    const lineas = [];
+    (subida.errores || []).forEach(e=> lineas.push(`<div style="color:var(--red);">✗ ${escapeHTML(e)}</div>`));
+    let llenados = [], preguntas = 0, pendientes = 0;
+    const docs = subida.documentos || [];
+    for(let i = 0; i < docs.length; i++){
+      const d = docs[i];
+      progreso.innerHTML = lineas.join('') + `Leyendo ${i+1} de ${docs.length}: ${escapeHTML(d.nombre)} <span class="loading-dots"><span></span><span></span><span></span></span>`;
+      try{
+        const r = await api('POST', 'expedientes_datos_ia_leer.php', {documento_id: d.id});
+        if(r.ok){
+          llenados = llenados.concat(r.llenados || []);
+          preguntas += r.preguntas || 0;
+          const nota = r.no_legible ? 'no se pudo leer este formato' : ((r.llenados||[]).length ? (r.llenados.length + ' dato(s)') : 'sin datos nuevos');
+          lineas.push(`<div>✓ ${escapeHTML(d.nombre)}: ${nota}</div>`);
+        } else {
+          pendientes++;
+          lineas.push(`<div style="color:var(--gray);">… ${escapeHTML(d.nombre)}: ${escapeHTML(r.mensaje || 'se leerá en unos minutos')}</div>`);
+        }
+      }catch(err){
+        pendientes++;
+        lineas.push(`<div style="color:var(--gray);">… ${escapeHTML(d.nombre)}: no se alcanzó a leer ahorita; el sistema lo lee solo en unos minutos.</div>`);
+      }
+    }
+    const unicos = Array.from(new Set(llenados));
+    progreso.innerHTML = lineas.join('') + `
+      <div style="margin-top:10px; padding:10px 12px; background:var(--parchment); border-radius:8px;">
+        <strong>${unicos.length ? 'Datos llenados: ' : 'No se llenó ningún dato nuevo.'}</strong>${unicos.length ? escapeHTML(unicos.join(', ')) : ''}
+        ${preguntas ? `<div style="margin-top:6px;">⚠ ${preguntas} dato(s) no coinciden con lo guardado: revísalos en "Preguntas al abogado".</div>` : ''}
+        ${pendientes ? `<div style="margin-top:6px;">${pendientes} documento(s) se terminan de leer solos en unos minutos.</div>` : ''}
+        <div style="margin-top:6px; color:var(--gray); font-size:12px;">Revisa los datos en "Editar datos". Lo que falte se irá llenando con los documentos que se suban después.</div>
+      </div>`;
+    btnIniciar.style.display = 'none';
+    btnCerrar.disabled = false;
+    btnCerrar.textContent = expedienteId ? 'Cerrar' : 'Abrir el expediente';
+    if(expedienteId){
+      await refreshBootstrap();
+      if(ACTIVE_CASE && ACTIVE_CASE.id === expedienteId){ ACTIVE_CASE = findCase(expedienteId); renderModal(); }
+      renderViewBody();
+    }
+  });
 }
 
 async function subirDocumento(expedienteId, file, categoria){
@@ -4265,6 +4395,7 @@ function expedientesHTML(){
     </div>
     <div style="display:flex; gap:8px;">
       <button class="btn secondary" id="busquedaIAToggleBtn">${BUSQUEDA_IA_ACTIVA ? '✕ Cerrar búsqueda con IA' : '🔎 Buscar con lenguaje natural (IA)'}</button>
+      <button class="btn secondary" id="nuevoExpedienteIABtn" title="Sube la demanda, los datos que mandó el cliente, INE, CURP, IMSS o capturas, y la IA llena los datos sola">🤖 Nuevo con IA</button>
       <button class="btn" id="nuevoExpedienteBtn">+ Nuevo expediente</button>
     </div>
   </div>
@@ -7924,11 +8055,12 @@ function equipoHTML(){
     <table><thead><tr><th>Fecha</th><th>Expediente</th><th>Qué hizo</th></tr></thead><tbody>
       ${IA_ACTIVIDAD.map(a=>{
         const esRechazo = a.campo.includes('_rechazo_');
+        const esRevisar = a.campo.startsWith('dato_ia_pregunta_') || a.campo.startsWith('dato_ia_diferencia_') || a.campo === 'dato_ia_tribunal_sin_catalogo';
         return `<tr>
           <td style="white-space:nowrap; font-size:12px;">${new Date(a.creado_en).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td>
           <td data-id="${a.expediente_id}" style="cursor:pointer; font-size:12.5px;">${escapeHTML(a.expediente_actor||'—')} <span style="color:var(--gray);">vs</span> ${escapeHTML(truncate(a.expediente_demandado||'—',24))}</td>
           <td style="font-size:12.5px;">
-            <span class="badge ${esRechazo?'crit':'ok'}" style="margin-right:6px;">${esRechazo?'✗ rechazado':'✓ aplicado'}</span>
+            <span class="badge ${esRechazo?'crit':esRevisar?'warn':'ok'}" style="margin-right:6px;">${esRechazo?'✗ rechazado':esRevisar?'⚠ revisar':'✓ aplicado'}</span>
             ${escapeHTML(a.despues||'')}
           </td>
         </tr>`;
@@ -8219,6 +8351,8 @@ function bindViewBody(){
       finally{ nuevoBtn.disabled = false; }
     });
   }
+  const nuevoIABtn = document.getElementById('nuevoExpedienteIABtn');
+  if(nuevoIABtn) nuevoIABtn.addEventListener('click', ()=> abrirDatosIA(null));
   const busquedaIAToggleBtn = document.getElementById('busquedaIAToggleBtn');
   if(busquedaIAToggleBtn){
     busquedaIAToggleBtn.addEventListener('click', ()=>{
@@ -8573,6 +8707,8 @@ function bindViewBody(){
         const res = await fetch(API_BASE + 'supervisor_pregunta_responder.php', opts);
         const json = await res.json();
         if(!json || json.ok !== true) throw new Error((json && json.error) || ('Error del servidor ('+res.status+').'));
+        // (6-dic-2026) Pregunta de un dato que no coincide: el servidor dice qué quedó guardado.
+        if(json.data && json.data.mensaje){ alert(json.data.mensaje); if(json.data.aplicado) await refreshBootstrap(); }
         await loadSupervisorPreguntas();
         if(ACTIVE_CASE){
           ACTIVE_CASE = findCase(ACTIVE_CASE.id);
@@ -9623,6 +9759,8 @@ function modalTabContent(k,p,meta){
     // -- así cambiar de tipo sin guardar primero no arriesga perder lo que
     // ya se haya escrito en otro campo visible.
     return `
+    <div style="margin-bottom:14px;"><button class="btn secondary" id="llenarDatosIABtn" data-id="${k.id}">🤖 Llenar datos con IA (demanda, datos del cliente, INE, CURP, IMSS, capturas)</button>
+      <div style="font-size:11.5px; color:var(--gray); margin-top:4px;">Solo llena lo que esté vacío. Si un documento dice otra cosa de lo ya guardado, te pregunta en "Preguntas al abogado".</div></div>
     <div class="notice" style="margin-bottom:14px;">Todo lo que captures aquí sobrescribe el dato importado (si lo había) y queda registrado en el Historial de cambios. Déjalo en blanco para conservar el valor original.</div>
     <div class="notice" style="margin-bottom:14px;">Elige primero el <strong>Tipo de demanda a presentar</strong> -- el resto de los campos de Rescisión Art. 51 o Prima de antigüedad solo aparecen una vez que elijas ese tipo.</div>
     <div class="grid2">
@@ -10254,6 +10392,8 @@ function bindModalTabEvents(){
       }catch(err){ alert('No se pudo guardar: ' + err.message); }
     });
   }
+  const llenarDatosIABtn = document.getElementById('llenarDatosIABtn');
+  if(llenarDatosIABtn) llenarDatosIABtn.addEventListener('click', ()=> abrirDatosIA(ACTIVE_CASE.id));
   const saveCamposBtn = document.getElementById('saveCamposBtn');
   if(saveCamposBtn){
     saveCamposBtn.addEventListener('click', async ()=>{

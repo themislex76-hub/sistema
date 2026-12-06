@@ -5077,3 +5077,11 @@ la sesión antes de revisar acuerdos de 296/388/463/501. El Lic. rechazó la lis
   2098, 2099, 2065, 2071, 2075; el Lic. ya dijo que no), 2064 (cubierto por regla de finiquito), 2089 (link Netlify = acceso de regalo).
 - Link que no carga (1995): el Lic. cambió de opinión respecto al 1-dic: "dales 30 min extra, la prioridad son las ventas".
 - DonWeb panel (micuenta.donweb.com) dio error 521 el 2-dic: es del proveedor; el sistema siguió funcionando.
+
+## 6-dic-2026 — Alta de expedientes con IA (rama claude/festive-hypatia-c0hznh)
+Pedido del Lic.: dar de alta juicios activos subiendo la demanda y que la IA llene los datos; además los "datos iniciales"
+que se piden al cliente por WhatsApp (nombre, empresa, domicilio de la empresa, fechas de ingreso y baja, puesto, salario
+mensual, domicilio particular, teléfono, email, CURP, número de INE, estado civil, ¿firmó renuncia?, INE ambos lados,
+relatoría del despido, constancia de semanas cotizadas IMSS), aceptando texto, documentos, capturas y fotos. Decisiones:
+sin pantalla de revisión (autónomo); solo llena vacíos; si no coincide, pregunta al abogado; del IMSS guardar NSS, semanas,
+salario registrado, fecha de alta y patrón. Cada documento se lee en su propia llamada para no pasar el tiempo del servidor.

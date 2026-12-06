@@ -26,14 +26,15 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=187`, `style.css?v=17`, `sw.js ela-shell-v112`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=188`, `style.css?v=17`, `sw.js ela-shell-v113`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
   expediente_documentos) corrida 28-nov. 079 (`ia_fecha_acuerdo`) corrida 28-nov.
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
-  expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. Siguiente libre: 085.**
+  expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
+  `expediente_datos_diferencias`) DADA 6-dic, falta confirmar que se corrió. Siguiente libre: 086.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (472 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -227,6 +228,17 @@ actora) → Pendiente de N días contados **desde la fecha del acuerdo** (colch�
 hay certeza) + push al abogado, abogado 2 y administradores. Nunca desde avisos descartados, nunca fechas pasadas,
 no duplica.
 
+**Alta y datos con IA (6-dic, decisión del Lic.):** botón "🤖 Nuevo con IA" (lista) y "Llenar datos con IA" (Editar datos):
+se sube la demanda, documentos del cliente (INE, CURP, IMSS, capturas, Word) y/o el texto que mandó el cliente; todo queda
+en Documentos y la IA llena SOLO campos vacíos (`api/datos_ia_helpers.php`). Si un dato no coincide → "Preguntas al abogado"
+(`etapa_key='dato'`, contesta "documento", "dejar" o el dato correcto); textos largos solo se anotan en Actividad. Hechos
+laborales solo de nuestra parte/cliente; de contraparte/autoridad solo nombres, domicilio del demandado, expediente y Tribunal
+(catálogo CDMX/Edomex copiado en `DATOS_IA_TRIBUNALES`: si se agrega uno en app.js, agregarlo ahí). Fecha de alta IMSS nunca es
+fecha de ingreso. Después, `cron_analizar_documentos_ia.php` lee solo los documentos nuevos subidos por personas (demanda,
+constancia, datos del cliente, pruebas, otro; no acuerdos ni promociones), 4 por corrida, 3 intentos. Pruebas:
+`php scripts/pruebas_datos_ia.php`. Campos nuevos: domicilio_actor, numero_ine, estado_civil, firmo_renuncia, relato_hechos,
+nss, semanas_cotizadas, salario_imss, fecha_alta_imss, patron_imss.
+
 **Términos por desahogar (28-nov, decisión del Lic.):** pantalla propia + panel del Tablero con TODOS los términos, sin botón "Ver todos" (reemplazó a
 "Qué hacer hoy"). Lista calculada en el servidor (`api/terminos_helpers.php`, `terminos_list.php`), la misma que
 avisa al celular `cron_terminos_avisos.php` (2 días hábiles o menos; audiencias 3; abogado 1, 2 y admins).
@@ -343,6 +355,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Alta con IA (6-dic):** correr 085 ANTES de subir el zip (sin ella, "Editar datos" falla al guardar los campos nuevos).
+  Probar con una demanda real y revisar Actividad de la IA / `[datos_ia]` en ia_debug.log. La 085 deja para releer las
+  demandas y constancias ya subidas (completa los juicios activos poco a poco, 4 cada 15 min): avisar al Lic. del costo.
 - **Ventas vs octubre (6-dic, SQL semanal):** semana 30-nov = $11,976 asesorías (24 pagos, 3.9 por cada 100 nuevos, igual que oct ~4)
   + 22 cursos (antes 1-6/semana) ≈ $18,500, mejor semana desde octubre; 16 y 23-nov fueron el bache ($5,988 c/u, 2.5 por 100).
   Punto débil: apartaron 100 y pagaron 24 (oct: 3-4 de cada 10 que apartan). **9-dic (OK del Lic. "si dale"):** revisar uno por uno a los
