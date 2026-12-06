@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=190`, `style.css?v=17`, `sw.js ela-shell-v115`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=190` SUBIDO 6-dic, `style.css?v=17`, `sw.js ela-shell-v115`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
-  `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) DADA 6-dic, correrla ANTES de subir el zip v=190. Siguiente libre: 087.**
+  `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. Siguiente libre: 087.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (472 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -355,7 +355,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
-- **Zip v=190 (6-dic, "dale a todo" del Lic.; NO subido aún, tampoco el v=189):** (1) en "Nuevo con IA" el recuadro de WhatsApp va ARRIBA con
+- **Zip v=190 (6-dic, "dale a todo" del Lic.; SUBIDO 6-dic con 086 corrida y federal.js copiado; incluye v=189):** (1) en "Nuevo con IA" el recuadro de WhatsApp va ARRIBA con
   botón "📋 Pegar de WhatsApp"; (2) chip "🆕 Recientes" en Expedientes (orden por `meta.creado_en`, muestra "Alta: fecha") y etiquetas
   "🤖 Alta con IA" (historial 'Expediente creado con IA%') / "🤖 Datos por IA" (historial de 'IA (datos del expediente)'), calculadas en
   bootstrap para todos; (3) **Instancias del amparo** (pestaña Amparo, 5 renglones: tipo, órgano [Colegiados 1o/2o Circuito, SCJN
