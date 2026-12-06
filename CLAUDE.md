@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=192` POR SUBIR 6-dic, `style.css?v=17`, `sw.js ela-shell-v117`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=192` SUBIDO 6-dic, `style.css?v=17`, `sw.js ela-shell-v117`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -369,7 +369,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   "Socio asignado" solo lo cambia un administrador; "Segundo socio" el administrador o el socio asignado (candado en `expedientes_update_interno.php`
   + casillas bloqueadas en Editar datos). Cada movimiento (y cada alta) avisa al celular: al que recibe ("Te asignaron…", con preguntas pendientes),
   al que lo pierde y a TODOS los administradores salvo quien lo hizo (`expediente_avisar_asignacion()`); push abre `?expediente=ID`.
-  Zip: expediente_helpers, expedientes_create, expedientes_datos_ia_subir, expedientes_update_interno, app.js v192, index, sw v117. POR SUBIR.
+  Zip: expediente_helpers, expedientes_create, expedientes_datos_ia_subir, expedientes_update_interno, app.js v192, index, sw v117. SUBIDO 6-dic.
 - **Número de expediente solo "N/AAAA" (6-dic, decisión del Lic., caso 427/2024-I de Lesly):** la IA de alta guarda `exp` solo como
   número/año (`datos_ia_normalizar_valor()`; un folio sin número/año no se llena). Todos los robots comparan número/año; el Federal
   comparaba exacto y ahora tiene respaldo 'N:'+número/año (si 2 federales comparten número/año, no cruza). Zip: datos_ia_helpers.php + federal.js SUBIDO 6-dic.
