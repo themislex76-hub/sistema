@@ -587,3 +587,189 @@ function amparo_instancias_normalizar(array $arr): array
     }
     return $out;
 }
+
+// "AD 123/2026", "D.T. 0123/2026", "123 / 2026" -> "123/2026" (así salen en el portal Federal).
+function amparo_numero_corto(string $s): string
+{
+    return preg_match('/(\d{1,6})\s*\/\s*(\d{4})/', $s, $m) ? ((int)$m[1]) . '/' . $m[2] : '';
+}
+
+function amparo_texto_simple(string $s): string
+{
+    $s = mb_strtolower(trim($s), 'UTF-8');
+    $s = strtr($s, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+    return preg_replace('/\s+/', ' ', $s);
+}
+
+// (6-dic-2026, decisión del Lic.) La IA de acuerdos encontró amparos/recursos CON NÚMERO
+// (ia_parsear_amparos()): se agregan a la pestaña Amparo para que el robot Federal los vigile.
+// Candados: nunca borra ni cambia lo capturado; usa el siguiente renglón libre (máx. 5); si el
+// número ya está, no lo repite (solo completa tipo/órgano si estaban vacíos); nunca el número del
+// propio juicio; si ya hay uno del MISMO tipo y MISMO órgano con OTRO número, pregunta al abogado.
+// Nunca pone fechas de notificación ni plazos. Todo a "Actividad de la IA" + push. Devuelve cuántos agregó.
+function ia_aplicar_amparos(PDO $pdo, array $expediente, array $amparos, array $usuarioLog, string $origenLog): int
+{
+    if (!$amparos) return 0;
+    $expId = (int)$expediente['id'];
+    try {
+        $st = $pdo->prepare('SELECT * FROM expedientes WHERE id = :id');
+        $st->execute([':id' => $expId]);
+        $fila = $st->fetch() ?: $expediente;
+    } catch (\Throwable $e) {
+        $fila = $expediente;
+    }
+    $instancias = amparo_instancias_decodificar($fila['amparo_instancias'] ?? null, $fila);
+    $propio = amparo_numero_corto((string)($fila['exp'] ?? ''));
+    $avisos = [];
+    $cambio = false;
+
+    foreach ($amparos as $a) {
+        $numero = amparo_numero_corto((string)($a['numero'] ?? ''));
+        if ($numero === '' || $numero === $propio) continue;
+        $tipo = isset(AMPARO_INSTANCIA_TIPOS[$a['tipo'] ?? '']) ? $a['tipo'] : 'otro';
+        $organo = trim((string)($a['organo'] ?? ''));
+        $cita = trim((string)($a['cita'] ?? ''));
+        $nombreTipo = AMPARO_INSTANCIA_TIPOS[$tipo][0];
+
+        // ¿Ya está ese número?
+        $idx = null;
+        foreach ($instancias as $i => $ins) {
+            if (amparo_numero_corto($ins['expediente']) === $numero) { $idx = $i; break; }
+        }
+        if ($idx !== null) {
+            $completo = [];
+            if ($instancias[$idx]['tipo'] === '' && $tipo !== 'otro') { $instancias[$idx]['tipo'] = $tipo; $completo[] = 'tipo'; }
+            if ($instancias[$idx]['organo'] === '' && $organo !== '') { $instancias[$idx]['organo'] = $organo; $completo[] = 'órgano'; }
+            if ($completo) {
+                $cambio = true;
+                log_historial($pdo, $expId, $usuarioLog, 'amparo_ia', null,
+                    "Amparo $numero: se completó " . implode(' y ', $completo) . " ($origenLog: \"" . mb_substr($cita, 0, 200) . '")');
+            }
+            continue;
+        }
+
+        // ¿Mismo tipo y mismo órgano con OTRO número? -> preguntar, no agregar.
+        $conflicto = null;
+        foreach ($instancias as $ins) {
+            if ($organo !== '' && $ins['tipo'] === $tipo && $ins['expediente'] !== ''
+                && amparo_texto_simple($ins['organo']) === amparo_texto_simple($organo)) { $conflicto = $ins; break; }
+        }
+        if ($conflicto) {
+            ia_amparo_preguntar($pdo, $fila, $conflicto, ['tipo' => $tipo, 'organo' => $organo, 'numero' => $numero, 'cita' => $cita], $origenLog);
+            continue;
+        }
+
+        if (count($instancias) >= AMPARO_INSTANCIAS_MAX) {
+            log_historial($pdo, $expId, $usuarioLog, 'amparo_ia', null,
+                "$nombreTipo $numero no se agregó: ya están ocupados los " . AMPARO_INSTANCIAS_MAX . " renglones de Amparo ($origenLog). Capturarlo a mano.");
+            $avisos[] = "La IA encontró $nombreTipo $numero pero ya no hay renglón libre en Amparo: revísalo.";
+            continue;
+        }
+        $instancias[] = ['tipo' => $tipo, 'organo' => $organo, 'expediente' => $numero, 'fecha_notif' => '', 'fecha_presentacion' => '', 'presentado' => false];
+        $cambio = true;
+        log_historial($pdo, $expId, $usuarioLog, 'amparo_ia', null,
+            "$nombreTipo $numero" . ($organo !== '' ? " ($organo)" : '') . " agregado a la pestaña Amparo ($origenLog: \"" . mb_substr($cita, 0, 200) . '")');
+        $avisos[] = "La IA registró $nombreTipo $numero" . ($organo !== '' ? " del $organo" : '') . '. El robot Federal ya lo vigila. Captura la fecha de notificación si corre un plazo.';
+    }
+
+    if ($cambio) {
+        $instancias = amparo_instancias_normalizar($instancias);
+        $primera = $instancias[0] ?? null;
+        $pdo->prepare('UPDATE expedientes SET amparo_instancias = :ins, amparo_activo = 1,
+                          amparo_tribunal = :t, amparo_expediente = :e, actualizado_en = NOW() WHERE id = :id')
+            ->execute([
+                ':ins' => json_encode($instancias, JSON_UNESCAPED_UNICODE),
+                ':t' => ($primera && $primera['organo'] !== '') ? $primera['organo'] : ($fila['amparo_tribunal'] ?? null),
+                ':e' => ($primera && $primera['expediente'] !== '') ? $primera['expediente'] : ($fila['amparo_expediente'] ?? null),
+                ':id' => $expId,
+            ]);
+    }
+    if ($avisos) {
+        try {
+            require_once __DIR__ . '/push_helpers.php';
+            $dest = array_filter([(int)($fila['abogado_id'] ?? 0), (int)($fila['abogado_id_2'] ?? 0)]);
+            foreach ($pdo->query("SELECT id FROM usuarios WHERE rol = 'administrador' AND activo = 1")->fetchAll(PDO::FETCH_COLUMN) as $adm) $dest[] = (int)$adm;
+            $titulo = '⚖️ Exp. ' . (($fila['exp'] ?? '') ?: $expId) . ' -- amparo';
+            foreach (array_unique($dest) as $uid) foreach ($avisos as $t) push_enviar_a_usuario($pdo, $uid, $titulo, $t, '/sistema/');
+        } catch (\Throwable $e) {
+            error_log('[amparo_ia] push falló: ' . $e->getMessage());
+        }
+    }
+    return count(array_filter($avisos, fn($t) => str_starts_with($t, 'La IA registró')));
+}
+
+// Pregunta al abogado cuando el acuerdo trae otro número para un amparo del mismo tipo y órgano.
+// Contesta "agregar" (se suma como renglón nuevo) o "dejar" (no se toca). Una sola vez por número.
+function ia_amparo_preguntar(PDO $pdo, array $fila, array $actual, array $nuevo, string $origenLog): void
+{
+    $eid = (int)$fila['id'];
+    $clave = 'amparo_' . substr(md5($nuevo['numero'] . '|' . $nuevo['tipo']), 0, 30);
+    $ya = $pdo->prepare('SELECT 1 FROM supervisor_preguntas WHERE expediente_id = :e AND clave = :k');
+    $ya->execute([':e' => $eid, ':k' => $clave]);
+    if ($ya->fetch()) return;
+    $nombreTipo = AMPARO_INSTANCIA_TIPOS[$nuevo['tipo']][0] ?? 'Amparo';
+    $pregunta = "En la pestaña Amparo está el $nombreTipo {$actual['expediente']} ({$actual['organo']}), pero un acuerdo "
+        . "($origenLog) menciona el número {$nuevo['numero']} del mismo órgano"
+        . ($nuevo['cita'] !== '' ? ' ("' . mb_substr($nuevo['cita'], 0, 200) . '")' : '') . '. '
+        . '¿Es otro asunto? Conteste "agregar" para sumarlo como renglón nuevo, o "dejar" para no tocar nada.';
+    $pdo->prepare('INSERT INTO supervisor_preguntas (expediente_id, clave, etapa_key, pregunta) VALUES (:e, :k, :et, :p)')
+        ->execute([':e' => $eid, ':k' => $clave, ':et' => 'amparo_ia', ':p' => $pregunta]);
+    $pid = (int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO expediente_datos_diferencias (expediente_id, pregunta_id, campo, valor_actual, valor_documento)
+                   VALUES (:e, :p, :c, :a, :n)')
+        ->execute([':e' => $eid, ':p' => $pid, ':c' => 'amparo_instancia', ':a' => (string)$actual['expediente'],
+                   ':n' => json_encode($nuevo, JSON_UNESCAPED_UNICODE)]);
+    log_historial($pdo, $eid, ['id' => null, 'nombre' => 'IA (lectura de acuerdos)'], 'amparo_ia_pregunta', (string)$actual['expediente'],
+        "Otro número ({$nuevo['numero']}) para $nombreTipo del mismo órgano -- se preguntó al abogado");
+    try {
+        require_once __DIR__ . '/push_helpers.php';
+        $dest = array_filter([(int)($fila['abogado_id'] ?? 0), (int)($fila['abogado_id_2'] ?? 0)]);
+        foreach ($pdo->query("SELECT id FROM usuarios WHERE rol = 'administrador' AND activo = 1")->fetchAll(PDO::FETCH_COLUMN) as $adm) $dest[] = (int)$adm;
+        foreach (array_unique($dest) as $uid) {
+            push_enviar_a_usuario($pdo, $uid, '🧑‍⚖️ Número de amparo que no coincide', 'Exp. ' . (($fila['exp'] ?? '') ?: $eid) . ': ' . mb_substr($pregunta, 0, 300), '/sistema/?pregunta=' . $pid);
+        }
+    } catch (\Throwable $e) {
+        error_log('[amparo_ia] push falló: ' . $e->getMessage());
+    }
+}
+
+// Respuesta del abogado a ia_amparo_preguntar(). ['entendido'=>bool, 'aplicado'=>bool, 'mensaje'=>string]
+function ia_amparo_resolver_respuesta(PDO $pdo, array $pregunta, string $respuesta, array $user): array
+{
+    $r = amparo_texto_simple($respuesta);
+    $agregar = (bool)preg_match('/\b(agregar|agregalo|agregarlo|si|sumar|sumalo)\b/u', $r);
+    $dejar = (bool)preg_match('/\b(dejar|dejalo|no|nada)\b/u', $r);
+    if ($agregar === $dejar) return ['entendido' => false, 'aplicado' => false, 'mensaje' => 'Conteste "agregar" o "dejar".'];
+    $st = $pdo->prepare("SELECT * FROM expediente_datos_diferencias WHERE pregunta_id = :p AND campo = 'amparo_instancia' AND estado = 'pendiente'");
+    $st->execute([':p' => (int)$pregunta['id']]);
+    $dif = $st->fetch();
+    if (!$dif) return ['entendido' => true, 'aplicado' => false, 'mensaje' => 'Ya estaba resuelta.'];
+    $eid = (int)$pregunta['expediente_id'];
+    if ($dejar) {
+        $pdo->prepare("UPDATE expediente_datos_diferencias SET estado = 'conservada' WHERE id = :id")->execute([':id' => $dif['id']]);
+        log_historial($pdo, $eid, $user, 'amparo_ia_respuesta', null, 'No se agregó el número del acuerdo (respuesta: dejar)');
+        return ['entendido' => true, 'aplicado' => false, 'mensaje' => 'No se tocó la pestaña Amparo.'];
+    }
+    $nuevo = json_decode((string)$dif['valor_documento'], true) ?: [];
+    $fila = $pdo->prepare('SELECT * FROM expedientes WHERE id = :id');
+    $fila->execute([':id' => $eid]);
+    $fila = $fila->fetch();
+    $instancias = amparo_instancias_decodificar($fila['amparo_instancias'] ?? null, $fila);
+    foreach ($instancias as $ins) {
+        if (amparo_numero_corto($ins['expediente']) === ($nuevo['numero'] ?? '')) {
+            $pdo->prepare("UPDATE expediente_datos_diferencias SET estado = 'aplicada' WHERE id = :id")->execute([':id' => $dif['id']]);
+            return ['entendido' => true, 'aplicado' => false, 'mensaje' => 'Ese número ya estaba en la pestaña Amparo.'];
+        }
+    }
+    if (count($instancias) >= AMPARO_INSTANCIAS_MAX) {
+        return ['entendido' => true, 'aplicado' => false, 'mensaje' => 'Ya están ocupados los ' . AMPARO_INSTANCIAS_MAX . ' renglones de Amparo: captúralo a mano.'];
+    }
+    $instancias[] = ['tipo' => $nuevo['tipo'] ?? 'otro', 'organo' => $nuevo['organo'] ?? '', 'expediente' => $nuevo['numero'] ?? '',
+                     'fecha_notif' => '', 'fecha_presentacion' => '', 'presentado' => false];
+    $instancias = amparo_instancias_normalizar($instancias);
+    $pdo->prepare('UPDATE expedientes SET amparo_instancias = :ins, amparo_activo = 1, actualizado_en = NOW() WHERE id = :id')
+        ->execute([':ins' => json_encode($instancias, JSON_UNESCAPED_UNICODE), ':id' => $eid]);
+    $pdo->prepare("UPDATE expediente_datos_diferencias SET estado = 'aplicada' WHERE id = :id")->execute([':id' => $dif['id']]);
+    log_historial($pdo, $eid, $user, 'amparo_ia_respuesta', null, 'Agregado a la pestaña Amparo: ' . ($nuevo['numero'] ?? ''));
+    return ['entendido' => true, 'aplicado' => true, 'mensaje' => 'Se agregó ' . ($nuevo['numero'] ?? '') . ' a la pestaña Amparo.'];
+}

@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=190` SUBIDO 6-dic, `style.css?v=17`, `sw.js ela-shell-v115`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=191` POR SUBIR 6-dic [v190 subido], `style.css?v=17`, `sw.js ela-shell-v116`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -355,6 +355,13 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Amparos desde acuerdos (6-dic, OK del Lic.):** la IA de acuerdos (PARTE 5, `ia_parsear_amparos()`) reporta amparos/recursos SOLO con número
+  asignado y cita literal que lo traiga; `ia_aplicar_amparos()` (expediente_helpers.php, en los 2 crons; nunca con aviso descartado ni promociones)
+  lo agrega al siguiente renglón libre de la pestaña Amparo como N/AAAA (así sale en el portal; `amparo_numero_corto()`), marca amparo activo,
+  push y Actividad de la IA (`amparo_ia`). Nunca borra/cambia lo capturado, nunca fechas ni plazos, nunca el número del propio juicio. Mismo
+  tipo+órgano con otro número -> "Preguntas al abogado" (`etapa_key='amparo_ia'`, contesta "agregar"/"dejar"). El robot Federal compara solo
+  número/año (`claveAmparo()`), así "AD 123/2026" capturado ya cruza con "123/2026". Zip por subir: ia_helpers, expediente_helpers, 2 crons,
+  supervisor_pregunta_responder, app.js v191/index/sw v116 + federal.js aparte. Sin migración.
 - **Zip v=190 (6-dic, "dale a todo" del Lic.; SUBIDO 6-dic con 086 corrida y federal.js copiado; incluye v=189):** (1) en "Nuevo con IA" el recuadro de WhatsApp va ARRIBA con
   botón "📋 Pegar de WhatsApp"; (2) chip "🆕 Recientes" en Expedientes (orden por `meta.creado_en`, muestra "Alta: fecha") y etiquetas
   "🤖 Alta con IA" (historial 'Expediente creado con IA%') / "🤖 Datos por IA" (historial de 'IA (datos del expediente)'), calculadas en

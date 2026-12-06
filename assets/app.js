@@ -2424,7 +2424,7 @@ function amparoInstanciaRenglonHTML(ins, n){
       <div class="field"><label>Tipo</label>
         <select class="ai-tipo"><option value="">Selecciona...</option>${Object.entries(AMPARO_INSTANCIA_TIPOS).map(([k,v])=>`<option value="${k}" ${ins.tipo===k?'selected':''}>${escapeHTML(v[0])}${v[1]?` (${v[1]} días)`:''}</option>`).join('')}</select></div>
       <div class="field"><label>Número de expediente</label>
-        <input type="text" class="ai-exp" placeholder="Ej. AD 123/2026, RR 45/2027, ADR 800/2027" value="${escapeHTML(ins.expediente||'')}"></div>
+        <input type="text" class="ai-exp" placeholder="Ej. 123/2026 (como sale en el portal)" value="${escapeHTML(ins.expediente||'')}"></div>
     </div>
     <div class="field" style="margin-top:8px;"><label>Tribunal / Juzgado / SCJN</label>
       <select class="ai-organo">${amparoOrganoOptionsHTML(ins.organo||'')}</select>

@@ -120,6 +120,12 @@ foreach ($avisos as $aviso) {
     // Pendientes y push. Nunca con un aviso descartado (ej. otro expediente con el
     // mismo número): ese no es nuestro asunto.
     if (($aviso['estado'] ?? '') !== 'descartado') {
+        // (6-dic-2026) Amparos/recursos con número -> pestaña Amparo (el robot Federal los busca en la siguiente corrida).
+        try {
+            ia_aplicar_amparos($pdo, $expediente, $resultado['amparos'] ?? [], $usuarioLog, 'acuerdo ' . (string)($doc['nombre_archivo'] ?? 'del boletín'));
+        } catch (\Throwable $e) {
+            file_put_contents(__DIR__ . '/ia_debug.log', date('c') . ' | [amparo_ia] error: ' . $e->getMessage() . "\n", FILE_APPEND);
+        }
         $agendados = ia_aplicar_agenda_y_terminos(
             $pdo, $expediente, $resultado, $aviso['fecha_publicacion'], $etapas, $usuarioLog,
             'a partir del acuerdo del boletín', (string)($doc['nombre_archivo'] ?? 'acuerdo')

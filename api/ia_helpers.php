@@ -7375,6 +7375,19 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         . 'expresamente -- NUNCA deduzcas uno de la ley si el documento no lo dice, y NUNCA calcules la fecha de '
         . 'vencimiento. (c) FECHA_ACUERDO: la fecha en que se dictó el documento, tal como aparece en él.'
         . "\n\n"
+        // (6-dic-2026, decisión del Lic.) Amparos y recursos que el documento menciona con su NÚMERO, para
+        // llenar la pestaña Amparo y que el robot Federal los vigile (ia_aplicar_amparos()).
+        . 'PARTE 5 -- amparos y recursos: si el documento menciona un juicio de amparo o un recurso (amparo directo, '
+        . 'amparo adhesivo, amparo indirecto, recurso de revisión, amparo directo en revisión ante la Suprema Corte, '
+        . 'queja, reclamación) CON EL NÚMERO DE EXPEDIENTE que le asignó el órgano federal (Tribunal Colegiado, '
+        . 'Juzgado de Distrito o Suprema Corte), repórtalo. TIPO: amparo_directo, amparo_adhesivo, amparo_indirecto, '
+        . 'revision, adr (amparo directo en revisión ante la SCJN), queja, reclamacion u otro. ORGANO: el nombre del '
+        . 'órgano tal como lo escribe el documento (ej. "Séptimo Tribunal Colegiado en Materia de Trabajo del Primer '
+        . 'Circuito"), o (ninguno) si no lo dice. NUMERO: solo número y año, sin letras (ej. "D.T. 123/2026" se '
+        . 'escribe 123/2026). CITA: la frase literal del documento donde aparece ese número. NUNCA pongas el número '
+        . 'del juicio laboral de este expediente, ni un número que no esté escrito en el documento; si el documento '
+        . 'solo dice que se presentó un amparo o que se remite al Tribunal Colegiado "en turno" sin número, NO lo reportes.'
+        . "\n\n"
         . "Responde EXACTAMENTE en este formato (las líneas en mayúsculas son literales):\n\n"
         . "RESUMEN: [tu resumen aquí]\nEVENTO: [clave exacta] | FECHA: [YYYY-MM-DD o (ninguna)] | CITA: [frase literal]\n(repite la línea "
         . "EVENTO si hay más de una etapa, o escribe una sola línea \"EVENTO: (ninguno)\")\nCATEGORIA: [clave "
@@ -7383,7 +7396,9 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         . "audiencia; si no hay, una sola línea \"AUDIENCIA: (ninguna)\")\n"
         . "TERMINO: [actora, demandada o ambas] | DIAS: [número] | TIPO: [habiles o naturales] | PARA: [breve]\n(una "
         . "línea por término; si no hay, una sola línea \"TERMINO: (ninguno)\")\n"
-        . "FECHA_ACUERDO: [YYYY-MM-DD o (ninguna)]";
+        . "FECHA_ACUERDO: [YYYY-MM-DD o (ninguna)]\n"
+        . "AMPARO: [tipo] | ORGANO: [nombre o (ninguno)] | NUMERO: [número/año] | CITA: [frase literal]\n(una línea por "
+        . "amparo o recurso con número; si no hay, una sola línea \"AMPARO: (ninguno)\")";
 
     // (30 nov 2026, pedido del Lic.) PROMOCIÓN de una parte (la baja el robot Federal de la columna
     // "Archivo Promoción"): es lo que PIDE una parte, no lo que resolvió el Tribunal. Nunca llena
@@ -7549,7 +7564,34 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         'audiencias' => $agenda['audiencias'],
         'terminos' => $agenda['terminos'],
         'fecha_acuerdo' => $agenda['fecha_acuerdo'],
+        'amparos' => ia_parsear_amparos($texto),
     ];
+}
+
+// (6-dic-2026, decisión del Lic.) Lee la PARTE 5: amparos y recursos con número. Candados: tipo
+// conocido, número "N/AAAA" (se quitan letras como "D.T."), año razonable, y la CITA literal debe
+// traer ese número (si no, se descarta: la IA no puede inventarlo).
+function ia_parsear_amparos(string $texto): array
+{
+    require_once __DIR__ . '/expediente_helpers.php';
+    $out = [];
+    if (!preg_match_all('/^AMPARO:\s*([a-z_]+)\s*\|\s*ORGANO:\s*(.*?)\s*\|\s*NUMERO:\s*(.*?)\s*\|\s*CITA:\s*(.+)$/miu', $texto, $ms, PREG_SET_ORDER)) return [];
+    $anioMax = (int)date('Y') + 1;
+    foreach ($ms as $m) {
+        $tipo = strtolower($m[1]);
+        if (!isset(AMPARO_INSTANCIA_TIPOS[$tipo])) continue;
+        $numero = amparo_numero_corto($m[3]);
+        if ($numero === '') continue;
+        $anio = (int)substr($numero, strpos($numero, '/') + 1);
+        if ($anio < 1990 || $anio > $anioMax) continue;
+        $cita = trim($m[4]);
+        [$n, $a] = explode('/', $numero);
+        if (!preg_match('/(?<!\d)0*' . $n . '\s*\/\s*' . $a . '(?!\d)/u', $cita)) continue;
+        $organo = trim($m[2]);
+        if ($organo === '' || preg_match('/^\(?ningun[oa]\)?$/iu', $organo)) $organo = '';
+        $out[] = ['tipo' => $tipo, 'organo' => mb_substr($organo, 0, 255), 'numero' => $numero, 'cita' => mb_substr($cita, 0, 300)];
+    }
+    return $out;
 }
 
 // (29 nov 2026, caso real Exp. 501/2026: "da vista a la actora por 8 días para objetar y replicar" quedó como

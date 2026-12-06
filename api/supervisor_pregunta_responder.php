@@ -75,6 +75,15 @@ if ($pregunta['etapa_key'] === 'dato') {
     respond(['ok' => true, 'aplicado' => $rd['aplicado'], 'mensaje' => $rd['mensaje']]);
 }
 
+// (6-dic-2026) Número de amparo que no coincide (ia_amparo_preguntar()): "agregar" o "dejar".
+if ($pregunta['etapa_key'] === 'amparo_ia') {
+    $ra = ia_amparo_resolver_respuesta($pdo, $pregunta, $respuesta, $user);
+    if (!$ra['entendido']) fail($ra['mensaje'], 400);
+    $pdo->prepare('UPDATE supervisor_preguntas SET respuesta = :r, estado = :s, respondido_por = :u, respondido_en = NOW() WHERE id = :id')
+        ->execute([':r' => $respuesta, ':s' => $ra['aplicado'] ? 'aplicada' : 'respondida', ':u' => $user['id'], ':id' => $id]);
+    respond(['ok' => true, 'aplicado' => $ra['aplicado'], 'mensaje' => $ra['mensaje']]);
+}
+
 $etapaPregunta = in_array($pregunta['etapa_key'], ETAPA_KEYS, true) ? $pregunta['etapa_key'] : null;
 $resultado = ia_interpretar_respuesta_supervisor($pregunta['pregunta'], $respuesta, date('Y-m-d'), $rutaDocumento, $mimeDocumento, $etapaPregunta);
 $fechaMencionada = $resultado['fecha_mencionada'] ?? null;

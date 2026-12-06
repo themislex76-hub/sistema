@@ -982,5 +982,47 @@ caso('6-dic: las 2 versiones del prompt traen las reglas del 6-dic', str_contain
 caso('6-dic: aviso del límite ya no dice "Por hoy ya platicamos" y se reconoce como automático', ia_es_mensaje_automatico('Para revisar tu caso a fondo, el Lic. Rubén Buerhend te da una asesoría telefónica de 1 hora por $499 (te llama a este mismo número). Si te interesa, contéstame HORARIOS y te paso los disponibles.') && !str_contains(file_get_contents(__DIR__ . '/../api/whatsapp_procesar.php'), "= 'Por hoy ya platicamos"));
 caso('6-dic: "HORARIOS" pasa el límite de mensajes', whatsapp_texto_es_de_agendar('HORARIOS'));
 
+echo "60) IA de acuerdos -> pestaña Amparo (6-dic)\n";
+$am = ia_parsear_amparos("RESUMEN: x\nAMPARO: amparo_directo | ORGANO: Primer Tribunal Colegiado en Materia de Trabajo del Primer Circuito | NUMERO: D.T. 0123/2026 | CITA: se registró con el número D.T. 0123/2026\n"
+    . "AMPARO: revision | ORGANO: (ninguno) | NUMERO: 45/2027 | CITA: se admite el recurso de revisión\n"
+    . "AMPARO: inventado | ORGANO: x | NUMERO: 9/2026 | CITA: registrado 9/2026\n"
+    . "AMPARO: queja | ORGANO: (ninguno) | NUMERO: 77/2026 | CITA: queja número Q. 77 / 2026\n"
+    . "AMPARO: (ninguno)");
+caso('amparo: "D.T. 0123/2026" se guarda como 123/2026 (como en el portal)', ($am[0]['numero'] ?? '') === '123/2026' && $am[0]['tipo'] === 'amparo_directo', json_encode($am));
+caso('amparo: cita sin el número se rechaza', !in_array('45/2027', array_column($am, 'numero'), true));
+caso('amparo: tipo inventado se rechaza', !in_array('9/2026', array_column($am, 'numero'), true));
+caso('amparo: "Q. 77 / 2026" en la cita cuenta; órgano (ninguno) queda vacío', ($am[1]['numero'] ?? '') === '77/2026' && $am[1]['organo'] === '');
+caso('amparo: "(ninguno)" no inventa nada', ia_parsear_amparos("AMPARO: (ninguno)") === []);
+caso('amparo: amparo_numero_corto', amparo_numero_corto('AD 045/2027') === '45/2027' && amparo_numero_corto('sin número') === '');
+
+$pdoA = pdo_nuevo();
+$pdoA->sqliteCreateFunction('NOW', fn() => date('Y-m-d H:i:s'), 0);
+$pdoA->exec("CREATE TABLE expedientes (id INTEGER PRIMARY KEY, exp TEXT, abogado_id INT, abogado_id_2 INT, amparo_activo INT, amparo_tribunal TEXT, amparo_expediente TEXT, amparo_instancias TEXT, actualizado_en TEXT)");
+$pdoA->exec("CREATE TABLE expediente_historial (id INTEGER PRIMARY KEY AUTOINCREMENT, expediente_id INT, usuario_id INT, usuario_nombre TEXT, campo TEXT, antes TEXT, despues TEXT)");
+$pdoA->exec("CREATE TABLE usuarios (id INTEGER PRIMARY KEY, rol TEXT, activo INT)");
+$pdoA->exec("CREATE TABLE supervisor_preguntas (id INTEGER PRIMARY KEY AUTOINCREMENT, expediente_id INT, clave TEXT, etapa_key TEXT, pregunta TEXT, estado TEXT DEFAULT 'pendiente', respuesta TEXT, respondido_por INT, respondido_en TEXT)");
+$pdoA->exec("CREATE TABLE expediente_datos_diferencias (id INTEGER PRIMARY KEY AUTOINCREMENT, expediente_id INT, pregunta_id INT, documento_id INT, campo TEXT, valor_actual TEXT, valor_documento TEXT, estado TEXT DEFAULT 'pendiente')");
+$pdoA->exec("INSERT INTO expedientes (id, exp, amparo_activo, amparo_tribunal, amparo_expediente) VALUES (1, '501/2026', 0, 'Primer Tribunal Colegiado', 'AD 123/2026')");
+$e1 = $pdoA->query('SELECT * FROM expedientes WHERE id = 1')->fetch();
+$logA = ['id' => null, 'nombre' => 'prueba'];
+$nA = ia_aplicar_amparos($pdoA, $e1, [
+    ['tipo' => 'amparo_directo', 'organo' => 'Primer Tribunal Colegiado', 'numero' => '123/2026', 'cita' => 'x'],   // ya estaba (capturado "AD 123/2026")
+    ['tipo' => 'revision', 'organo' => 'Segunda Sala de la SCJN', 'numero' => '800/2027', 'cita' => 'x'],           // nuevo
+    ['tipo' => 'amparo_directo', 'organo' => 'Primer Tribunal Colegiado', 'numero' => '555/2026', 'cita' => 'x'],   // mismo tipo y órgano, otro número
+    ['tipo' => 'amparo_directo', 'organo' => '', 'numero' => '501/2026', 'cita' => 'x'],                             // número del propio juicio
+], $logA, 'prueba');
+$insA = amparo_instancias_decodificar($pdoA->query('SELECT amparo_instancias FROM expedientes WHERE id = 1')->fetchColumn(), null);
+caso('amparo: agrega solo el nuevo, en el siguiente renglón, sin tocar el capturado', $nA === 1 && count($insA) === 2 && $insA[0]['expediente'] === 'AD 123/2026' && $insA[1]['expediente'] === '800/2027' && $insA[1]['fecha_notif'] === '', json_encode($insA));
+caso('amparo: marca amparo activo', (int)$pdoA->query('SELECT amparo_activo FROM expedientes WHERE id = 1')->fetchColumn() === 1);
+caso('amparo: otro número del mismo órgano -> pregunta al abogado', (int)$pdoA->query("SELECT COUNT(*) FROM supervisor_preguntas WHERE etapa_key = 'amparo_ia'")->fetchColumn() === 1);
+ia_aplicar_amparos($pdoA, $e1, [['tipo' => 'amparo_directo', 'organo' => 'Primer Tribunal Colegiado', 'numero' => '555/2026', 'cita' => 'x']], $logA, 'prueba');
+caso('amparo: no repite la pregunta', (int)$pdoA->query("SELECT COUNT(*) FROM supervisor_preguntas")->fetchColumn() === 1);
+$pq = $pdoA->query('SELECT * FROM supervisor_preguntas')->fetch();
+caso('amparo: respuesta que no se entiende deja abierta la pregunta', ia_amparo_resolver_respuesta($pdoA, $pq, 'quién sabe', $logA)['entendido'] === false);
+$rA = ia_amparo_resolver_respuesta($pdoA, $pq, 'agregar', $logA);
+$insA = amparo_instancias_decodificar($pdoA->query('SELECT amparo_instancias FROM expedientes WHERE id = 1')->fetchColumn(), null);
+caso('amparo: "agregar" lo suma como renglón nuevo', $rA['aplicado'] && count($insA) === 3 && $insA[2]['expediente'] === '555/2026', json_encode($rA));
+caso('amparo: queda en Actividad de la IA', (int)$pdoA->query("SELECT COUNT(*) FROM expediente_historial WHERE campo LIKE 'amparo_ia%'")->fetchColumn() >= 3);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

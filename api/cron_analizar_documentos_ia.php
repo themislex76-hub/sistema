@@ -224,6 +224,12 @@ foreach ($documentos as $doc) {
     // (28 nov 2026) Audiencias señaladas y términos para nuestra parte -> Agenda,
     // Pendientes y push (ver ia_aplicar_agenda_y_terminos()). Sin fecha de respaldo:
     // aquí solo cuenta la fecha del acuerdo que la IA lea en el documento.
+    // (6-dic-2026) Amparos/recursos con número -> pestaña Amparo (el robot Federal los busca en la siguiente corrida).
+    try {
+        ia_aplicar_amparos($pdo, $expediente, $resultado['amparos'] ?? [], $usuarioLog, "'{$doc['nombre_archivo']}'");
+    } catch (\Throwable $e) {
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c') . ' | [amparo_ia] error: ' . $e->getMessage() . "\n", FILE_APPEND);
+    }
     $agendados = ia_aplicar_agenda_y_terminos(
         $pdo, $expediente, $resultado, null, $etapas, $usuarioLog,
         "a partir de '{$doc['nombre_archivo']}'", (string)$doc['nombre_archivo']

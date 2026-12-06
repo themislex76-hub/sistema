@@ -67,6 +67,18 @@ function guardarProcesados(obj) {
 function normalizeExp(s) {
   return (s || '').replace(/\s+/g, '').toUpperCase();
 }
+// (6-dic-2026) En el portal los amparos salen solo con número y año ("123/2026"),
+// pero en el sistema a veces se capturan con letras ("AD 123/2026", "D.T. 123/2026").
+// Para amparos se compara solo "número/año" y en un índice aparte ("A:"), para que
+// no se cruce con un juicio laboral federal que tenga el mismo número.
+function numeroCorto(s) {
+  const m = /(\d{1,6})\s*\/\s*(\d{4})/.exec(s || '');
+  return m ? `${parseInt(m[1], 10)}/${m[2]}` : '';
+}
+function claveAmparo(s) {
+  const c = numeroCorto(s);
+  return c ? 'A:' + c : '';
+}
 // El número de expediente trae "/" (ej. "114/2026") -- usarlo tal cual en
 // un nombre de archivo de captura hace que Windows (y Playwright) lo
 // interprete como una subcarpeta que no existe, y la captura se pierde en
@@ -1516,7 +1528,7 @@ async function revisarSesion(cuenta, sesion, porNumero, estado, browser, ctl = {
     let fallasSeguidas = 0;
     for (const fila of filas) {
       const numExp = (fila['Número de expediente'] || {}).texto || '';
-      const match = porNumero.get(normalizeExp(numExp));
+      const match = sesion.esAmparo ? porNumero.get(claveAmparo(numExp)) : porNumero.get(normalizeExp(numExp));
       if (!match) continue;
       if (ctl.hechos.has(normalizeExp(numExp))) continue; // ya revisado antes de volver a iniciar sesión
       // (30 nov 2026) 2 expedientes seguidos que no se pudieron abrir = el
@@ -1582,7 +1594,7 @@ async function main() {
     // (6-dic-2026) Todas las instancias del amparo (directo, revisión, queja,
     // reclamación...), no solo la primera. Los números de la SCJN no salen en
     // este portal: simplemente no se encuentran.
-    const numerosAmparo = new Set([e.amparo_expediente, ...(e.amparo_numeros || [])].filter(Boolean).map(normalizeExp));
+    const numerosAmparo = new Set([e.amparo_expediente, ...(e.amparo_numeros || [])].map(claveAmparo).filter(Boolean));
     for (const n of numerosAmparo) {
       porNumero.set(n, e);
       conAmparo++;
