@@ -29,6 +29,7 @@ $pendientesByCase = [];
 $notasByCase = [];
 $historialByCase = [];
 $ultimoAcuerdoByCase = [];
+$iaByCase = [];
 
 if ($ids) {
     $in = implode(',', array_fill(0, count($ids), '?'));
@@ -112,6 +113,20 @@ if ($ids) {
         ];
     }
 
+    // (6-dic-2026) Etiquetas del botón "Recientes": creado con IA / datos llenados por IA.
+    // Se calcula para todos (el historial completo solo lo ve el Administrador).
+    $q = $pdo->prepare("SELECT expediente_id,
+            MAX(campo = 'expediente' AND despues LIKE 'Expediente creado con IA%') AS alta_ia,
+            MAX(usuario_nombre = 'IA (datos del expediente)' AND campo NOT LIKE 'dato\\_ia\\_%') AS datos_ia
+        FROM expediente_historial
+        WHERE expediente_id IN ($in)
+          AND (campo = 'expediente' OR usuario_nombre = 'IA (datos del expediente)')
+        GROUP BY expediente_id");
+    $q->execute($ids);
+    foreach ($q->fetchAll() as $r) {
+        $iaByCase[(int)$r['expediente_id']] = ['alta' => (bool)$r['alta_ia'], 'datos' => (bool)$r['datos_ia']];
+    }
+
     if ($isAdmin) {
         $q = $pdo->prepare("SELECT * FROM expediente_historial WHERE expediente_id IN ($in) ORDER BY creado_en ASC, id ASC");
         $q->execute($ids);
@@ -148,6 +163,10 @@ foreach ($expedientesRows as $r) {
         'amparo_tribunal' => $r['amparo_tribunal'] ?? '',
         'amparo_expediente' => $r['amparo_expediente'] ?? '',
         'amparo_notas' => $r['amparo_notas'] ?? '',
+        'amparo_instancias' => amparo_instancias_decodificar($r['amparo_instancias'] ?? null, $r),
+        'creado_en' => $r['creado_en'] ?? '',
+        'alta_ia' => $iaByCase[$id]['alta'] ?? false,
+        'datos_ia' => $iaByCase[$id]['datos'] ?? false,
         'convenio_manual' => [
             'activo' => (bool)$r['convenio_activo'],
             'monto' => $r['convenio_monto'] !== null ? (float)$r['convenio_monto'] : '',
@@ -164,7 +183,7 @@ foreach ($expedientesRows as $r) {
 
     // Estas columnas ya viven aparte en meta.*; no duplicarlas en el nivel superior.
     foreach (['notas_internas','cobro_pendiente','concluido_manual','amparo_activo','amparo_presentado',
-              'amparo_fecha_notif','amparo_tribunal','amparo_expediente','amparo_notas','convenio_activo','convenio_monto','convenio_fecha_pago',
+              'amparo_fecha_notif','amparo_tribunal','amparo_expediente','amparo_notas','amparo_instancias','convenio_activo','convenio_monto','convenio_fecha_pago',
               'codigo_acceso','portal_intentos_fallidos','portal_bloqueado_hasta','creado_en','actualizado_en'] as $k) {
         unset($case[$k]);
     }

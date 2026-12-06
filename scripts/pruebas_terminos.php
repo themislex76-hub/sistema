@@ -9,7 +9,8 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 $pdo->exec("CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT, rol TEXT, activo INT)");
 $pdo->exec("CREATE TABLE expedientes (id INTEGER PRIMARY KEY, exp TEXT, actor TEXT, demandado TEXT, status TEXT, concluido_manual INT DEFAULT 0,
-  representamos TEXT, abogado_id INT, abogado_id_2 INT, amparo_activo INT DEFAULT 0, amparo_presentado INT DEFAULT 0, amparo_fecha_notif TEXT)");
+  representamos TEXT, abogado_id INT, abogado_id_2 INT, amparo_activo INT DEFAULT 0, amparo_presentado INT DEFAULT 0, amparo_fecha_notif TEXT,
+  amparo_instancias TEXT, amparo_tribunal TEXT, amparo_expediente TEXT)");
 $pdo->exec("CREATE TABLE expediente_etapas (expediente_id INT, etapa_key TEXT, fecha TEXT, fecha_programada TEXT, hora TEXT)");
 $pdo->exec("CREATE TABLE expediente_pendientes (id INTEGER PRIMARY KEY, expediente_id INT, descripcion TEXT, fecha_inicio TEXT, dias INT, tipo TEXT, cumplido INT, ia_revisado_en TEXT, orden INT)");
 $pdo->exec("CREATE TABLE dias_inhabiles (fecha TEXT)");
@@ -49,6 +50,21 @@ $exp(9, 'actora', 2); $pdo->exec("UPDATE expedientes SET amparo_activo=1, amparo
 $exp(10, 'actora', 2); $pend(10, 'Hecho', '2026-11-20', 3, 'habiles', 1); $pend(10, 'Viejo', '2026-10-01', 3, 'habiles');
 // 11: contrarréplica en pendiente NO debe tapar la réplica automática (actora)
 $exp(11, 'actora', 2); $etapa(11, 'contestacion_recibida', '2026-11-26'); $pend(11, 'Vista de la contrarréplica', '2026-11-26', 3, 'habiles');
+
+// 12 (6-dic-2026): instancias del amparo. Revisión notificada 20-nov: 10 hábiles = 23..27,30,1,2,3,4 = 4-dic.
+//    Queja ya presentada -> nada. Reclamación sin fecha -> nada. Amparo directo (renglón) -> nada (plazo de arriba).
+//    Queja contra suspensión notificada 26-nov: 2 hábiles = 27,30 = 30-nov.
+$exp(12, 'actora', 2);
+$pdo->prepare("UPDATE expedientes SET amparo_instancias = ? WHERE id = 12")->execute([json_encode([
+    ['tipo' => 'amparo_directo', 'organo' => 'Tribunal Colegiado', 'expediente' => 'AD 10/2026', 'fecha_notif' => '2026-11-20'],
+    ['tipo' => 'revision', 'organo' => 'SCJN', 'expediente' => 'RR 5/2026', 'fecha_notif' => '2026-11-20'],
+    ['tipo' => 'queja', 'expediente' => 'Q 1/2026', 'fecha_notif' => '2026-11-20', 'presentado' => true],
+    ['tipo' => 'reclamacion', 'expediente' => 'R 2/2026'],
+    ['tipo' => 'queja_suspension', 'fecha_notif' => '2026-11-26'],
+    ['tipo' => 'otro', 'expediente' => 'sexto renglón: se ignora', 'fecha_notif' => '2026-11-26'],
+])]);
+// 13: amparo viejo (solo amparo_expediente) sin instancias -> nada nuevo
+$exp(13, 'actora', 2); $pdo->exec("UPDATE expedientes SET amparo_expediente='AD 99/2026' WHERE id=13");
 
 $hoy = '2026-11-28'; // sábado
 $todos = terminos_por_desahogar($pdo, null, $hoy);
@@ -178,6 +194,20 @@ $check('réplica capturada por la abogada = sí sirve', terminos_etapa_la_lleno_
 $check('la abogada corrigió después lo que puso la IA = sí sirve', terminos_etapa_la_lleno_ia($pdo, 503, 'objeciones_replica') === false);
 $check('etapa sin historial (datos viejos) = sí sirve', terminos_etapa_la_lleno_ia($pdo, 504, 'objeciones_replica') === false);
 $check('el cron de cierre usa el candado', str_contains(file_get_contents(__DIR__ . '/../api/cron_terminos_cierre_ia.php'), 'terminos_etapa_la_lleno_ia('));
+
+// Instancias del amparo
+$t12 = $de(12);
+$v12 = array_column($t12, 'vence', 'que');
+$check('instancias: solo revisión y queja contra suspensión (2 términos)', count($t12) === 2);
+$check('revisión 10 días hábiles vence 4-dic (Art. 86 LA)', ($v12['Presentar recurso de revisión (10 días hábiles) — RR 5/2026'] ?? null) === '2026-12-04');
+$check('queja contra suspensión 2 días hábiles vence 30-nov (Art. 98-I LA)', ($v12['Presentar queja contra suspensión de plano o provisional (2 días hábiles)'] ?? null) === '2026-11-30');
+$check('instancia abre la pestaña Amparo', ($t12[0]['abrir'] ?? '') === 'amparo' && ($t12[0]['origen'] ?? '') === 'amparo');
+$check('amparo viejo sin instancias no inventa términos', !$de(13));
+$ins13 = amparo_instancias_decodificar(null, ['amparo_expediente' => 'AD 99/2026', 'amparo_tribunal' => 'X']);
+$check('amparo viejo se muestra como renglón 1 (amparo directo)', count($ins13) === 1 && $ins13[0]['tipo'] === 'amparo_directo' && $ins13[0]['expediente'] === 'AD 99/2026');
+$norm = amparo_instancias_normalizar(array_fill(0, 7, ['tipo' => 'queja', 'expediente' => 'Q']));
+$check('máximo 5 instancias', count($norm) === 5);
+$check('renglón vacío se quita y tipo inválido queda vacío', amparo_instancias_normalizar([[], ['tipo' => 'xx', 'expediente' => 'A']]) === [['tipo' => '', 'organo' => '', 'expediente' => 'A', 'fecha_notif' => '', 'fecha_presentacion' => '', 'presentado' => false]]);
 
 echo $fallas ? "\n❌ $fallas falla(s).\n" : "\n✅ Todas las pruebas de términos pasan.\n";
 exit($fallas ? 1 : 0);

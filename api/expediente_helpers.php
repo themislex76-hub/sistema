@@ -517,3 +517,73 @@ function hora_valida_o_null($hora): ?string
     if ($h > 23 || $min > 59) return null;
     return sprintf('%02d:%02d:00', $h, $min);
 }
+
+// ---------------------------------------------------------------------------
+// Instancias del amparo (6-dic-2026, decisión del Lic.): hasta 5 renglones en
+// la pestaña Amparo (amparo directo, adhesivo, indirecto, revisión, queja,
+// reclamación, amparo directo en revisión ante la SCJN...). Se guardan como
+// JSON en expedientes.amparo_instancias (migración 086). El renglón 1 se
+// copia también a amparo_tribunal / amparo_expediente para que lo demás del
+// sistema siga igual. Plazo (días hábiles desde el día siguiente a la fecha de
+// notificación capturada, mismo método que el amparo directo):
+//   indirecto 15 (Art. 17 LA), adhesivo 15 (Art. 181 LA), revisión y amparo
+//   directo en revisión 10 (Art. 86 LA), queja 5 y queja contra suspensión de
+//   plano o provisional 2 (Art. 98 LA), reclamación 3 (Art. 104 LA).
+//   El amparo directo usa la fecha de notificación de la sentencia de arriba.
+// Mantener igual que AMPARO_INSTANCIA_TIPOS en assets/app.js.
+const AMPARO_INSTANCIAS_MAX = 5;
+const AMPARO_INSTANCIA_TIPOS = [
+    'amparo_directo'      => ['Amparo directo', 0, ''],
+    'amparo_adhesivo'     => ['Amparo adhesivo', 15, 'Art. 181 Ley de Amparo'],
+    'amparo_indirecto'    => ['Amparo indirecto', 15, 'Art. 17 Ley de Amparo'],
+    'revision'            => ['Recurso de revisión', 10, 'Art. 86 Ley de Amparo'],
+    'adr'                 => ['Amparo directo en revisión (SCJN)', 10, 'Art. 86 Ley de Amparo'],
+    'queja'               => ['Recurso de queja', 5, 'Art. 98 Ley de Amparo'],
+    'queja_suspension'    => ['Queja contra suspensión de plano o provisional', 2, 'Art. 98, fracc. I, Ley de Amparo'],
+    'reclamacion'         => ['Recurso de reclamación', 3, 'Art. 104 Ley de Amparo'],
+    'otro'                => ['Otro', 0, ''],
+];
+
+// $fila = renglón de expedientes (para tomar el amparo viejo si aún no hay instancias).
+function amparo_instancias_decodificar($json, ?array $fila = null): array
+{
+    $arr = ($json === null || $json === '') ? null : json_decode((string)$json, true);
+    if (is_array($arr)) return amparo_instancias_normalizar($arr);
+    if ($fila && (trim((string)($fila['amparo_expediente'] ?? '')) !== '' || trim((string)($fila['amparo_tribunal'] ?? '')) !== '')) {
+        return amparo_instancias_normalizar([[
+            'tipo' => 'amparo_directo',
+            'organo' => $fila['amparo_tribunal'] ?? '',
+            'expediente' => $fila['amparo_expediente'] ?? '',
+        ]]);
+    }
+    return [];
+}
+
+function amparo_fecha_o_vacio($v): string
+{
+    $v = trim((string)$v);
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : '';
+}
+
+// Limpia lo que manda la pantalla: máximo 5, solo renglones con algo capturado.
+function amparo_instancias_normalizar(array $arr): array
+{
+    $out = [];
+    foreach (array_values($arr) as $r) {
+        if (!is_array($r)) continue;
+        $tipo = (string)($r['tipo'] ?? '');
+        if (!isset(AMPARO_INSTANCIA_TIPOS[$tipo])) $tipo = '';
+        $fila = [
+            'tipo' => $tipo,
+            'organo' => mb_substr(trim((string)($r['organo'] ?? '')), 0, 255),
+            'expediente' => mb_substr(trim((string)($r['expediente'] ?? '')), 0, 60),
+            'fecha_notif' => amparo_fecha_o_vacio($r['fecha_notif'] ?? ''),
+            'fecha_presentacion' => amparo_fecha_o_vacio($r['fecha_presentacion'] ?? ''),
+            'presentado' => !empty($r['presentado']),
+        ];
+        if ($fila['tipo'] === '' && $fila['organo'] === '' && $fila['expediente'] === '' && $fila['fecha_notif'] === '') continue;
+        $out[] = $fila;
+        if (count($out) >= AMPARO_INSTANCIAS_MAX) break;
+    }
+    return $out;
+}

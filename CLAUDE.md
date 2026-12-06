@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=189`, `style.css?v=17`, `sw.js ela-shell-v114`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=190`, `style.css?v=17`, `sw.js ela-shell-v115`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
-  `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). Siguiente libre: 086.**
+  `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) DADA 6-dic, correrla ANTES de subir el zip v=190. Siguiente libre: 087.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (472 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -355,6 +355,17 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Zip v=190 (6-dic, "dale a todo" del Lic.; NO subido aún, tampoco el v=189):** (1) en "Nuevo con IA" el recuadro de WhatsApp va ARRIBA con
+  botón "📋 Pegar de WhatsApp"; (2) chip "🆕 Recientes" en Expedientes (orden por `meta.creado_en`, muestra "Alta: fecha") y etiquetas
+  "🤖 Alta con IA" (historial 'Expediente creado con IA%') / "🤖 Datos por IA" (historial de 'IA (datos del expediente)'), calculadas en
+  bootstrap para todos; (3) **Instancias del amparo** (pestaña Amparo, 5 renglones: tipo, órgano [Colegiados 1o/2o Circuito, SCJN
+  Pleno/1a/2a Sala, otro], número, fecha de notificación, presentación, "Ya se presentó"), JSON en `expedientes.amparo_instancias`
+  (086); renglón 1 = `amparo_tribunal/amparo_expediente` (lo viejo se muestra como renglón 1 sin SQL). Plazos (días hábiles desde el día
+  siguiente a la notificación, como el amparo directo): revisión y ADR 10 (Art. 86 LA), queja 5 y queja contra suspensión 2 (Art. 98),
+  reclamación 3 (Art. 104), adhesivo 15 (Art. 181), indirecto 15 (Art. 17). Salen en Términos por desahogar, avisos y Agenda ("Marcar
+  presentado"). **No se pudo abrir el texto de la Ley de Amparo en scjn.gob.mx desde esta sesión: el Lic. debe confirmar esos días.**
+  Robot Federal vigila todos los números (`amparo_numeros` en expedientes_monitorear.php); SCJN no está en ese portal. Arreglado de paso:
+  "Marcar amparo presentado" en la Agenda borraba tribunal y número del amparo.
 - **Alta con IA (6-dic):** 085 corrida y zip SUBIDO 6-dic. v=189 (pedido del Lic.): los archivos se SUMAN a una lista (antes elegir otro reemplazaba), ✕ para quitar,
   "📷 Tomar foto" y la demanda acepta varios archivos (zip: app.js, index.html, sw.js, expedientes_datos_ia_subir.php). Probar con una demanda real y revisar Actividad de la IA / `[datos_ia]` en ia_debug.log. La 085 deja para releer las
   demandas y constancias ya subidas (completa los juicios activos poco a poco, 4 cada 15 min): avisar al Lic. del costo.

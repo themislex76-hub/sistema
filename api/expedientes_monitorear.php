@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/expediente_helpers.php';
 
 // Llamado por los robots de monitoreo de boletines (no por el frontend) para
 // saber qué expedientes activos necesitan revisión diaria. No filtra por
@@ -18,11 +19,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') fail('Método no permitido.', 405);
 require_robot_key();
 
 $pdo = db();
-$sql = "SELECT id, exp, actor, demandado, junta, tribunal, amparo_expediente, amparo_tribunal
+$sql = "SELECT *
         FROM expedientes
         WHERE (junta IS NOT NULL AND junta <> '') OR (tribunal IS NOT NULL AND tribunal <> '')
            OR (amparo_expediente IS NOT NULL AND amparo_expediente <> '')
            OR (exp IS NOT NULL AND exp <> '')
+           OR (amparo_instancias IS NOT NULL AND amparo_instancias <> '')
         ORDER BY id";
 $rows = $pdo->query($sql)->fetchAll();
 
@@ -52,6 +54,13 @@ foreach ($rows as $r) {
         // sea false.
         'amparo_expediente' => $r['amparo_expediente'],
         'amparo_tribunal' => $r['amparo_tribunal'],
+        // (6-dic-2026) Todos los números de las instancias del amparo (directo,
+        // revisión, queja, reclamación...). Los de la SCJN no están en el portal
+        // del CJF: el robot simplemente no los encuentra.
+        'amparo_numeros' => array_values(array_unique(array_filter(array_map(
+            fn($i) => $i['expediente'],
+            amparo_instancias_decodificar($r['amparo_instancias'] ?? null, $r)
+        ), fn($x) => $x !== ''))),
     ];
 }
 

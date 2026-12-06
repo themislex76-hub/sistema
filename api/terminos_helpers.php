@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/expediente_helpers.php';
 
 // "Términos por desahogar" (28 nov 2026, decisión del Lic.): UNA sola lista,
 // calculada aquí en el servidor, que usan tanto la pantalla del sistema
@@ -23,7 +24,8 @@ declare(strict_types=1);
 //    demandada -> Contestación (15 días, Art. 873-A LFT) desde "Emplazamiento";
 //                 Contrarréplica (5 días, Art. 873-C LFT) desde "Objeciones y réplica".
 // 2. Audiencia preliminar / de juicio con "Fecha agendada" -> Preparar audiencia.
-// 3. Pestaña Amparo (amparo directo, 15 días desde la notificación de la sentencia).
+// 3. Pestaña Amparo (amparo directo, 15 días desde la notificación de la sentencia; y desde
+//    6-dic-2026 las instancias: revisión, queja, reclamación, adhesivo, indirecto, ADR).
 // 4. Pestaña Pendientes (a mano o puestos por la IA desde los acuerdos).
 
 const TERMINOS_DIAS_VENCIDO_VISIBLE = 30;   // un término vencido se deja de mostrar a los 30 días naturales
@@ -121,7 +123,7 @@ function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, 
     }
     $stmt = $pdo->prepare(
         "SELECT e.id, e.exp, e.actor, e.demandado, e.representamos, e.abogado_id, e.abogado_id_2,
-                e.amparo_activo, e.amparo_presentado, e.amparo_fecha_notif,
+                e.amparo_activo, e.amparo_presentado, e.amparo_fecha_notif, e.amparo_instancias, e.amparo_tribunal, e.amparo_expediente,
                 u.nombre AS abogado_nombre
          FROM expedientes e LEFT JOIN usuarios u ON u.id = e.abogado_id
          WHERE $where"
@@ -203,6 +205,19 @@ function terminos_por_desahogar(PDO $pdo, ?array $usuario, ?string $hoy = null, 
         if (!empty($exp['amparo_activo']) && empty($exp['amparo_presentado']) && !empty($exp['amparo_fecha_notif'])) {
             $desde = substr((string)$exp['amparo_fecha_notif'], 0, 10);
             $agregar($exp, 'Promover amparo directo (15 días hábiles)', 'Art. 17 Ley de Amparo', $desde, terminos_sumar_habiles($desde, 15, $inhabiles), 'amparo', 'amparo');
+        }
+
+        // 3b. Instancias del amparo (6-dic-2026): revisión, queja, reclamación,
+        // adhesivo, indirecto, amparo directo en revisión. Solo con fecha de
+        // notificación capturada y sin palomita de "Ya se presentó".
+        {
+            foreach (amparo_instancias_decodificar($exp['amparo_instancias'] ?? null, $exp) as $n => $ins) {
+                $def = AMPARO_INSTANCIA_TIPOS[$ins['tipo']] ?? null;
+                if (!$def || $def[1] <= 0 || $ins['presentado'] || $ins['fecha_notif'] === '') continue;
+                $que = 'Presentar ' . mb_strtolower($def[0]) . ' (' . $def[1] . ' días hábiles)'
+                    . ($ins['expediente'] !== '' ? ' — ' . $ins['expediente'] : '');
+                $agregar($exp, $que, $def[2], $ins['fecha_notif'], terminos_sumar_habiles($ins['fecha_notif'], $def[1], $inhabiles), 'amparo', 'amparo');
+            }
         }
 
         // 4. Pendientes

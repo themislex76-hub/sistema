@@ -1579,8 +1579,12 @@ async function main() {
     // condicionarlo a esFederal. Ambas entradas (el expediente original y
     // el del amparo) apuntan al MISMO expediente 'e', así que un acuerdo
     // de cualquiera de los dos números se reporta contra el mismo asunto.
-    if (e.amparo_expediente) {
-      porNumero.set(normalizeExp(e.amparo_expediente), e);
+    // (6-dic-2026) Todas las instancias del amparo (directo, revisión, queja,
+    // reclamación...), no solo la primera. Los números de la SCJN no salen en
+    // este portal: simplemente no se encuentran.
+    const numerosAmparo = new Set([e.amparo_expediente, ...(e.amparo_numeros || [])].filter(Boolean).map(normalizeExp));
+    for (const n of numerosAmparo) {
+      porNumero.set(n, e);
       conAmparo++;
     }
   }

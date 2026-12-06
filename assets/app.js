@@ -90,6 +90,7 @@ function mapRol(rolDb){ return rolDb === 'administrador' ? 'Administrador' : 'So
 let CURRENT_USER = null;
 let VIEW = "tablero";
 let FILTER_STATUS = "todos";
+let ORDEN_RECIENTES = false; // (6-dic-2026) botón "🆕 Recientes" en Expedientes
 let SEARCH_TERM = "";
 let CASES_DATA = []; // expedientes que devuelve la API (ya con meta anidada)
 let PROSPECTOS = []; // leads de despido CDMX/Edomex captados por el bot de WhatsApp
@@ -2359,6 +2360,102 @@ function amparoTribunalOptionsHTML(circuito, tribunalActual){
   return opts;
 }
 
+// (6-dic-2026, decisión del Lic.) Instancias del amparo: hasta 5 renglones
+// (amparo directo, adhesivo, indirecto, revisión, queja, reclamación, amparo
+// directo en revisión ante la SCJN). [nombre, días hábiles, fundamento];
+// 0 días = sin cómputo aquí (el amparo directo usa la fecha de notificación de
+// la sentencia de arriba). Mantener igual que AMPARO_INSTANCIA_TIPOS en
+// api/expediente_helpers.php.
+const AMPARO_INSTANCIAS_MAX = 5;
+const AMPARO_INSTANCIA_TIPOS = {
+  amparo_directo:   ['Amparo directo', 0, ''],
+  amparo_adhesivo:  ['Amparo adhesivo', 15, 'Art. 181 Ley de Amparo'],
+  amparo_indirecto: ['Amparo indirecto', 15, 'Art. 17 Ley de Amparo'],
+  revision:         ['Recurso de revisión', 10, 'Art. 86 Ley de Amparo'],
+  adr:              ['Amparo directo en revisión (SCJN)', 10, 'Art. 86 Ley de Amparo'],
+  queja:            ['Recurso de queja', 5, 'Art. 98 Ley de Amparo'],
+  queja_suspension: ['Queja contra suspensión de plano o provisional', 2, 'Art. 98, fracc. I, Ley de Amparo'],
+  reclamacion:      ['Recurso de reclamación', 3, 'Art. 104 Ley de Amparo'],
+  otro:             ['Otro', 0, ''],
+};
+const AMPARO_ORGANOS_SCJN = [
+  'Suprema Corte de Justicia de la Nación — Pleno',
+  'Suprema Corte de Justicia de la Nación — Primera Sala',
+  'Suprema Corte de Justicia de la Nación — Segunda Sala',
+];
+function amparoInstanciasDeMeta(meta){
+  const arr = Array.isArray(meta.amparo_instancias) ? meta.amparo_instancias.slice(0, AMPARO_INSTANCIAS_MAX) : [];
+  if(!arr.length && (meta.amparo_expediente || meta.amparo_tribunal)){
+    arr.push({tipo:'amparo_directo', organo: meta.amparo_tribunal||'', expediente: meta.amparo_expediente||'', fecha_notif:'', fecha_presentacion:'', presentado:false});
+  }
+  return arr;
+}
+function computeInstanciaDeadline(ins){
+  const def = AMPARO_INSTANCIA_TIPOS[ins.tipo];
+  if(!def || !def[1] || ins.presentado || !ins.fecha_notif) return null;
+  const fn = parseDate(ins.fecha_notif);
+  if(!fn) return null;
+  const deadline = addBusinessDays(addDaysDate(fn,1), def[1]);
+  const today = new Date(); today.setHours(0,0,0,0);
+  return {deadline, daysLeft: daysBetween(today, deadline), dias: def[1], fundamento: def[2]};
+}
+function amparoOrganoOptionsHTML(actual){
+  const todos = [...AMPARO_TRIBUNALES.primero, ...AMPARO_TRIBUNALES.segundo, ...AMPARO_ORGANOS_SCJN];
+  const conocido = todos.includes(actual);
+  const opt = t => `<option value="${escapeHTML(t)}" ${t===actual?'selected':''}>${escapeHTML(t)}</option>`;
+  return `<option value="">Selecciona...</option>
+    <optgroup label="Suprema Corte">${AMPARO_ORGANOS_SCJN.map(opt).join('')}</optgroup>
+    <optgroup label="Primer Circuito (Ciudad de México)">${AMPARO_TRIBUNALES.primero.map(opt).join('')}</optgroup>
+    <optgroup label="Segundo Circuito (Estado de México)">${AMPARO_TRIBUNALES.segundo.map(opt).join('')}</optgroup>
+    <option value="${AMPARO_TRIBUNAL_OTRO}" ${(actual && !conocido)?'selected':''}>Otro (Juzgado de Distrito u otro): escribirlo</option>`;
+}
+function amparoInstanciaRenglonHTML(ins, n){
+  ins = ins || {};
+  const todos = [...AMPARO_TRIBUNALES.primero, ...AMPARO_TRIBUNALES.segundo, ...AMPARO_ORGANOS_SCJN];
+  const otro = ins.organo && !todos.includes(ins.organo);
+  const d = computeInstanciaDeadline(ins);
+  const def = AMPARO_INSTANCIA_TIPOS[ins.tipo];
+  const sinPlazo = ins.tipo === 'amparo_directo' ? 'El plazo del amparo directo se calcula arriba (fecha de notificación de la sentencia).'
+    : (def && def[1] && !ins.presentado ? 'Captura la fecha de notificación para calcular el plazo.' : '');
+  return `
+  <div class="amparo-instancia" data-n="${n}" style="border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:10px; background:${(ins.tipo||ins.expediente)?'#fff':'var(--parchment)'};">
+    <div style="font-weight:700; font-size:12.5px; color:var(--ink); margin-bottom:8px;">Instancia ${n+1}</div>
+    <div class="grid2">
+      <div class="field"><label>Tipo</label>
+        <select class="ai-tipo"><option value="">Selecciona...</option>${Object.entries(AMPARO_INSTANCIA_TIPOS).map(([k,v])=>`<option value="${k}" ${ins.tipo===k?'selected':''}>${escapeHTML(v[0])}${v[1]?` (${v[1]} días)`:''}</option>`).join('')}</select></div>
+      <div class="field"><label>Número de expediente</label>
+        <input type="text" class="ai-exp" placeholder="Ej. AD 123/2026, RR 45/2027, ADR 800/2027" value="${escapeHTML(ins.expediente||'')}"></div>
+    </div>
+    <div class="field" style="margin-top:8px;"><label>Tribunal / Juzgado / SCJN</label>
+      <select class="ai-organo">${amparoOrganoOptionsHTML(ins.organo||'')}</select>
+      <input type="text" class="ai-organo-otro" placeholder="Nombre completo del órgano" value="${otro?escapeHTML(ins.organo):''}" style="margin-top:6px; ${otro?'':'display:none;'}"></div>
+    <div class="grid2" style="margin-top:8px;">
+      <div class="field"><label>Fecha de notificación de lo que se impugna (para el plazo; vacío si lo promueve la contraparte)</label>
+        <input type="date" class="ai-notif" value="${escapeHTML(ins.fecha_notif||'')}"></div>
+      <div class="field"><label>Fecha de presentación (opcional)</label>
+        <input type="date" class="ai-pres" value="${escapeHTML(ins.fecha_presentacion||'')}"></div>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px; font-size:12.5px;">
+      <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ai-presentado" ${ins.presentado?'checked':''}> Ya se presentó</label>
+      <span style="font-weight:700; color:${d && d.daysLeft<=3?'var(--red)':'var(--ink)'};">${d ? `Vence ${fmtDate(dateToISO(d.deadline))} (${d.daysLeft} d.) — ${d.dias} días hábiles, ${escapeHTML(d.fundamento)}` : `<span style="font-weight:400; color:var(--gray);">${escapeHTML(sinPlazo)}</span>`}</span>
+    </div>
+  </div>`;
+}
+function leerAmparoInstancias(){
+  return Array.from(document.querySelectorAll('.amparo-instancia')).map(el=>{
+    const sel = el.querySelector('.ai-organo').value;
+    const organo = sel === AMPARO_TRIBUNAL_OTRO ? el.querySelector('.ai-organo-otro').value.trim() : sel;
+    return {
+      tipo: el.querySelector('.ai-tipo').value,
+      organo,
+      expediente: el.querySelector('.ai-exp').value.trim(),
+      fecha_notif: el.querySelector('.ai-notif').value,
+      fecha_presentacion: el.querySelector('.ai-pres').value,
+      presentado: el.querySelector('.ai-presentado').checked || !!el.querySelector('.ai-pres').value,
+    };
+  }).filter(r=> r.tipo || r.organo || r.expediente || r.fecha_notif);
+}
+
 function avisosNuevosCount(){ return AVISOS_BOLETIN.filter(a=>a.estado==='nuevo').length; }
 function avisosDeExpediente(id){ return AVISOS_BOLETIN.filter(a=>a.expediente_id===id); }
 
@@ -2875,6 +2972,12 @@ function abrirDatosIA(expedienteId){
     <div style="background:#fff; border-radius:12px; max-width:620px; width:100%; padding:22px 24px; box-shadow:0 10px 40px rgba(0,0,0,.25);">
       <div style="font-family:var(--serif); font-weight:700; font-size:17px; color:var(--ink); margin-bottom:6px;">🤖 ${expedienteId ? 'Llenar datos con IA' : 'Nuevo expediente con IA'}</div>
       <div style="font-size:12.5px; color:var(--gray); margin-bottom:14px;">Sube lo que tengas (no hace falta todo). La IA solo toma lo que esté escrito, llena lo que esté vacío y nunca cambia un dato ya guardado: si algo no coincide, te pregunta en "Preguntas al abogado". Todo queda guardado en Documentos.</div>
+      <div class="field" style="margin-bottom:14px;"><label>Datos que mandó el cliente por WhatsApp (cópialos en WhatsApp y pégalos aquí; también la relatoría de los hechos)</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <button type="button" class="btn secondary" id="datosIAPegarBtn">📋 Pegar de WhatsApp</button>
+          <span id="datosIAPegarAviso" style="font-size:11.5px; color:var(--gray); align-self:center;"></span>
+        </div>
+        <textarea id="datosIATexto" rows="8" placeholder="Nombre del trabajador: ...&#10;Nombre de la empresa: ...&#10;Fecha de ingreso: ..." style="${campo} font-family:inherit;"></textarea></div>
       <div class="field" style="margin-bottom:12px;"><label>Demanda (PDF, Word o fotos; si viene en varias partes, agrégalas todas)</label>
         <input type="file" id="datosIADemanda" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="display:none;">
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -2890,8 +2993,6 @@ function abrirDatosIA(expedienteId){
         </div>
         <div style="font-size:11.5px; color:var(--gray); margin-top:4px;">Puedes agregar uno por uno: cada archivo se suma a la lista.</div>
         <div id="datosIAArchivosLista" style="margin-top:6px;"></div></div>
-      <div class="field" style="margin-bottom:14px;"><label>Datos que mandó el cliente (pega aquí el texto de WhatsApp, la relatoría de los hechos, etc.)</label>
-        <textarea id="datosIATexto" rows="8" placeholder="Nombre del trabajador: ...&#10;Nombre de la empresa: ...&#10;Fecha de ingreso: ..." style="${campo} font-family:inherit;"></textarea></div>
       <div id="datosIAProgreso" style="font-size:13px; margin-bottom:12px;"></div>
       <div style="display:flex; gap:8px; justify-content:flex-end;">
         <button class="btn secondary" id="datosIACerrar">Cancelar</button>
@@ -2928,6 +3029,20 @@ function abrirDatosIA(expedienteId){
   agregar(ov.querySelector('#datosIADemanda'), 'demanda', 'datosIADemandaLista');
   agregar(ov.querySelector('#datosIAArchivos'), 'archivos', 'datosIAArchivosLista');
   agregar(ov.querySelector('#datosIACamara'), 'archivos', 'datosIAArchivosLista');
+  ov.querySelector('#datosIAPegarBtn').addEventListener('click', async ()=>{
+    const aviso = ov.querySelector('#datosIAPegarAviso');
+    const area = ov.querySelector('#datosIATexto');
+    try{
+      const t = await navigator.clipboard.readText();
+      if(!t || !t.trim()){ aviso.textContent = 'No hay texto copiado. Copia el mensaje en WhatsApp y vuelve a intentar.'; return; }
+      area.value = area.value.trim() ? (area.value.trim() + '\n\n' + t.trim()) : t.trim();
+      aviso.textContent = 'Pegado ✓';
+    }catch(e){
+      // Algunos celulares no dejan leer el portapapeles: pegar a mano.
+      aviso.textContent = 'Tu navegador no dejó pegar con el botón: mantén presionado el recuadro y elige "Pegar".';
+      area.focus();
+    }
+  });
   ov.querySelector('#datosIADemandaBtn').addEventListener('click', ()=> ov.querySelector('#datosIADemanda').click());
   ov.querySelector('#datosIAArchivosBtn').addEventListener('click', ()=> ov.querySelector('#datosIAArchivos').click());
   ov.querySelector('#datosIACamaraBtn').addEventListener('click', ()=> ov.querySelector('#datosIACamara').click());
@@ -4428,12 +4543,18 @@ function expedientesHTML(){
     list = BUSQUEDA_IA_STATE.resultados.map(r=> findCase(r.id)).filter(Boolean);
   } else {
     list = filteredCases();
+    if(ORDEN_RECIENTES){
+      list = list.slice().sort((a,b)=> String(getMeta(b.id).creado_en||'').localeCompare(String(getMeta(a.id).creado_en||'')) || (b.id - a.id));
+    }
   }
+  const etiquetasIA = meta => (meta.alta_ia ? ' <span class="badge" style="background:#e8f0fb; color:#2b4f86; font-size:10px;" title="Se dio de alta con 🤖 Nuevo con IA">🤖 Alta con IA</span>'
+    : (meta.datos_ia ? ' <span class="badge" style="background:#f2efe6; color:#7a6630; font-size:10px;" title="La IA llenó datos leyendo sus documentos (ver Actividad de la IA)">🤖 Datos por IA</span>' : ''));
 
   return `
   <div class="filters" style="justify-content:space-between; display:flex; flex-wrap:wrap; gap:10px;">
     <div class="filters" style="margin:0;">
       ${statuses.map(s=>`<div class="chip ${FILTER_STATUS===s?'active':''}" data-s="${escapeHTML(s)}">${chipLabel[s] || capitalize(s)}</div>`).join("")}
+      <div class="chip ${ORDEN_RECIENTES?'active':''}" id="recientesChip" title="Ordena del más nuevo al más viejo y muestra la fecha de alta">🆕 Recientes</div>
     </div>
     <div style="display:flex; gap:8px;">
       <button class="btn secondary" id="busquedaIAToggleBtn">${BUSQUEDA_IA_ACTIVA ? '✕ Cerrar búsqueda con IA' : '🔎 Buscar con lenguaje natural (IA)'}</button>
@@ -4473,7 +4594,7 @@ function expedientesHTML(){
             const p = computePrescripcion(k);
             const meta = getMeta(k.id);
             return `<tr data-id="${k.id}">
-              <td><strong>${escapeHTML(k.actor)}</strong><div style="font-size:11px; color:${razonPorId[k.id]?'var(--brass)':'var(--gray)'}; font-style:${razonPorId[k.id]?'italic':'normal'};">${escapeHTML(razonPorId[k.id] || k.puesto||'')}</div></td>
+              <td><strong>${escapeHTML(k.actor)}</strong>${etiquetasIA(meta)}<div style="font-size:11px; color:${razonPorId[k.id]?'var(--brass)':'var(--gray)'}; font-style:${razonPorId[k.id]?'italic':'normal'};">${escapeHTML(razonPorId[k.id] || k.puesto||'')}</div>${ORDEN_RECIENTES && !buscando && meta.creado_en ? `<div style="font-size:11px; color:var(--brass);">Alta: ${escapeHTML(fmtDate(String(meta.creado_en).slice(0,10)))}</div>` : ''}</td>
               <td>${escapeHTML(truncate(k.demandado,32))}</td>
               <td class="exp-code">${escapeHTML(k.exp||'—')}</td>
               <td>${escapeHTML(truncate(k.tribunal || k.junta || k.instancia || '', 26))}</td>
@@ -5409,6 +5530,10 @@ function buildAgendaEntries(){
       const a = computeAmparoDeadline(meta);
       if(a) entries.push({tipo:'amparo', fecha: dateToISO(a.deadline), k, label:`Vence plazo para amparo directo — Art. 17 Ley de Amparo (${a.daysLeft} día(s) hábiles aprox.)`, action:'amparo'});
     }
+    amparoInstanciasDeMeta(meta).forEach((ins, n)=>{
+      const d = computeInstanciaDeadline(ins);
+      if(d) entries.push({tipo:'amparo', fecha: dateToISO(d.deadline), k, label:`Vence plazo: ${AMPARO_INSTANCIA_TIPOS[ins.tipo][0].toLowerCase()}${ins.expediente?' '+ins.expediente:''} — ${d.fundamento} (${d.daysLeft} día(s) hábiles aprox.)`, action:'amparo_instancia', actionIdx:n});
+    });
   });
 
   // Pendientes / términos personalizados
@@ -5902,7 +6027,7 @@ const AGENDA_TIPO = {
 // de la derecha resuelve la acción concreta (marcar cobrado, demanda
 // presentada, etc.) sin salir de la lista -- ver el bloque ".agenda-complete"
 // en bindViewBody().
-const AGENDA_ACTION_LABEL = {pago:'Marcar cobrado', demanda:'Marcar demanda presentada', amparo:'Marcar amparo presentado', pendiente:'Marcar cumplido', abrir_etapas:'Revisar etapas', pendiente_generico:'Revisar etapas', ver_informe:'Ver informe'};
+const AGENDA_ACTION_LABEL = {pago:'Marcar cobrado', demanda:'Marcar demanda presentada', amparo:'Marcar amparo presentado', amparo_instancia:'Marcar presentado', pendiente:'Marcar cumplido', abrir_etapas:'Revisar etapas', pendiente_generico:'Revisar etapas', ver_informe:'Ver informe'};
 function agendaRowHTML(e){
   const t = AGENDA_TIPO[e.tipo];
   return `<div class="alert-row" style="align-items:flex-start;">
@@ -8461,6 +8586,8 @@ function bindViewBody(){
       if(k) openModal(k, el.dataset.tab);
     });
   });
+  const recientesChip = document.getElementById('recientesChip');
+  if(recientesChip) recientesChip.addEventListener('click', ()=>{ ORDEN_RECIENTES = !ORDEN_RECIENTES; renderViewBody(); });
   document.querySelectorAll('.chip[data-s]').forEach(el=>{
     el.addEventListener('click', ()=>{ FILTER_STATUS = el.dataset.s; renderViewBody(); });
   });
@@ -8678,7 +8805,11 @@ function bindViewBody(){
           etapas.demanda_presentada = {fecha: dateToISO(new Date())};
           await api('POST', 'expedientes_update_etapas.php', {id:kid, etapas});
         } else if(action === 'amparo'){
-          await api('POST', 'expedientes_update_amparo.php', {id:kid, amparo_activo:true, amparo_presentado:true, amparo_fecha_notif: meta.amparo_fecha_notif, amparo_notas: meta.amparo_notas});
+          await api('POST', 'expedientes_update_amparo.php', {id:kid, amparo_activo:true, amparo_presentado:true, amparo_fecha_notif: meta.amparo_fecha_notif, amparo_tribunal: meta.amparo_tribunal||'', amparo_expediente: meta.amparo_expediente||'', amparo_notas: meta.amparo_notas});
+        } else if(action === 'amparo_instancia'){
+          const ins = amparoInstanciasDeMeta(meta).map(x=> Object.assign({}, x));
+          if(ins[idx]){ ins[idx].presentado = true; ins[idx].fecha_presentacion = ins[idx].fecha_presentacion || dateToISO(new Date()); }
+          await api('POST', 'expedientes_update_amparo.php', {id:kid, amparo_activo: meta.amparo_activo, amparo_fecha_notif: meta.amparo_fecha_notif, amparo_instancias: ins, amparo_notas: meta.amparo_notas});
         } else if(action === 'pendiente'){
           const items = meta.pendientes || [];
           if(items[idx]) items[idx].cumplido = true;
@@ -9722,7 +9853,6 @@ function modalTabContent(k,p,meta){
   }
   if(MODAL_TAB==='amparo'){
     const a = computeAmparoDeadline(meta);
-    const circuitoActual = amparoCircuitoDeTribunal(meta.amparo_tribunal);
     return `
     <label style="display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:13px; color:var(--ink);">
       <input type="checkbox" id="amparoActivo" ${meta.amparo_activo?'checked':''}> Este asunto tiene o podría requerir amparo directo
@@ -9733,24 +9863,10 @@ function modalTabContent(k,p,meta){
         <div class="v" style="font-weight:700; color:${a && a.daysLeft<=5? 'var(--red)': a? 'var(--ink)':'var(--gray)'}">${a? fmtDate(dateToISO(a.deadline)) + ' ('+a.daysLeft+' d.)' : '—'}</div>
       </div>
     </div>
-    <div class="grid2" style="margin-top:14px;">
-      <div class="field"><label>Circuito del amparo</label>
-        <select id="amparoCircuito">
-          <option value="">Selecciona...</option>
-          <option value="primero" ${circuitoActual==='primero'?'selected':''}>Primer Circuito (Ciudad de México)</option>
-          <option value="segundo" ${circuitoActual==='segundo'?'selected':''}>Segundo Circuito (Estado de México)</option>
-        </select>
-      </div>
-      <div class="field"><label>Tribunal Colegiado</label>
-        <select id="amparoTribunalSelect">${amparoTribunalOptionsHTML(circuitoActual, meta.amparo_tribunal||'')}</select>
-      </div>
-    </div>
-    <div class="field" id="amparoTribunalOtroWrap" style="margin-top:10px; ${circuitoActual===''&&meta.amparo_tribunal?'':'display:none;'}">
-      <label>Especifica el tribunal (o juzgado)</label>
-      <input type="text" id="amparoTribunalOtro" placeholder="Nombre completo del tribunal o juzgado" value="${circuitoActual===''?escapeHTML(meta.amparo_tribunal||''):''}">
-    </div>
-    <div class="field" style="margin-top:10px;"><label>Número de expediente del amparo</label><input type="text" id="amparoExpediente" placeholder="Ej. AD 123/2026 (distinto al expediente del juicio laboral)" value="${escapeHTML(meta.amparo_expediente||'')}"></div>
-    <div class="legal-box">Art. 17, párrafo primero, de la Ley de Amparo: el plazo general para presentar la demanda de amparo directo es de 15 días, contados por días hábiles a partir del día siguiente a que surta efectos la notificación de la sentencia o laudo definitivo (Art. 22 de la Ley de Amparo). Este cálculo descarta sábados, domingos y los días inhábiles capturados en "Días inhábiles"; aun así, verifica el calendario oficial del Tribunal Colegiado de Circuito correspondiente antes de tomar decisiones procesales. El número de expediente del amparo (una vez que el Tribunal lo asigne) es lo que permite que el robot Federal también avise cuando haya movimientos ahí -- captúralo en cuanto lo tengas.</div>
+    <div style="margin-top:16px; font-family:var(--serif); font-weight:700; font-size:14px; color:var(--ink);">Instancias (amparo, recursos y SCJN)</div>
+    <div style="font-size:12px; color:var(--gray); margin:4px 0 10px;">Hasta ${AMPARO_INSTANCIAS_MAX}: amparo directo, adhesivo, revisión, queja, reclamación y hasta la Suprema Corte. El robot Federal vigila todos los números (los de la SCJN no están en ese portal, solo se guardan).</div>
+    ${(()=>{ const ins = amparoInstanciasDeMeta(meta); return Array.from({length: AMPARO_INSTANCIAS_MAX}, (_,n)=> amparoInstanciaRenglonHTML(ins[n], n)).join(''); })()}
+    <div class="legal-box">Art. 17, párrafo primero, de la Ley de Amparo: el plazo general para presentar la demanda de amparo directo es de 15 días, contados por días hábiles a partir del día siguiente a que surta efectos la notificación de la sentencia o laudo definitivo (Art. 22 de la Ley de Amparo). Este cálculo descarta sábados, domingos y los días inhábiles capturados en "Días inhábiles"; aun así, verifica el calendario oficial del Tribunal Colegiado de Circuito correspondiente antes de tomar decisiones procesales. El número de expediente del amparo (una vez que el Tribunal lo asigne) es lo que permite que el robot Federal también avise cuando haya movimientos ahí -- captúralo en cuanto lo tengas. Recursos (días hábiles desde el día siguiente a la fecha de notificación capturada, igual que el amparo directo): revisión y amparo directo en revisión 10 (Art. 86), queja 5 y queja contra suspensión de plano o provisional 2 (Art. 98), reclamación 3 (Art. 104), adhesivo 15 (Art. 181) e indirecto 15 (Art. 17), todos de la Ley de Amparo. Verifica siempre el plazo con el acuerdo y el calendario del órgano.</div>
     <div style="margin-top:14px;"><button class="btn" id="saveAmparoBtn">Guardar datos de amparo</button></div>
     `;
   }
@@ -10691,37 +10807,29 @@ function bindModalTabEvents(){
       }
     });
   }
-  const amparoCircuitoSel = document.getElementById('amparoCircuito');
-  const amparoTribunalSel = document.getElementById('amparoTribunalSelect');
-  const amparoTribunalOtroWrap = document.getElementById('amparoTribunalOtroWrap');
-  if(amparoCircuitoSel && amparoTribunalSel && amparoTribunalOtroWrap){
-    amparoCircuitoSel.addEventListener('change', ()=>{
-      amparoTribunalSel.innerHTML = amparoTribunalOptionsHTML(amparoCircuitoSel.value, '');
-      amparoTribunalOtroWrap.style.display = 'none';
+  document.querySelectorAll('.amparo-instancia .ai-organo').forEach(sel=>{
+    sel.addEventListener('change', ()=>{
+      const otro = sel.parentElement.querySelector('.ai-organo-otro');
+      otro.style.display = sel.value === AMPARO_TRIBUNAL_OTRO ? '' : 'none';
     });
-    amparoTribunalSel.addEventListener('change', ()=>{
-      amparoTribunalOtroWrap.style.display = amparoTribunalSel.value === AMPARO_TRIBUNAL_OTRO ? '' : 'none';
-    });
-  }
+  });
   const saveAmparoBtn = document.getElementById('saveAmparoBtn');
   if(saveAmparoBtn){
     saveAmparoBtn.addEventListener('click', async ()=>{
-      const tribunalSelVal = amparoTribunalSel ? amparoTribunalSel.value : '';
-      const amparoTribunalFinal = tribunalSelVal === AMPARO_TRIBUNAL_OTRO
-        ? (document.getElementById('amparoTribunalOtro') ? document.getElementById('amparoTribunalOtro').value.trim() : '')
-        : tribunalSelVal;
       // Las notas ya no se capturan aquí (pedido del usuario: menos campos
       // en Amparo) -- si un expediente viejo ya tenía notas, se mandan tal
       // cual para no perderlas al guardar, aunque ya no se puedan editar
       // desde esta pestaña.
       const metaActual = getMeta(ACTIVE_CASE.id);
+      const instancias = leerAmparoInstancias();
       try{
         await api('POST', 'expedientes_update_amparo.php', {
           id: ACTIVE_CASE.id,
           amparo_activo: document.getElementById('amparoActivo').checked,
           amparo_fecha_notif: document.getElementById('amparoFecha').value,
-          amparo_tribunal: amparoTribunalFinal,
-          amparo_expediente: document.getElementById('amparoExpediente').value.trim(),
+          amparo_tribunal: instancias[0] ? instancias[0].organo : '',
+          amparo_expediente: instancias[0] ? instancias[0].expediente : '',
+          amparo_instancias: instancias,
           amparo_notas: metaActual.amparo_notas || ''
         });
         saveAmparoBtn.textContent = "Guardado ✓";

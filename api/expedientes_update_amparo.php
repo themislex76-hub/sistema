@@ -24,6 +24,16 @@ $notas = (string)($in['amparo_notas'] ?? '');
 $tribunal = trim((string)($in['amparo_tribunal'] ?? ''));
 $expedienteAmparo = trim((string)($in['amparo_expediente'] ?? ''));
 
+// (6-dic-2026) Instancias del amparo (hasta 5). El renglón 1 manda en
+// amparo_tribunal / amparo_expediente para que el resto del sistema siga igual.
+$instancias = null;
+if (array_key_exists('amparo_instancias', $in) && is_array($in['amparo_instancias'])) {
+    $instancias = amparo_instancias_normalizar($in['amparo_instancias']);
+    $primera = $instancias[0] ?? null;
+    $tribunal = $primera ? $primera['organo'] : '';
+    $expedienteAmparo = $primera ? $primera['expediente'] : '';
+}
+
 if ($presentado === null) {
     $stmt = $pdo->prepare('UPDATE expedientes SET amparo_activo = :activo, amparo_fecha_notif = :fecha, amparo_tribunal = :tribunal, amparo_expediente = :exp_amparo, amparo_notas = :notas WHERE id = :id');
     $stmt->execute([':activo' => $activo ? 1 : 0, ':fecha' => $fechaNotif, ':tribunal' => $tribunal !== '' ? $tribunal : null, ':exp_amparo' => $expedienteAmparo !== '' ? $expedienteAmparo : null, ':notas' => $notas, ':id' => $id]);
@@ -31,5 +41,11 @@ if ($presentado === null) {
     $stmt = $pdo->prepare('UPDATE expedientes SET amparo_activo = :activo, amparo_presentado = :presentado, amparo_fecha_notif = :fecha, amparo_tribunal = :tribunal, amparo_expediente = :exp_amparo, amparo_notas = :notas WHERE id = :id');
     $stmt->execute([':activo' => $activo ? 1 : 0, ':presentado' => $presentado ? 1 : 0, ':fecha' => $fechaNotif, ':tribunal' => $tribunal !== '' ? $tribunal : null, ':exp_amparo' => $expedienteAmparo !== '' ? $expedienteAmparo : null, ':notas' => $notas, ':id' => $id]);
 }
+
+if ($instancias !== null) {
+    $stmt = $pdo->prepare('UPDATE expedientes SET amparo_instancias = :ins WHERE id = :id');
+    $stmt->execute([':ins' => $instancias ? json_encode($instancias, JSON_UNESCAPED_UNICODE) : null, ':id' => $id]);
+}
+$pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $id]);
 
 respond(['ok' => true]);
