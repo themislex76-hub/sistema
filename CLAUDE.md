@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=188`, `style.css?v=17`, `sw.js ela-shell-v113`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=189`, `style.css?v=17`, `sw.js ela-shell-v114`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -355,7 +355,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
-- **Alta con IA (6-dic):** 085 corrida y zip SUBIDO 6-dic. Probar con una demanda real y revisar Actividad de la IA / `[datos_ia]` en ia_debug.log. La 085 deja para releer las
+- **Alta con IA (6-dic):** 085 corrida y zip SUBIDO 6-dic. v=189 (pedido del Lic.): los archivos se SUMAN a una lista (antes elegir otro reemplazaba), ✕ para quitar,
+  "📷 Tomar foto" y la demanda acepta varios archivos (zip: app.js, index.html, sw.js, expedientes_datos_ia_subir.php). Probar con una demanda real y revisar Actividad de la IA / `[datos_ia]` en ia_debug.log. La 085 deja para releer las
   demandas y constancias ya subidas (completa los juicios activos poco a poco, 4 cada 15 min): avisar al Lic. del costo.
 - **Ventas vs octubre (6-dic, SQL semanal):** semana 30-nov = $11,976 asesorías (24 pagos, 3.9 por cada 100 nuevos, igual que oct ~4)
   + 22 cursos (antes 1-6/semana) ≈ $18,500, mejor semana desde octubre; 16 y 23-nov fueron el bache ($5,988 c/u, 2.5 por 100).

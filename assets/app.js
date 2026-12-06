@@ -2875,10 +2875,21 @@ function abrirDatosIA(expedienteId){
     <div style="background:#fff; border-radius:12px; max-width:620px; width:100%; padding:22px 24px; box-shadow:0 10px 40px rgba(0,0,0,.25);">
       <div style="font-family:var(--serif); font-weight:700; font-size:17px; color:var(--ink); margin-bottom:6px;">🤖 ${expedienteId ? 'Llenar datos con IA' : 'Nuevo expediente con IA'}</div>
       <div style="font-size:12.5px; color:var(--gray); margin-bottom:14px;">Sube lo que tengas (no hace falta todo). La IA solo toma lo que esté escrito, llena lo que esté vacío y nunca cambia un dato ya guardado: si algo no coincide, te pregunta en "Preguntas al abogado". Todo queda guardado en Documentos.</div>
-      <div class="field" style="margin-bottom:12px;"><label>Demanda (PDF, Word o fotos)</label>
-        <input type="file" id="datosIADemanda" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="${campo}"></div>
-      <div class="field" style="margin-bottom:12px;"><label>Documentos del cliente: INE (ambos lados), CURP, constancia de semanas cotizadas del IMSS, capturas de pantalla, fotos, recibos</label>
-        <input type="file" id="datosIAArchivos" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt" style="${campo}"></div>
+      <div class="field" style="margin-bottom:12px;"><label>Demanda (PDF, Word o fotos; si viene en varias partes, agrégalas todas)</label>
+        <input type="file" id="datosIADemanda" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="display:none;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn secondary" id="datosIADemandaBtn">📎 Agregar demanda</button>
+        </div>
+        <div id="datosIADemandaLista" style="margin-top:6px;"></div></div>
+      <div class="field" style="margin-bottom:12px;"><label>Documentos del cliente: INE (frente y vuelta), CURP, constancia de semanas cotizadas del IMSS, recibos, capturas de pantalla, fotos</label>
+        <input type="file" id="datosIAArchivos" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt" style="display:none;">
+        <input type="file" id="datosIACamara" accept="image/*" capture="environment" style="display:none;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn secondary" id="datosIAArchivosBtn">📎 Agregar documento</button>
+          <button type="button" class="btn secondary" id="datosIACamaraBtn">📷 Tomar foto</button>
+        </div>
+        <div style="font-size:11.5px; color:var(--gray); margin-top:4px;">Puedes agregar uno por uno: cada archivo se suma a la lista.</div>
+        <div id="datosIAArchivosLista" style="margin-top:6px;"></div></div>
       <div class="field" style="margin-bottom:14px;"><label>Datos que mandó el cliente (pega aquí el texto de WhatsApp, la relatoría de los hechos, etc.)</label>
         <textarea id="datosIATexto" rows="8" placeholder="Nombre del trabajador: ...&#10;Nombre de la empresa: ...&#10;Fecha de ingreso: ..." style="${campo} font-family:inherit;"></textarea></div>
       <div id="datosIAProgreso" style="font-size:13px; margin-bottom:12px;"></div>
@@ -2889,6 +2900,37 @@ function abrirDatosIA(expedienteId){
     </div>`;
   document.body.appendChild(ov);
   const progreso = ov.querySelector('#datosIAProgreso');
+  // Cada vez que se elige un archivo se SUMA a la lista (antes, elegir otro reemplazaba al anterior).
+  const listas = {demanda: [], archivos: []};
+  const pintarLista = (clave, contenedorId)=>{
+    const cont = ov.querySelector('#' + contenedorId);
+    cont.innerHTML = listas[clave].map((f, i)=>`
+      <div style="display:flex; align-items:center; gap:8px; padding:5px 8px; margin-bottom:4px; background:var(--parchment); border-radius:6px; font-size:12.5px;">
+        <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📄 ${escapeHTML(f.name)} <span style="color:var(--gray);">(${fmtBytes(f.size)})</span></span>
+        <button type="button" data-quitar="${clave}" data-i="${i}" style="border:none; background:none; color:var(--red); font-size:15px; cursor:pointer;" title="Quitar">✕</button>
+      </div>`).join('');
+    cont.querySelectorAll('[data-quitar]').forEach(b=> b.addEventListener('click', ()=>{
+      listas[b.dataset.quitar].splice(parseInt(b.dataset.i, 10), 1);
+      pintarLista(clave, contenedorId);
+    }));
+  };
+  const agregar = (input, clave, contenedorId)=>{
+    input.addEventListener('change', ()=>{
+      Array.from(input.files || []).forEach(f=>{
+        const nombre = (clave === 'archivos' && /^image\./i.test(f.name)) ? ('Foto ' + new Date().toLocaleTimeString('es-MX').replace(/:/g,'.') + (f.name.match(/\.[a-z0-9]+$/i) || ['.jpg'])[0]) : f.name;
+        const archivo = nombre === f.name ? f : new File([f], nombre, {type: f.type});
+        if(!listas[clave].some(x=> x.name === archivo.name && x.size === archivo.size)) listas[clave].push(archivo);
+      });
+      input.value = ''; // para poder volver a elegir
+      pintarLista(clave, contenedorId);
+    });
+  };
+  agregar(ov.querySelector('#datosIADemanda'), 'demanda', 'datosIADemandaLista');
+  agregar(ov.querySelector('#datosIAArchivos'), 'archivos', 'datosIAArchivosLista');
+  agregar(ov.querySelector('#datosIACamara'), 'archivos', 'datosIAArchivosLista');
+  ov.querySelector('#datosIADemandaBtn').addEventListener('click', ()=> ov.querySelector('#datosIADemanda').click());
+  ov.querySelector('#datosIAArchivosBtn').addEventListener('click', ()=> ov.querySelector('#datosIAArchivos').click());
+  ov.querySelector('#datosIACamaraBtn').addEventListener('click', ()=> ov.querySelector('#datosIACamara').click());
   const btnIniciar = ov.querySelector('#datosIAIniciar');
   const btnCerrar = ov.querySelector('#datosIACerrar');
   let creadoId = null;
@@ -2903,16 +2945,16 @@ function abrirDatosIA(expedienteId){
     }
   });
   btnIniciar.addEventListener('click', async ()=>{
-    const demanda = ov.querySelector('#datosIADemanda').files[0] || null;
-    const archivos = Array.from(ov.querySelector('#datosIAArchivos').files || []);
+    const demandas = listas.demanda.slice();
+    const archivos = listas.archivos.slice();
     const texto = ov.querySelector('#datosIATexto').value.trim();
-    if(!demanda && !archivos.length && !texto){ alert('Sube la demanda, algún documento o pega los datos del cliente.'); return; }
+    if(!demandas.length && !archivos.length && !texto){ alert('Sube la demanda, algún documento o pega los datos del cliente.'); return; }
     btnIniciar.disabled = true;
     btnCerrar.disabled = true;
     progreso.innerHTML = 'Subiendo documentos <span class="loading-dots"><span></span><span></span><span></span></span>';
     const fd = new FormData();
     if(expedienteId) fd.append('id', String(expedienteId));
-    if(demanda) fd.append('demanda', demanda);
+    demandas.forEach(f=> fd.append('demanda[]', f));
     archivos.forEach(f=> fd.append('archivos[]', f));
     if(texto) fd.append('texto', texto);
     const headers = {};

@@ -17,20 +17,22 @@ $pdo = db();
 $id = (int)($_POST['id'] ?? 0);
 $texto = trim((string)($_POST['texto'] ?? ''));
 
-// $_FILES['demanda'] (uno) y $_FILES['archivos'] (varios)
+// $_FILES['demanda'] y $_FILES['archivos']: uno o varios cada uno (6-dic: la demanda puede venir en
+// varias fotos o PDF).
 $archivos = [];
-if (isset($_FILES['demanda']) && $_FILES['demanda']['error'] !== UPLOAD_ERR_NO_FILE) {
-    $archivos[] = ['f' => $_FILES['demanda'], 'cat' => 'demanda'];
-}
-if (isset($_FILES['archivos']) && is_array($_FILES['archivos']['name'])) {
-    foreach ($_FILES['archivos']['name'] as $i => $nombre) {
-        if ($_FILES['archivos']['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
-        $archivos[] = ['f' => [
-            'name' => $nombre, 'tmp_name' => $_FILES['archivos']['tmp_name'][$i], 'error' => $_FILES['archivos']['error'][$i],
-            'size' => $_FILES['archivos']['size'][$i],
-        ], 'cat' => 'datos_cliente'];
+foreach (['demanda' => 'demanda', 'archivos' => 'datos_cliente'] as $campo => $cat) {
+    if (!isset($_FILES[$campo])) continue;
+    $f = $_FILES[$campo];
+    if (!is_array($f['name'])) {
+        if ($f['error'] !== UPLOAD_ERR_NO_FILE) $archivos[] = ['f' => $f, 'cat' => $cat];
+        continue;
+    }
+    foreach ($f['name'] as $i => $nombre) {
+        if ($f['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
+        $archivos[] = ['f' => ['name' => $nombre, 'tmp_name' => $f['tmp_name'][$i], 'error' => $f['error'][$i], 'size' => $f['size'][$i]], 'cat' => $cat];
     }
 }
+if (count($archivos) > 30) fail('Son demasiados archivos de una vez (máximo 30).', 400);
 if (!$archivos && $texto === '') fail('Sube la demanda, algún documento o pega los datos del cliente.', 400);
 if (mb_strlen($texto) > 60000) fail('El texto es demasiado largo (máximo 60,000 caracteres).', 400);
 
