@@ -360,6 +360,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   2a corrida (Lic. ya sin sesión abierta en el portal): PDFs 1-4 recuperados y avisos 1-7 OK -> probable causa = misma cuenta abierta a mano y por el robot a la vez. Regla: no usar la cuenta en el portal mientras corre el robot.
   Esperar a que las corridas bajen PDFs y promociones; luego la IA debe llenar etapas y, si un acuerdo trae número, la pestaña Amparo ->
   y el robot buscar ese amparo en la sesión colegiados. Revisar con el SQL de avisos/acuerdos/historial (usuario_id NULL) del id 126.
+  **FUNCIONÓ TODO SOLO (6-dic):** 68 acuerdos + 44 promociones (77 archivos, 0 fallas); la IA llenó la pestaña Amparo con 929/2025 y 950/2025
+  (Decimotercer Colegiado del Trabajo) y la siguiente corrida bajó acuerdos y promociones del 929/2025 en colegiados. 427/2024 (Lesly, corregido
+  a mano sin "-I"): 46 acuerdos + 29 promociones (84 archivos), 0 fallas. Pendiente: ver el 950/2025, la cita de `amparo_ia` (¿2 amparos reales?)
+  y la contrarréplica 23-ene-2025 (¿fecha de notificación?).
 - **Número de expediente solo "N/AAAA" (6-dic, decisión del Lic., caso 427/2024-I de Lesly):** la IA de alta guarda `exp` solo como
   número/año (`datos_ia_normalizar_valor()`; un folio sin número/año no se llena). Todos los robots comparan número/año; el Federal
   comparaba exacto y ahora tiene respaldo 'N:'+número/año (si 2 federales comparten número/año, no cruza). Zip: datos_ia_helpers.php + federal.js SUBIDO 6-dic.
