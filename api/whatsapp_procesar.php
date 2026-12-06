@@ -19,6 +19,7 @@ require_once __DIR__ . '/soporte_tecnico_helpers.php';
 // es generoso para cualquier conversación real (hasta un caso complicado
 // de despido rara vez pasa de 15-20 mensajes del cliente), pero corta a
 // alguien mandando decenas de mensajes seguidos sin sentido.
+const WHATSAPP_LIMITE_ACTIVO = false;
 const WHATSAPP_LIMITE_MENSAJES_DIA = 30;
 const WHATSAPP_AVISO_LIMITE = 'Para revisar tu caso a fondo, el Lic. Rubén Buerhend te da una asesoría telefónica de 1 hora por $499 (te llama a este mismo número). Si te interesa, contéstame HORARIOS y te paso los disponibles.';
 
@@ -479,7 +480,11 @@ function procesar_mensaje_entrante(PDO $pdo, array $msg, ?string $nombrePerfil):
     // (29-nov-2026, revisión 1802) Si el mensaje es para apartar o pagar la
     // asesoría, se contesta aunque ya pasó el límite (hasta el doble, para
     // que no se gaste IA sin fin): el límite cortó una venta.
-    $pasoLimite = $mensajesUltimas24h > WHATSAPP_LIMITE_MENSAJES_DIA
+    // (6-dic-2026, decisión del Lic.: "quítale el límite porque se enfría la plática y el objetivo es vender")
+    // El límite ya casi no servía: cron_reanudar_horario.php contestaba lo pendiente 10-25 min después.
+    // Para volver a prenderlo: WHATSAPP_LIMITE_ACTIVO = true.
+    $pasoLimite = WHATSAPP_LIMITE_ACTIVO
+        && $mensajesUltimas24h > WHATSAPP_LIMITE_MENSAJES_DIA
         && !($mensajesUltimas24h <= WHATSAPP_LIMITE_MENSAJES_DIA * 2 && whatsapp_texto_es_de_agendar($texto));
     if ($pasoLimite) {
         // (6-dic-2026, decisión del Lic.) El aviso viejo prometía "un abogado te contacta" (nadie lo hacía) y se

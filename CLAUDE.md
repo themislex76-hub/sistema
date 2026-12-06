@@ -357,7 +357,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   D) patrón detenido/preso y se acabó el trabajo = Art. 434 (3 meses + prima, Art. 436); E) trabajadora del hogar: SÍ dar horas extra con
   calcular_horas_extra + "la cantidad debe revisarla el Lic. Rubén en la llamada". Sin respuesta: precio de asesoría en grupo (2337) y si los
   30 días del Art. 52 corren mientras siga sin alta en el IMSS. Zip `api/ia_helpers.php` + `api/whatsapp_procesar.php` ENTREGADO 6-dic
-  (confirmar subida). Revisar ~9-dic esas etiquetas en ia_debug.log.
+  (confirmar subida). **Límite de 30 mensajes QUITADO (6-dic, decisión del Lic.: "se enfría la plática, el objetivo es vender"):**
+  `WHATSAPP_LIMITE_ACTIVO = false` en whatsapp_procesar.php (ya no servía: cron_reanudar_horario contestaba lo pendiente 10-25 min después).
+  Vigilar costo del bot en debug_ver_cache_stats.php; si alguien abusa, proponer un tope alto (ej. 150/día). Revisar ~9-dic esas etiquetas en ia_debug.log.
 - **Contracargos de Mercado Pago (5-dic, decisión del Lic.; contracargo 190880267359, cita 1258, MP quitó los $499 como "pago de deuda"):**
   (A) el título del pago en MP dice "Asesoría legal telefónica de máximo 1 hora con Lic. Rubén Buerhend el vie 27-nov-2026 a las 4:00 pm —
   llamada del 5579913025 al <cliente>" (`citas_descripcion_servicio()`); (B) sin horas de inicio/fin: al "Marcar atendida" (con confirmación)
