@@ -1,8 +1,8 @@
-const CACHE_NAME = 'ela-shell-v109';
+const CACHE_NAME = 'ela-shell-v110';
 const SHELL_FILES = [
   '/sistema/',
-  '/sistema/assets/style.css?v=14',
-  '/sistema/assets/app.js?v=185',
+  '/sistema/assets/style.css?v=15',
+  '/sistema/assets/app.js?v=186',
   '/sistema/manifest.json',
   '/sistema/assets/icons/icon-192.png',
   '/sistema/assets/icons/icon-512.png',
