@@ -2961,6 +2961,31 @@ function fmtBytes(n){
 // Cada documento se lee en su propia llamada (expedientes_datos_ia_leer.php) para no
 // pasar del tiempo del servidor; lo que no se alcance, el cron lo termina solo.
 // ---------------------------------------------------------------
+// (6-dic-2026, decisión del Lic.) El administrador elige el socio al crear un expediente.
+function elegirSocioParaNuevo(){
+  return new Promise(resolve=>{
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px;';
+    ov.innerHTML = `<div style="background:#fff; border-radius:12px; max-width:420px; width:100%; padding:22px 24px; box-shadow:0 10px 40px rgba(0,0,0,.25);">
+      <div style="font-family:var(--serif); font-weight:700; font-size:17px; color:var(--ink); margin-bottom:10px;">Nuevo expediente</div>
+      <div class="field" style="margin-bottom:14px;"><label>Socio asignado (obligatorio)</label>
+        <select id="nuevoSocioSel" style="width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--parchment); font-size:13px;">
+          <option value="">— Elige el socio —</option>${EQUIPO.map(u=>`<option value="${u.id}">${escapeHTML(u.name)}</option>`).join('')}
+        </select></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn secondary" id="nuevoSocioCancelar">Cancelar</button>
+        <button class="btn" id="nuevoSocioOk">Crear expediente</button>
+      </div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#nuevoSocioCancelar').addEventListener('click', ()=>{ ov.remove(); resolve(null); });
+    ov.querySelector('#nuevoSocioOk').addEventListener('click', ()=>{
+      const v = ov.querySelector('#nuevoSocioSel').value;
+      if(!v){ alert('Elige el socio asignado.'); return; }
+      ov.remove(); resolve(parseInt(v, 10));
+    });
+  });
+}
+
 function abrirDatosIA(expedienteId){
   const viejo = document.getElementById('datosIAOverlay');
   if(viejo) viejo.remove();
@@ -2972,6 +2997,8 @@ function abrirDatosIA(expedienteId){
     <div style="background:#fff; border-radius:12px; max-width:620px; width:100%; padding:22px 24px; box-shadow:0 10px 40px rgba(0,0,0,.25);">
       <div style="font-family:var(--serif); font-weight:700; font-size:17px; color:var(--ink); margin-bottom:6px;">🤖 ${expedienteId ? 'Llenar datos con IA' : 'Nuevo expediente con IA'}</div>
       <div style="font-size:12.5px; color:var(--gray); margin-bottom:14px;">Sube lo que tengas (no hace falta todo). La IA solo toma lo que esté escrito, llena lo que esté vacío y nunca cambia un dato ya guardado: si algo no coincide, te pregunta en "Preguntas al abogado". Todo queda guardado en Documentos.</div>
+      ${(!expedienteId && CURRENT_USER.role === 'Administrador') ? `<div class="field" style="margin-bottom:14px;"><label>Socio asignado (obligatorio)</label>
+        <select id="datosIASocio" style="${campo}"><option value="">— Elige el socio —</option>${EQUIPO.map(u=>`<option value="${u.id}">${escapeHTML(u.name)}</option>`).join('')}</select></div>` : ''}
       <div class="field" style="margin-bottom:14px;"><label>Datos que mandó el cliente por WhatsApp (cópialos en WhatsApp y pégalos aquí; también la relatoría de los hechos)</label>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
           <button type="button" class="btn secondary" id="datosIAPegarBtn">📋 Pegar de WhatsApp</button>
@@ -3064,11 +3091,14 @@ function abrirDatosIA(expedienteId){
     const archivos = listas.archivos.slice();
     const texto = ov.querySelector('#datosIATexto').value.trim();
     if(!demandas.length && !archivos.length && !texto){ alert('Sube la demanda, algún documento o pega los datos del cliente.'); return; }
+    const selSocio = ov.querySelector('#datosIASocio');
+    if(selSocio && !selSocio.value){ alert('Elige el socio asignado del expediente.'); selSocio.focus(); return; }
     btnIniciar.disabled = true;
     btnCerrar.disabled = true;
     progreso.innerHTML = 'Subiendo documentos <span class="loading-dots"><span></span><span></span><span></span></span>';
     const fd = new FormData();
     if(expedienteId) fd.append('id', String(expedienteId));
+    if(selSocio) fd.append('abogado_id', selSocio.value);
     demandas.forEach(f=> fd.append('demanda[]', f));
     archivos.forEach(f=> fd.append('archivos[]', f));
     if(texto) fd.append('texto', texto);
@@ -8508,7 +8538,13 @@ function bindViewBody(){
     nuevoBtn.addEventListener('click', async ()=>{
       nuevoBtn.disabled = true;
       try{
-        const creado = await api('POST', 'expedientes_create.php', {});
+        const datosNuevo = {};
+        if(CURRENT_USER.role === 'Administrador'){
+          const socio = await elegirSocioParaNuevo();
+          if(!socio) return;
+          datosNuevo.abogado_id = socio;
+        }
+        const creado = await api('POST', 'expedientes_create.php', datosNuevo);
         await refreshBootstrap();
         MODAL_TAB = 'editar';
         const nuevo = findCase(creado.id);
@@ -10089,15 +10125,15 @@ function modalTabContent(k,p,meta){
     </div>
     <div class="grid2" style="margin-bottom:14px;">
       <div class="field">
-        <label>Socio asignado</label>
-        <select id="lawyerSelect" style="width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--parchment); font-size:13px;">
+        <label>Socio asignado${CURRENT_USER.role!=='Administrador'?' <span style="font-weight:400; color:var(--gray);">(solo lo cambia el administrador)</span>':''}</label>
+        <select id="lawyerSelect" ${CURRENT_USER.role!=='Administrador'?'disabled':''} style="width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--parchment); font-size:13px;">
           <option value="" ${!k.abogado_id?'selected':''}>Sin asignar</option>
           ${EQUIPO.map(u=>`<option value="${u.id}" ${k.abogado_id===u.id?'selected':''}>${escapeHTML(u.name)}</option>`).join("")}
         </select>
       </div>
       <div class="field">
-        <label>Segundo socio (opcional)</label>
-        <select id="lawyerSelect2" style="width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--parchment); font-size:13px;">
+        <label>Segundo socio (opcional)${(CURRENT_USER.role!=='Administrador' && k.abogado_id!==CURRENT_USER.id)?' <span style="font-weight:400; color:var(--gray);">(lo cambia el socio asignado)</span>':''}</label>
+        <select id="lawyerSelect2" ${(CURRENT_USER.role!=='Administrador' && k.abogado_id!==CURRENT_USER.id)?'disabled':''} style="width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--parchment); font-size:13px;">
           <option value="" ${!k.abogado_id_2?'selected':''}>Sin asignar</option>
           ${EQUIPO.map(u=>`<option value="${u.id}" ${k.abogado_id_2===u.id?'selected':''}>${escapeHTML(u.name)}</option>`).join("")}
         </select>
@@ -11219,12 +11255,25 @@ async function init(){
     if(CURRENT_USER && CURRENT_USER.role !== 'cliente'){ VIEW = 'terminos'; render(); }
   }
 
+  // Push de asignación de socios (6-dic-2026): ?expediente=ID abre ese expediente.
+  const expedienteParam = new URLSearchParams(location.search).get('expediente');
+  if(expedienteParam){
+    history.replaceState(null, '', location.pathname);
+    if(CURRENT_USER && CURRENT_USER.role !== 'cliente') abrirExpedienteDesdeNotificacion(expedienteParam);
+  }
+
   const irregularidadParam = new URLSearchParams(location.search).get('irregularidad');
   if(irregularidadParam){
     history.replaceState(null, '', location.pathname);
     if(CURRENT_USER && CURRENT_USER.role !== 'cliente'){ VIEW = 'preguntas_abogado'; render(); }
   }
 }
+function abrirExpedienteDesdeNotificacion(id){
+  const c = findCase(parseInt(id, 10));
+  if(!c){ alert('Ese expediente no está en tu lista (puede que ya no lo tengas asignado).'); return; }
+  VIEW = 'expedientes'; MODAL_TAB = 'editar'; render(); openModal(c);
+}
+
 init();
 
 // La app ya estaba abierta en una pestaña y le dieron clic a una
@@ -11238,6 +11287,8 @@ if('serviceWorker' in navigator){
       const preguntaId = urlNotificacion.searchParams.get('pregunta');
       if(telefono) abrirConversacionDesdeNotificacion(telefono);
       if(preguntaId) abrirPreguntaDesdeNotificacion(preguntaId);
+      const expedienteId = urlNotificacion.searchParams.get('expediente');
+      if(expedienteId) abrirExpedienteDesdeNotificacion(expedienteId);
     }
   });
 }

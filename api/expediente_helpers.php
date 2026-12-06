@@ -773,3 +773,79 @@ function ia_amparo_resolver_respuesta(PDO $pdo, array $pregunta, string $respues
     log_historial($pdo, $eid, $user, 'amparo_ia_respuesta', null, 'Agregado a la pestaña Amparo: ' . ($nuevo['numero'] ?? ''));
     return ['entendido' => true, 'aplicado' => true, 'mensaje' => 'Se agregó ' . ($nuevo['numero'] ?? '') . ' a la pestaña Amparo.'];
 }
+
+// ---------------------------------------------------------------------------
+// (6-dic-2026, decisión del Lic.) Asignación de socios.
+// - "Socio asignado" solo lo cambia un administrador; el socio que crea un expediente
+//   queda asignado solo, y el administrador debe elegir socio al crearlo.
+// - "Segundo socio" (auxiliar) lo ponen o quitan el administrador o el socio asignado.
+// - Cada movimiento avisa al celular de quien recibe el expediente y de los administradores.
+// ---------------------------------------------------------------------------
+
+/** Id de un usuario activo del despacho o falla con 400. */
+function expediente_validar_socio(PDO $pdo, $valor, string $campo = 'socio'): int
+{
+    $id = (int)$valor;
+    if ($id <= 0) fail("Elige el $campo del expediente.", 400);
+    $s = $pdo->prepare("SELECT id FROM usuarios WHERE id = :id AND activo = 1 AND rol <> 'cliente'");
+    $s->execute([':id' => $id]);
+    if (!$s->fetch()) fail("El $campo elegido no existe o está inactivo.", 400);
+    return $id;
+}
+
+function expediente_nombre_usuario(PDO $pdo, ?int $id): string
+{
+    if (!$id) return 'Sin asignar';
+    $s = $pdo->prepare('SELECT nombre FROM usuarios WHERE id = :id');
+    $s->execute([':id' => $id]);
+    $r = $s->fetch();
+    return $r ? (string)$r['nombre'] : ('#' . $id);
+}
+
+/**
+ * Avisa los cambios de asignación. $cambios = [['rol' => 'socio'|'segundo', 'antes' => ?int, 'despues' => ?int], ...]
+ * $creado = true cuando el expediente se acaba de crear.
+ */
+function expediente_avisar_asignacion(PDO $pdo, int $expId, array $user, array $cambios, bool $creado = false): void
+{
+    if (!$cambios) return;
+    try {
+        require_once __DIR__ . '/push_helpers.php';
+        $e = $pdo->prepare('SELECT id, exp, actor, demandado FROM expedientes WHERE id = :id');
+        $e->execute([':id' => $expId]);
+        $exp = $e->fetch() ?: ['exp' => '', 'actor' => '', 'demandado' => ''];
+        $asunto = trim(($exp['actor'] ?: 'Expediente nuevo') . ($exp['demandado'] ? ' vs ' . $exp['demandado'] : ''))
+            . ($exp['exp'] ? ' (Exp. ' . $exp['exp'] . ')' : '');
+        $pend = $pdo->prepare("SELECT COUNT(*) FROM supervisor_preguntas WHERE expediente_id = :id AND estado = 'pendiente'");
+        $pend->execute([':id' => $expId]);
+        $nPend = (int)$pend->fetchColumn();
+        $extraPend = $nPend > 0 ? " Tiene $nPend pregunta(s) pendiente(s) en \"Preguntas al abogado\"." : '';
+        $quien = (string)($user['nombre'] ?? $user['name'] ?? 'Alguien');
+        $url = '/sistema/?expediente=' . $expId;
+        $actorId = (int)($user['id'] ?? 0);
+
+        $lineasAdmin = [];
+        foreach ($cambios as $c) {
+            $papel = $c['rol'] === 'segundo' ? 'segundo socio' : 'socio asignado';
+            $despues = $c['despues'] ? (int)$c['despues'] : null;
+            if ($despues && $despues !== $actorId) {
+                push_enviar_a_usuario($pdo, $despues, '🗂️ Te asignaron un expediente',
+                    "$asunto: quedaste como $papel (lo hizo $quien).$extraPend", $url);
+            }
+            $antes = $c['antes'] ? (int)$c['antes'] : null;
+            if ($antes && $antes !== $actorId && $antes !== $despues) {
+                push_enviar_a_usuario($pdo, $antes, '🗂️ Ya no tienes un expediente',
+                    "$asunto: ya no eres $papel (lo cambió $quien).", '');
+            }
+            $lineasAdmin[] = ucfirst($papel) . ': ' . expediente_nombre_usuario($pdo, $antes) . ' → ' . expediente_nombre_usuario($pdo, $despues);
+        }
+        $titulo = $creado ? '🗂️ Expediente nuevo asignado' : '🗂️ Cambio de socio en un expediente';
+        $cuerpo = "$asunto. " . implode('. ', $lineasAdmin) . ". Lo hizo $quien.";
+        foreach ($pdo->query("SELECT id FROM usuarios WHERE rol = 'administrador' AND activo = 1")->fetchAll(PDO::FETCH_COLUMN) as $a) {
+            if ((int)$a === $actorId) continue; // quien lo hizo ya lo sabe
+            push_enviar_a_usuario($pdo, (int)$a, $titulo, $cuerpo, $url);
+        }
+    } catch (\Throwable $ex) {
+        error_log('[asignacion_aviso] ' . $ex->getMessage());
+    }
+}

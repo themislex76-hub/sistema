@@ -40,10 +40,15 @@ if ($id > 0) {
     guard_expediente_access($pdo, $user, $id);
 } else {
     // Igual que expedientes_create.php
-    $abogadoId = $user['rol'] === 'administrador' ? null : $user['id'];
+    // (6-dic-2026) El socio que lo crea queda asignado; el administrador elige socio.
+    $abogadoId = $user['rol'] === 'administrador'
+        ? expediente_validar_socio($pdo, $_POST['abogado_id'] ?? 0, 'socio asignado')
+        : (int)$user['id'];
     $pdo->prepare('INSERT INTO expedientes (status, abogado_id) VALUES (:s, :a)')->execute([':s' => 'Status', ':a' => $abogadoId]);
     $id = (int)$pdo->lastInsertId();
     log_historial($pdo, $id, $user, 'expediente', null, 'Expediente creado con IA (demanda / datos del cliente)');
+    log_historial($pdo, $id, $user, 'abogado_asignado', 'Sin asignar', expediente_nombre_usuario($pdo, $abogadoId));
+    $avisarAsignacionNuevo = $abogadoId;
 }
 
 $docs = [];
@@ -64,4 +69,8 @@ if ($texto !== '') {
 }
 $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $id]);
 
+if (!empty($avisarAsignacionNuevo)) {
+    require_once __DIR__ . '/expediente_helpers.php';
+    expediente_avisar_asignacion($pdo, $id, $user, [['rol' => 'socio', 'antes' => null, 'despues' => (int)$avisarAsignacionNuevo]], true);
+}
 respond(['id' => $id, 'documentos' => $docs, 'errores' => $errores], 201);
