@@ -160,7 +160,7 @@ body.letra-grande .switch-user{font-size:calc(11px * var(--letra-zoom));}
 .loading-dots span:nth-child(2){animation-delay:-0.14s;}
 .loading-dots span:nth-child(3){animation-delay:0s;}
 /* "Cargando" en ola azul claro: brincan letras y 3 puntitos (6-dic, decisión del Lic.) */
-.cargando-ola{display:inline-flex; align-items:flex-end; color:#3b6fb6; white-space:pre;}
+.cargando-ola{display:inline-flex; align-items:flex-end; color:#3b6fb6; white-space:pre; font-size:18px;}
 .cargando-ola > span:not(.cargando-ola-pts){display:inline-block; animation:cargandoOla 1.6s infinite ease-in-out;}
 .cargando-ola-pts{display:inline-flex; gap:3px; margin-left:3px; padding-bottom:.28em;}
 .cargando-ola-pts i{display:block; width:4px; height:4px; border-radius:50%; background:#3b6fb6; animation:cargandoOla 1.6s infinite ease-in-out;}
