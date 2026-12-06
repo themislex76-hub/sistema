@@ -355,6 +355,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Prueba 344/2024 (id 126, Denys Martínez vs SEPOMEX, 6-dic):** tenía 0 avisos/acuerdos. Corrida a mano: la cuenta Mariana Centeno (Mcentenoj)
+  SÍ lo ve; registra avisos (sin PDF) pero el visor del PJF da ERR_TOO_MANY_REDIRECTS (también a mano al Lic. = falla del portal; no tocar código).
+  Esperar a que las corridas bajen PDFs y promociones; luego la IA debe llenar etapas y, si un acuerdo trae número, la pestaña Amparo ->
+  y el robot buscar ese amparo en la sesión colegiados. Revisar con el SQL de avisos/acuerdos/historial (usuario_id NULL) del id 126.
 - **Amparos desde acuerdos (6-dic, OK del Lic.):** la IA de acuerdos (PARTE 5, `ia_parsear_amparos()`) reporta amparos/recursos SOLO con número
   asignado y cita literal que lo traiga; `ia_aplicar_amparos()` (expediente_helpers.php, en los 2 crons; nunca con aviso descartado ni promociones)
   lo agrega al siguiente renglón libre de la pestaña Amparo como N/AAAA (así sale en el portal; `amparo_numero_corto()`), marca amparo activo,
