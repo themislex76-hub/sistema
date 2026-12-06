@@ -159,16 +159,12 @@ body.letra-grande .switch-user{font-size:calc(11px * var(--letra-zoom));}
 .loading-dots span:nth-child(1){animation-delay:-0.28s;}
 .loading-dots span:nth-child(2){animation-delay:-0.14s;}
 .loading-dots span:nth-child(3){animation-delay:0s;}
-/* "Cargando" con bolitas coral (6-dic, decisión del Lic.: como las de Claude) */
-.loading-dots.coral{gap:5px; margin-left:6px;}
-.loading-dots.coral span{width:7px; height:7px; background:#d97757; animation:coralRebota 1.2s infinite ease-in-out both;}
-.loading-dots.coral span:nth-child(1){animation-delay:0s;}
-.loading-dots.coral span:nth-child(2){animation-delay:.15s;}
-.loading-dots.coral span:nth-child(3){animation-delay:.3s;}
-@keyframes coralRebota{
-  0%, 60%, 100%{ transform:translateY(0); opacity:.55; }
-  30%{ transform:translateY(-7px); opacity:1; }
-}
+/* "Cargando" en ola azul claro: brincan letras y 3 puntitos (6-dic, decisión del Lic.) */
+.cargando-ola{display:inline-flex; align-items:flex-end; color:#3b6fb6; white-space:pre;}
+.cargando-ola > span:not(.cargando-ola-pts){display:inline-block; animation:cargandoOla 1.6s infinite ease-in-out;}
+.cargando-ola-pts{display:inline-flex; gap:3px; margin-left:3px; padding-bottom:.28em;}
+.cargando-ola-pts i{display:block; width:4px; height:4px; border-radius:50%; background:#3b6fb6; animation:cargandoOla 1.6s infinite ease-in-out;}
+@keyframes cargandoOla{0%, 40%, 100%{transform:translateY(0);} 20%{transform:translateY(-5px);}}
 @keyframes loadingDotsBounce{
   0%, 80%, 100%{ transform:scale(0.4); opacity:.4; }
   40%{ transform:scale(1); opacity:1; }
