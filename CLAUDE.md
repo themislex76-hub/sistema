@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
-  `expediente_datos_diferencias`) DADA 6-dic, falta confirmar que se corrió. Siguiente libre: 086.**
+  `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). Siguiente libre: 086.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (472 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -355,8 +355,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
-- **Alta con IA (6-dic):** correr 085 ANTES de subir el zip (sin ella, "Editar datos" falla al guardar los campos nuevos).
-  Probar con una demanda real y revisar Actividad de la IA / `[datos_ia]` en ia_debug.log. La 085 deja para releer las
+- **Alta con IA (6-dic):** 085 corrida y zip SUBIDO 6-dic. Probar con una demanda real y revisar Actividad de la IA / `[datos_ia]` en ia_debug.log. La 085 deja para releer las
   demandas y constancias ya subidas (completa los juicios activos poco a poco, 4 cada 15 min): avisar al Lic. del costo.
 - **Ventas vs octubre (6-dic, SQL semanal):** semana 30-nov = $11,976 asesorías (24 pagos, 3.9 por cada 100 nuevos, igual que oct ~4)
   + 22 cursos (antes 1-6/semana) ≈ $18,500, mejor semana desde octubre; 16 y 23-nov fueron el bache ($5,988 c/u, 2.5 por 100).
