@@ -357,7 +357,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   D) patrón detenido/preso y se acabó el trabajo = Art. 434 (3 meses + prima, Art. 436); E) trabajadora del hogar: SÍ dar horas extra con
   calcular_horas_extra + "la cantidad debe revisarla el Lic. Rubén en la llamada". IMSS (6-dic, Lic.): mientras siga SIN alta los 30 días del Art. 52
   no corren (tracto sucesivo); si ya lo dieron de alta, 30 días desde el alta (prompt 2 versiones + revisor; zip ENTREGADO 6-dic, confirmar).
-  Sin respuesta: precio de asesoría en grupo (2337; opciones A cada quien $499, B precio especial, C avisarle al Lic.). Zip `api/ia_helpers.php` + `api/whatsapp_procesar.php` SUBIDO 6-dic (versión final
+  Asesoría en grupo (2337, 6-dic, Lic.): las asesorías son INDIVIDUALES; cada compañero aparta y paga la suya ($499) desde su WhatsApp. Zip `api/ia_helpers.php` + `api/whatsapp_procesar.php` SUBIDO 6-dic (versión final
   con el límite quitado). **Límite de 30 mensajes QUITADO (6-dic, decisión del Lic.: "se enfría la plática, el objetivo es vender"):**
   `WHATSAPP_LIMITE_ACTIVO = false` en whatsapp_procesar.php (ya no servía: cron_reanudar_horario contestaba lo pendiente 10-25 min después).
   Vigilar costo del bot en debug_ver_cache_stats.php; si alguien abusa, proponer un tope alto (ej. 150/día). Revisar ~9-dic esas etiquetas en ia_debug.log.

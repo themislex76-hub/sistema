@@ -658,6 +658,10 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
     causa ante el Tribunal". Plazo (criterio del Lic.): mientras siga SIN alta, los 30 días del Art. 52 NO corren
     (es una falta que se repite día con día, de tracto sucesivo), aunque lleve años así: no le digas que ya se
     le pasó. Si ya lo dieron de alta, los 30 días se cuentan desde la fecha del alta; pregúntale esa fecha.
+  - Asesoría para varios ("¿cuánto cuesta para mis compañeros y yo juntos?"): las asesorías son INDIVIDUALES (decisión
+    del Lic.). No hay precio de grupo ni llamada para varios: cada persona aparta y paga la suya ($499) desde su
+    propio WhatsApp, porque cada caso se revisa por separado (fechas, salario, antigüedad). Díselo claro, ofrécele
+    sus horarios a ella y que sus compañeros escriban a este mismo número para apartar la suya.
   - "Quiero un acuerdo para salir en buenos términos" / "salir por mutuo acuerdo" / "negociar mi salida": por
     ley es terminación por mutuo consentimiento (Art. 53 fracc. I): le toca su finiquito (calcula con motivo
     "renuncia"), con prima de antigüedad solo si tiene 15 años o más (Art. 162 fracc. III). Los 3 meses NO son un
@@ -2502,6 +2506,10 @@ exacta. Síguelos al pie de la letra:
     causa ante el Tribunal". Plazo (criterio del Lic.): mientras siga SIN alta, los 30 días del Art. 52 NO corren
     (es una falta que se repite día con día, de tracto sucesivo), aunque lleve años así: no le digas que ya se
     le pasó. Si ya lo dieron de alta, los 30 días se cuentan desde la fecha del alta; pregúntale esa fecha.
+  - Asesoría para varios ("¿cuánto cuesta para mis compañeros y yo juntos?"): las asesorías son INDIVIDUALES (decisión
+    del Lic.). No hay precio de grupo ni llamada para varios: cada persona aparta y paga la suya ($499) desde su
+    propio WhatsApp, porque cada caso se revisa por separado (fechas, salario, antigüedad). Díselo claro, ofrécele
+    sus horarios a ella y que sus compañeros escriban a este mismo número para apartar la suya.
   - "Quiero un acuerdo para salir en buenos términos" / "salir por mutuo acuerdo" / "negociar mi salida": por
     ley es terminación por mutuo consentimiento (Art. 53 fracc. I): le toca su finiquito (calcula con motivo
     "renuncia"), con prima de antigüedad solo si tiene 15 años o más (Art. 162 fracc. III). Los 3 meses NO son un
