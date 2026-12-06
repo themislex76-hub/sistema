@@ -20,6 +20,7 @@ require_once __DIR__ . '/soporte_tecnico_helpers.php';
 // de despido rara vez pasa de 15-20 mensajes del cliente), pero corta a
 // alguien mandando decenas de mensajes seguidos sin sentido.
 const WHATSAPP_LIMITE_MENSAJES_DIA = 30;
+const WHATSAPP_AVISO_LIMITE = 'Para revisar tu caso a fondo, el Lic. Rubén Buerhend te da una asesoría telefónica de 1 hora por $499 (te llama a este mismo número). Si te interesa, contéstame HORARIOS y te paso los disponibles.';
 
 // Cuántos segundos esperar, antes de llamar a la IA, a ver si el mismo
 // número manda más mensajes seguidos (muy común en WhatsApp: la gente
@@ -481,7 +482,9 @@ function procesar_mensaje_entrante(PDO $pdo, array $msg, ?string $nombrePerfil):
     $pasoLimite = $mensajesUltimas24h > WHATSAPP_LIMITE_MENSAJES_DIA
         && !($mensajesUltimas24h <= WHATSAPP_LIMITE_MENSAJES_DIA * 2 && whatsapp_texto_es_de_agendar($texto));
     if ($pasoLimite) {
-        $avisoLimite = 'Por hoy ya platicamos bastante — dale chance a que un abogado revise tu caso directo. En cuanto pueda te contacta. ¡Gracias por tu paciencia!';
+        // (6-dic-2026, decisión del Lic.) El aviso viejo prometía "un abogado te contacta" (nadie lo hacía) y se
+        // perdía la venta (revisión 2521). Ahora ofrece la asesoría; "HORARIOS" pasa el límite (whatsapp_texto_es_de_agendar).
+        $avisoLimite = WHATSAPP_AVISO_LIMITE;
         $stmtAviso = $pdo->prepare(
             "SELECT 1 FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'saliente' AND texto = :x AND creado_en >= :desde LIMIT 1"
         );

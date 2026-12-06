@@ -951,5 +951,34 @@ caso('5-dic: Art. 133 fracc. XII y XIII para discriminación: error fijo', (ia_t
 caso('5-dic: Art. 133 fracc. XII con acoso sexual: pasa', (ia_texto_error_fijo('El Art. 133 fracc. XII prohíbe el hostigamiento y acoso sexual.')['clave'] ?? '') !== 'art133_acoso');
 caso('5-dic: prompt explica que 133 XII/XIII es solo acoso sexual', str_contains(preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT), 'Art. 133 son SOLO de hostigamiento y/o acoso sexual'));
 
+// (6-dic-2026, revisión del 2 al 4-dic, OK del Lic.)
+$c6 = fn(array $m, string $tx, array $h = [], bool $plazo = false, ?array $calc = null) => ia_candado_conversacion_6dic($m, $tx, $h, $plazo, $calc)['clave'] ?? null;
+caso('6-dic: preguntó el costo y solo le dio horarios: precio_sin_contestar', $c6([$u('¿Esto que costo tiene y como se realiza el pago?')], 'Tengo estos horarios: jueves 11:00 am y viernes 1:00 pm. ¿Cuál te acomoda?') === 'precio_sin_contestar');
+caso('6-dic: preguntó el costo y le dijo $499: pasa', $c6([$u('cuanto cuesta')], 'La asesoría cuesta $499 y te llama a este mismo número.') === null);
+caso('6-dic: "venció" sin preguntar conciliación: prescrito_sin_conciliacion', $c6([$u('me corrieron en abril')], 'El plazo para demandar un despido es de 2 meses (Art. 518 LFT), y en tu caso ese plazo venció desde el 24 de junio de 2026.') === 'prescrito_sin_conciliacion');
+caso('6-dic: "podría haber vencido" en condicional: pasa', $c6([$u('me corrieron en abril')], 'Con la fecha que me das, el plazo podría haber vencido. ¿Fuiste al Centro de Conciliación?') === null);
+caso('6-dic: vencido y aun así indemnización: vencido_con_indemnizacion', $c6([$u('me corrieron como en mayo')], "Ese plazo se cumplió el 14 de julio.\nSi el plazo no hubiera vencido:\n- Indemnización de 3 meses: \$20,000.00\nTotal estimado: \$43,183.68", [], true) === 'vencido_con_indemnizacion');
+caso('6-dic: vacaciones prescritas no es plazo de despido: pasa', $c6([$u('hola')], 'Las vacaciones de 2022 ya prescribieron; el total es $5,000.00.') === null);
+caso('6-dic: "la herramienta no cuadra": calculadora_descalificada', $c6([$u('gano 35000 al mes')], 'Ese resultado no cuadra con tu caso real: esa herramienta está pensada para bonos anuales; lo correcto es $1,166.67 diarios.') === 'calculadora_descalificada');
+caso('6-dic: 20 días por año en despido: veinte_dias_en_despido', $c6([$u('cerraron dos sucursales')], 'Esto es un despido injustificado, con indemnización completa (3 meses + 20 días por año si cabe, más tu finiquito).', [], false, ['modo' => 'despido']) === 'veinte_dias_en_despido');
+caso('6-dic: "no se suman los 20 días" en despido: pasa', $c6([$u('me corrieron')], 'En un despido no se suman los 20 días por año; te tocan 3 meses.', [], false, ['modo' => 'despido']) === null);
+caso('6-dic: rescisión con 20 días: pasa', $c6([$u('me bajaron el sueldo')], 'Si se acredita la rescisión, te tocan 3 meses + 20 días por año + prima de antigüedad.', [], false, ['modo' => 'rescision']) === null);
+caso('6-dic: calculadora corrió y enlista conceptos sin monto: conceptos_sin_monto', $c6([$u('si')], 'Te resumo lo pendiente: 14 días de vacaciones, la prima vacacional y el aguinaldo proporcional. ¿Tu fecha de ingreso fue el 8 de octubre de 2023?', [], false, ['modo' => 'renuncia']) === 'conceptos_sin_monto');
+caso('6-dic: pregunta por vacaciones antes del total: pasa', $c6([$u('si')], 'Antes de darte aguinaldo y vacaciones, ¿tomaste tus vacaciones de años anteriores?', [], false, ['modo' => 'renuncia']) === null);
+caso('6-dic: "ya tienes apartado tu horario" se reconoce como cita apartada', ia_texto_dice_cita_apartada('Te confirmo que ya tienes apartado tu horario del jueves 10 de diciembre a las 12:00 pm'));
+caso('6-dic: "te apartamos ese horario" se reconoce como cita apartada', ia_texto_dice_cita_apartada('Quedó anotado: el jueves 10 a las 12:00 pm te apartamos ese horario'));
+caso('6-dic: "ese día te escribo para mandarte el link" no es cita apartada', !ia_texto_dice_cita_apartada('Ese día te escribo para apartarte el horario y mandarte el link.'));
+caso('6-dic: cierre de dos sucursales cuenta como cierre', ia_conversacion_cierre_o_proyecto([$u('la empresa cerró dos sucursales y nos sacaron')]) === 'cierre');
+$p6 = preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT);
+caso('6-dic: prompt: IMSS = falta de probidad, Art. 51 fracc. II', str_contains($p6, 'no darlo de alta en el IMSS es falta de probidad del patrón'));
+caso('6-dic: prompt: acuerdo de salida = mutuo consentimiento, Art. 53 fracc. I', str_contains($p6, 'terminación por mutuo consentimiento (Art. 53 fracc. I)'));
+caso('6-dic: prompt: plazo vencido = solo finiquito', str_contains($p6, 'dale SOLO su finiquito'));
+caso('6-dic: prompt: patrón detenido = Art. 434', str_contains($p6, 'Patrón detenido, preso o fallecido'));
+caso('6-dic: prompt: muerte del trabajador, Art. 162 fracc. V', str_contains($p6, 'Art. 162 fracc. V'));
+caso('6-dic: prompt: hogar, horas extra con aviso de revisar en llamada', str_contains($p6, 'debe revisarla el Lic. Rubén en la llamada'));
+caso('6-dic: las 2 versiones del prompt traen las reglas del 6-dic', str_contains(IA_SYSTEM_PROMPT_ANTERIOR, 'Reglas del 6-dic-2026') && str_contains(IA_SYSTEM_PROMPT_COMPACTO, 'Reglas del 6-dic-2026'));
+caso('6-dic: aviso del límite ya no dice "Por hoy ya platicamos" y se reconoce como automático', ia_es_mensaje_automatico('Para revisar tu caso a fondo, el Lic. Rubén Buerhend te da una asesoría telefónica de 1 hora por $499 (te llama a este mismo número). Si te interesa, contéstame HORARIOS y te paso los disponibles.') && !str_contains(file_get_contents(__DIR__ . '/../api/whatsapp_procesar.php'), "= 'Por hoy ya platicamos"));
+caso('6-dic: "HORARIOS" pasa el límite de mensajes', whatsapp_texto_es_de_agendar('HORARIOS'));
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

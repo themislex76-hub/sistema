@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. Siguiente libre: 085.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (445 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (470 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -343,6 +343,21 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Revisión del bot del 2 al 4-dic (6-dic, OK del Lic. "arreglos del 1 al 9 ok"):** de ~95 conversaciones, ~35 ya estaban arregladas,
+  ~30 falsas alarmas, ~20 errores reales. Hecho: (1) aviso del límite de 30 mensajes = `WHATSAPP_AVISO_LIMITE` (whatsapp_procesar.php):
+  ofrece la asesoría $499 y "contéstame HORARIOS" (sin "Por hoy ya platicamos bastante": el Lic. dice que suena grosero; el viejo prometía
+  "un abogado te contacta"); (2) `ia_texto_dice_cita_apartada()` ampliada ("ya tienes apartado", "te apartamos", "quedó asegurada") y si solo
+  hay recordatorio de pago dice "ese día te escribo para apartarlo"; (3-7) `ia_candado_conversacion_6dic()`: `[precio_sin_contestar]`,
+  `[prescrito_sin_conciliacion]`, `[vencido_con_indemnizacion]`, `[calculadora_descalificada]`, `[veinte_dias_en_despido]`, `[conceptos_sin_monto]`;
+  cierre de "dos sucursales" cuenta como cierre; (8) prompt (2 versiones, "Reglas del 6-dic-2026"); (9) revisor: no marca horas extra/salarios
+  caídos que sigan el método, ni "Se liberó"/no contestó como venta perdida.
+  **Criterios nuevos del Lic. (6-dic):** A) no dar de alta en el IMSS = falta de probidad del patrón, Art. 51 fracc. II; B) "acuerdo para salir
+  en buenos términos" = mutuo consentimiento (Art. 53-I): finiquito + prima de antigüedad solo con 15+ años, los 3 meses solo si el patrón acepta;
+  C) plazo de despido vencido = SOLO finiquito (calculadora despido/justificado; incluye prima de antigüedad), ni como referencia el total;
+  D) patrón detenido/preso y se acabó el trabajo = Art. 434 (3 meses + prima, Art. 436); E) trabajadora del hogar: SÍ dar horas extra con
+  calcular_horas_extra + "la cantidad debe revisarla el Lic. Rubén en la llamada". Sin respuesta: precio de asesoría en grupo (2337) y si los
+  30 días del Art. 52 corren mientras siga sin alta en el IMSS. Zip `api/ia_helpers.php` + `api/whatsapp_procesar.php` ENTREGADO 6-dic
+  (confirmar subida). Revisar ~9-dic esas etiquetas en ia_debug.log.
 - **Contracargos de Mercado Pago (5-dic, decisión del Lic.; contracargo 190880267359, cita 1258, MP quitó los $499 como "pago de deuda"):**
   (A) el título del pago en MP dice "Asesoría legal telefónica de máximo 1 hora con Lic. Rubén Buerhend el vie 27-nov-2026 a las 4:00 pm —
   llamada del 5579913025 al <cliente>" (`citas_descripcion_servicio()`); (B) sin horas de inicio/fin: al "Marcar atendida" (con confirmación)

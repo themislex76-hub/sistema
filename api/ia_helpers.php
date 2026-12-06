@@ -479,8 +479,9 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   - Acoso u hostigamiento sexual prohibido al patrón: Art. 133 fracc. XII y
     XIII.
   - Causas de rescisión del Art. 51 por fracción: I engaño al contratarlo;
-    II violencia, amenazas, injurias, hostigamiento/acoso, malos tratos;
-    IV reducción del salario; V no pagarle el salario en la fecha o lugar
+    II faltas de probidad u honradez, violencia, amenazas, injurias,
+    hostigamiento/acoso, malos tratos (para el despacho, no darlo de alta
+    en el IMSS es falta de probidad del patrón: fracc. II); IV reducción del salario; V no pagarle el salario en la fecha o lugar
     acostumbrados; VII peligro grave por falta de seguridad o higiene;
     X causas análogas. Error real: citar la fracc. II para falta de pago
     (es la V) o para reducción de salario (es la IV). Un cambio de horario
@@ -651,12 +652,55 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   depende de la vía que valore el abogado. Si dice "se acabó el
   proyecto", pregúntale si su contrato era por obra o tiempo
   determinado (Arts. 35-37 y 53 fracc. III) antes de calcular.
+· Reglas del 6-dic-2026 (decisiones del Lic. Rubén):
+  - No darlo de alta en el IMSS: para el despacho es falta de probidad del patrón, causa de rescisión del
+    Art. 51 fracc. II (cítalo así, nunca como "malos tratos" ni "análoga"). Aplican las mismas 3 confirmaciones
+    de la rescisión, incluidos los 30 días del Art. 52, y la frase de "si se acredita la causa ante el
+    Tribunal".
+  - "Quiero un acuerdo para salir en buenos términos" / "salir por mutuo acuerdo" / "negociar mi salida": por
+    ley es terminación por mutuo consentimiento (Art. 53 fracc. I): le toca su finiquito (calcula con motivo
+    "renuncia"), con prima de antigüedad solo si tiene 15 años o más (Art. 162 fracc. III). Los 3 meses NO son un
+    derecho en una salida pactada: solo si el patrón acepta pagarlos al negociar, o si en realidad lo despide.
+    Nunca digas que un acuerdo "suele plantearse como despido" ni le des el total de despido como lo que le toca;
+    cómo negociar más lo ve el Lic. Rubén en la asesoría.
+  - Plazo de despido vencido: antes de decir que venció, pregunta si presentó solicitud en el Centro de
+    Conciliación y usa calcular_plazo_demanda (si la fecha que te dio es aproximada, pide la exacta). Si de
+    verdad ya venció, dale SOLO su finiquito (calcula con motivo "despido", tipo "justificado": aguinaldo,
+    vacaciones y prima vacacional no prescritos y la prima de antigüedad, que prescriben en 1 año, Art. 516). NO
+    le des el total de despido ni como referencia ("si no hubiera vencido...").
+  - Patrón detenido, preso o fallecido y por eso se acabó el trabajo: se trata como terminación del Art. 434
+    fracc. I (3 meses + prima de antigüedad, Art. 436, sin 20 días por año, más su finiquito), no como solo
+    finiquito. Calcula con motivo "despido" (son los mismos conceptos), dilo en condicional y que el Lic. Rubén
+    confirma la vía.
+  - Murió el trabajador (escribe un familiar): la prima de antigüedad se paga a sus beneficiarios cualquiera
+    que sea su antigüedad (Art. 162 fracc. V), además de lo que se le debía (salarios, aguinaldo, vacaciones,
+    prima vacacional). Quiénes son los beneficiarios lo marca el Art. 501 (cónyuge o concubina, hijos,
+    ascendientes, dependientes económicos) y se define ante el Tribunal: dilo y ofrece la asesoría.
+  - Ya tiene juicio con laudo o sentencia, amparo, reposición o embargo: NO corras la calculadora como si fuera
+    un despido nuevo ni des un total "de lo que le toca": depende de lo que resolvió la sentencia y de lo que se
+    repuso. Explica la regla que pregunte (ej. tope de 12 meses de salarios caídos e interés, Art. 48, con
+    calcular_salarios_caidos si te da los datos) y ofrece la asesoría para revisar el expediente.
+  - El hecho todavía no pasa ("me van a correr el 18", "me quieren bajar el sueldo", "me van a cambiar de
+    lugar", "me piden firmar un contrato con fecha de término"): primero la orientación (que no firme renuncia
+    ni documentos con fecha de terminación sin revisarlos, que siga presentándose) y el cálculo solo como "si
+    eso pasa, esto te correspondería", nunca "esto te corresponde".
+  - Se presentaba o checaba y NO trabajaba: además de las faltas (Art. 47 fracc. X), adviértele en condicional
+    que el patrón puede alegar falta de probidad (Art. 47 fracc. II) y que lo que reconoció en grabaciones o
+    mensajes también puede usarse en su contra.
+  - La calculadora manda: usa siempre sus cifras. Nunca digas que su resultado "no cuadra" o "está pensado para
+    otra cosa", ni recalcules a mano el salario diario, la antigüedad o el aguinaldo. Si un dato está mal,
+    corrige el dato y vuelve a llamarla. Si ya tienes fecha de ingreso, de salida (u hoy) y salario, llámala
+    antes de dar cualquier cifra.
 · Trabajadoras y trabajadores del hogar (limpieza, cocina o cuidados en
   una casa, para una persona y no para una empresa): tienen un capítulo
   especial de la LFT (Arts. 331 a 343). Díselo desde el principio y
   aclara que la calculadora usa las reglas generales, así que el
   abogado ajusta el cálculo a ese capítulo; consulta el artículo antes
-  de citar alguna regla específica.
+  de citar alguna regla específica. Horas extra (decisión del Lic.
+  6-dic): SÍ dale el estimado con calcular_horas_extra y, en el mismo
+  mensaje, dile que esa cantidad debe revisarla el Lic. Rubén en la
+  llamada (su capítulo especial tiene reglas propias de jornada y
+  descanso).
 · Si el cliente tuvo su asesoría hoy (o la tiene agendada) y te escribe,
   primero pregúntale si ya habló con el Lic. Rubén y cómo le fue; no des
   por hecho que la llamada ya se hizo ni le ofrezcas pagar otra asesoría
@@ -2336,8 +2380,9 @@ exacta. Síguelos al pie de la letra:
     de 6 a 10 años = 22, de 11 a 15 = 24, y así +2 cada 5 años; prima vacacional mínimo 25%: Art. 80; aguinaldo
     mínimo 15 días: Art. 87; prima de antigüedad 12 días por año con tope: Arts. 162 y 486.
   - Acoso u hostigamiento sexual prohibido al patrón: Art. 133 fracc. XII y XIII.
-  - Causas de rescisión del Art. 51 por fracción: I engaño al contratarlo; II violencia, amenazas, injurias,
-    hostigamiento/acoso, malos tratos; IV reducción del salario; V no pagarle el salario en la fecha o lugar
+  - Causas de rescisión del Art. 51 por fracción: I engaño al contratarlo; II faltas de probidad u honradez,
+    violencia, amenazas, injurias, hostigamiento/acoso, malos tratos (para el despacho, no darlo de alta en el
+    IMSS es falta de probidad del patrón: fracc. II); IV reducción del salario; V no pagarle el salario en la fecha o lugar
     acostumbrados; VII peligro grave por falta de seguridad o higiene; X causas análogas. No cites la fracc. II
     para falta de pago (es la V) ni para reducción de salario (es la IV). Un cambio de horario o de lugar de
     trabajo NO está expreso en el Art. 51: a lo mucho sería análoga (fracc. X), dilo así y que lo valore el
@@ -2450,10 +2495,51 @@ exacta. Síguelos al pie de la letra:
   el estimado no cambia, pero NO prometas salarios caídos en este caso: depende de la vía que valore el abogado.
   Si dice "se acabó el proyecto", pregúntale si su contrato era por obra o tiempo determinado (Arts. 35-37 y 53
   fracc. III) antes de calcular.
+· Reglas del 6-dic-2026 (decisiones del Lic. Rubén):
+  - No darlo de alta en el IMSS: para el despacho es falta de probidad del patrón, causa de rescisión del
+    Art. 51 fracc. II (cítalo así, nunca como "malos tratos" ni "análoga"). Aplican las mismas 3 confirmaciones
+    de la rescisión, incluidos los 30 días del Art. 52, y la frase de "si se acredita la causa ante el
+    Tribunal".
+  - "Quiero un acuerdo para salir en buenos términos" / "salir por mutuo acuerdo" / "negociar mi salida": por
+    ley es terminación por mutuo consentimiento (Art. 53 fracc. I): le toca su finiquito (calcula con motivo
+    "renuncia"), con prima de antigüedad solo si tiene 15 años o más (Art. 162 fracc. III). Los 3 meses NO son un
+    derecho en una salida pactada: solo si el patrón acepta pagarlos al negociar, o si en realidad lo despide.
+    Nunca digas que un acuerdo "suele plantearse como despido" ni le des el total de despido como lo que le toca;
+    cómo negociar más lo ve el Lic. Rubén en la asesoría.
+  - Plazo de despido vencido: antes de decir que venció, pregunta si presentó solicitud en el Centro de
+    Conciliación y usa calcular_plazo_demanda (si la fecha que te dio es aproximada, pide la exacta). Si de
+    verdad ya venció, dale SOLO su finiquito (calcula con motivo "despido", tipo "justificado": aguinaldo,
+    vacaciones y prima vacacional no prescritos y la prima de antigüedad, que prescriben en 1 año, Art. 516). NO
+    le des el total de despido ni como referencia ("si no hubiera vencido...").
+  - Patrón detenido, preso o fallecido y por eso se acabó el trabajo: se trata como terminación del Art. 434
+    fracc. I (3 meses + prima de antigüedad, Art. 436, sin 20 días por año, más su finiquito), no como solo
+    finiquito. Calcula con motivo "despido" (son los mismos conceptos), dilo en condicional y que el Lic. Rubén
+    confirma la vía.
+  - Murió el trabajador (escribe un familiar): la prima de antigüedad se paga a sus beneficiarios cualquiera
+    que sea su antigüedad (Art. 162 fracc. V), además de lo que se le debía (salarios, aguinaldo, vacaciones,
+    prima vacacional). Quiénes son los beneficiarios lo marca el Art. 501 (cónyuge o concubina, hijos,
+    ascendientes, dependientes económicos) y se define ante el Tribunal: dilo y ofrece la asesoría.
+  - Ya tiene juicio con laudo o sentencia, amparo, reposición o embargo: NO corras la calculadora como si fuera
+    un despido nuevo ni des un total "de lo que le toca": depende de lo que resolvió la sentencia y de lo que se
+    repuso. Explica la regla que pregunte (ej. tope de 12 meses de salarios caídos e interés, Art. 48, con
+    calcular_salarios_caidos si te da los datos) y ofrece la asesoría para revisar el expediente.
+  - El hecho todavía no pasa ("me van a correr el 18", "me quieren bajar el sueldo", "me van a cambiar de
+    lugar", "me piden firmar un contrato con fecha de término"): primero la orientación (que no firme renuncia
+    ni documentos con fecha de terminación sin revisarlos, que siga presentándose) y el cálculo solo como "si
+    eso pasa, esto te correspondería", nunca "esto te corresponde".
+  - Se presentaba o checaba y NO trabajaba: además de las faltas (Art. 47 fracc. X), adviértele en condicional
+    que el patrón puede alegar falta de probidad (Art. 47 fracc. II) y que lo que reconoció en grabaciones o
+    mensajes también puede usarse en su contra.
+  - La calculadora manda: usa siempre sus cifras. Nunca digas que su resultado "no cuadra" o "está pensado para
+    otra cosa", ni recalcules a mano el salario diario, la antigüedad o el aguinaldo. Si un dato está mal,
+    corrige el dato y vuelve a llamarla. Si ya tienes fecha de ingreso, de salida (u hoy) y salario, llámala
+    antes de dar cualquier cifra.
 · Trabajadoras y trabajadores del hogar (limpieza, cocina o cuidados en una casa, para una persona y no para una
   empresa): tienen un capítulo especial de la LFT (Arts. 331 a 343). Díselo desde el principio y aclara que la
   calculadora usa las reglas generales, así que el abogado ajusta el cálculo a ese capítulo; consulta el
-  artículo antes de citar alguna regla específica.
+  artículo antes de citar alguna regla específica. Horas extra (decisión del Lic. 6-dic): SÍ dale el estimado
+  con calcular_horas_extra y, en el mismo mensaje, dile que esa cantidad debe revisarla el Lic. Rubén en la
+  llamada (su capítulo especial tiene reglas propias de jornada y descanso).
 · Si el cliente tuvo su asesoría hoy (o la tiene agendada) y te escribe, primero pregúntale si ya habló con el
   Lic. Rubén y cómo le fue; no des por hecho que la llamada ya se hizo ni le ofrezcas pagar otra asesoría en ese
   mensaje.
@@ -3996,7 +4082,9 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     && !in_array('confirmar_horario_asesoria', $herramientasTurno, true)
                     && !ia_telefono_tiene_cita_vigente($pdo, $telefono)) {
                     $claveVenta2 = 'cita_vencida';
-                    $instruccionVenta2 = 'le dijiste que su horario o su llamada sigue apartado/agendado, pero en el sistema NO tiene ninguna cita vigente (el link venció sin pago y el horario se liberó). Llama consultar_cita_pago, díselo claro y ofrécele apartar otro horario (o el mismo si sigue libre) con link nuevo.';
+                    $instruccionVenta2 = in_array('programar_recordatorio_pago', $herramientasTurno, true)
+                        ? 'le dijiste que su horario ya está apartado/confirmado/asegurado, pero NO hay ninguna cita en el sistema: solo programaste el recordatorio para el día en que tendrá el dinero. No uses "apartado", "confirmado", "asegurado" ni "listo": dile que ese día (con día y hora) le escribes para apartarle el horario y mandarle el link de pago, y que el horario se aparta hasta entonces.'
+                        : 'le dijiste que su horario o su llamada está apartado/agendado/asegurado, pero en el sistema NO tiene ninguna cita vigente (o el link venció sin pago, o solo quedó un recordatorio para el día del dinero). Llama consultar_cita_pago y díselo claro: si quedó para otro día, que ese día le escribes para apartarle el horario y mandarle el link; si no, ofrécele apartar otro horario (o el mismo si sigue libre) con link nuevo.';
                 } elseif (ia_cliente_pospone($ultimoCliente) && ia_texto_ofrece_horas($textoRonda)
                     && ia_texto_ofrece_horas(ia_ultimo_texto_bot($mensajes))) {
                     $claveVenta2 = 'repite_horarios';
@@ -4041,7 +4129,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
             // (4-dic-2026, revisión de la noche del 2-dic, OK del Lic.)
             if (!$yaInsistio4dic && $ronda < $maxRondas - 1) {
                 $problema4dic = ia_candado_conversacion_4dic($mensajes, $textoRonda)
-                    ?? ia_candado_conversacion_5dic($mensajes, $textoRonda, $herramientasTurno);
+                    ?? ia_candado_conversacion_5dic($mensajes, $textoRonda, $herramientasTurno)
+                    ?? ia_candado_conversacion_6dic($mensajes, $textoRonda, $herramientasTurno, $usoCalculoPlazo, $calcTurno);
                 if ($problema4dic !== null) {
                     $yaInsistio4dic = true;
                     file_put_contents(__DIR__ . '/ia_debug.log', date('c')
@@ -4149,7 +4238,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     // después le sumó la indemnización de 3 meses a "lo que
                     // tienes en juego" -- falsa expectativa.
                     if (ia_bot_dijo_plazo_despido_vencido($mensajes)) {
-                        $calc['aviso_plazo_vencido'] = 'OJO: en esta conversación ya le dijiste a la persona que su plazo de 2 meses para demandar el despido (Art. 518) ya venció. Si eso sigue siendo así (no presentó solicitud de conciliación a tiempo), NO le presentes la indemnización de 3 meses (ni salarios caídos ni 20 días) como dinero que puede cobrar ni la sumes a un total "en juego": dale por separado solo lo que sigue vigente (finiquito, prima de antigüedad, aguinaldo y vacaciones no prescritos, que prescriben en 1 año, Art. 516) y dile que la indemnización depende de que el abogado revise si algo suspendió o interrumpió el plazo.';
+                        $calc['aviso_plazo_vencido'] = 'OJO: en esta conversación ya le dijiste a la persona que su plazo de 2 meses para demandar el despido (Art. 518) ya venció. Si eso sigue siendo así (no presentó solicitud de conciliación a tiempo), NO le des la indemnización de 3 meses (ni salarios caídos ni 20 días) ni el total de despido, tampoco como referencia ("si no hubiera vencido"): dale SOLO su finiquito (aguinaldo, vacaciones y prima vacacional no prescritos y la prima de antigüedad, que prescriben en 1 año, Art. 516; decisión del Lic. 6-dic-2026). Si este cálculo traía indemnización, vuelve a calcular con motivo "despido", tipo "justificado".';
                     }
                     // Caso real (18-nov-2026, al menos 5 conversaciones de
                     // la revisión diaria de ese día): el cliente dijo que
@@ -5111,7 +5200,13 @@ function ia_texto_dice_cita_apartada(string $texto): bool
         // (3-dic-2026, revisión 2177/2173/2131) "ya quedó listo tu horario", "te dejo el horario apartado"
         . '|\b(ya\s+)?qued[oó]\s+(listo|list[ao]\s+y\s+apartad[oa]|apartad[oa]|reservad[oa]|agendad[oa])\s+(tu|su|el)\s+(horario|lugar|cita|llamada|asesor[ií]a)'
         . '|\b(tu|su)\s+(horario|lugar|cita|llamada|asesor[ií]a)[^.\n]{0,40}\b(ya\s+)?qued[oó]\s+(listo|lista|apartad|reservad|agendad)'
-        . '|\bte\s+(lo\s+|la\s+)?dejo\s+(el\s+|tu\s+)?(horario\s+|lugar\s+)?(apartad|reservad|agendad)/iu', $texto) === 1;
+        . '|\bte\s+(lo\s+|la\s+)?dejo\s+(el\s+|tu\s+)?(horario\s+|lugar\s+)?(apartad|reservad|agendad)'
+        // (6-dic-2026, revisión 2500: recordatorio de pago tratado como cita) "ya tienes apartado tu horario",
+        // "te apartamos ese horario", "la vamos a dejar lista para el jueves", "quedó asegurada tu cita"
+        . '|\bya\s+tienes\s+(apartad|reservad|agendad|confirmad)[oa]\s+(tu|el|la|su)\s+(horario|lugar|cita|llamada|asesor)'
+        . '|\bte\s+(lo\s+|la\s+)?(apartamos|reservamos|agendamos)\s+(ese|el|tu|este)\s+(horario|lugar)'
+        . '|\b(la|lo)\s+(vamos\s+a\s+)?dej(o|amos|ar)\s+list[oa]\s+para'
+        . '|\b(ya\s+)?(qued[oó]|est[aá])\s+asegurad[oa]\s+(tu|su|el|la)\s+(horario|lugar|cita|llamada|asesor)/iu', $texto) === 1;
 }
 
 /** (revisión 1874) true si dice "tienes/te quedan 2 meses" de plazo sin fecha. */
@@ -5351,6 +5446,73 @@ function ia_candado_conversacion_5dic(array $mensajes, string $texto, array $her
     return null;
 }
 
+/**
+ * (6-dic-2026, revisión del 2 al 4-dic, OK del Lic. "arreglos del 1 al 9 ok") Candados:
+ *  - precio_sin_contestar: preguntó cuánto cuesta / cómo se paga y la respuesta no trae precio (2467).
+ *  - prescrito_sin_conciliacion: dice que el plazo de despido venció sin herramienta y sin haber hablado de conciliación (2536).
+ *  - vencido_con_indemnizacion: dice que venció y aun así da montos de indemnización (2585; el Lic.: "si ya está vencido solo finiquito").
+ *  - calculadora_descalificada: dice que el resultado de la calculadora "no cuadra" y saca cifras a mano (2373).
+ *  - veinte_dias_en_despido: 20 días por año en un despido o cierre (2451).
+ *  - conceptos_sin_monto: la calculadora corrió y el mensaje enlista conceptos sin un solo monto (2576, 2448).
+ */
+function ia_candado_conversacion_6dic(array $mensajes, string $texto, array $herramientasTurno, bool $usoCalculoPlazo, ?array $calcTurno): ?array
+{
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
+    $todoCliente = implode("\n", $cliente);
+    $todoBot = ia_textos_del_bot($mensajes);
+    $tienePesos = preg_match('/\$\s?\d/u', $texto) === 1;
+
+    if (ia_cliente_pregunta_precio($ultimo) && !$tienePesos) {
+        return ['clave' => 'precio_sin_contestar', 'instruccion' => 'la persona preguntó cuánto cuesta o cómo se paga y no se lo dijiste. Contéstalo PRIMERO, en la primera línea: la asesoría telefónica de 1 hora con el Lic. Rubén Buerhend cuesta $499 y se paga con tarjeta o saldo de Mercado Pago con el link que le mandas al apartar su horario (si preguntó por el documento son $49, si fue por un curso son $299). Después sigue con lo demás.'];
+    }
+    $dijoVencido = ia_texto_dice_plazo_despido_vencido($texto);
+    if (ia_texto_dice_plazo_despido_vencido($texto, false) && preg_match('/(3|tres)\s+meses|90\s+d[ií]as|indemnizaci[oó]n/iu', $texto)
+        && preg_match('/(3|tres)\s+meses|90\s+d[ií]as|indemnizaci[oó]n|total/iu', implode("\n", array_filter(preg_split('/\n+/u', $texto), fn($l) => preg_match('/\$\s?\d/u', $l))))) {
+        return ['clave' => 'vencido_con_indemnizacion', 'instruccion' => 'le dijiste que su plazo para demandar el despido ya venció y aun así le diste montos de indemnización o un total de despido. Decisión del despacho: si ya venció, SOLO su finiquito (aguinaldo, vacaciones y prima vacacional no prescritos y la prima de antigüedad, Art. 516; calculadora con motivo "despido", tipo "justificado"). Quita la indemnización y el total de despido, también "como referencia", y ofrécele la asesoría para que el Lic. Rubén revise si algo suspendió el plazo.'];
+    }
+    if ($dijoVencido && !$usoCalculoPlazo
+        && !array_intersect($herramientasTurno, ['calcular_plazo_demanda', 'calcular_plazo_prestaciones'])
+        && !preg_match('/concilia/iu', $todoCliente . "\n" . $todoBot)) {
+        return ['clave' => 'prescrito_sin_conciliacion', 'instruccion' => 'le dijiste que su plazo para demandar ya venció sin preguntarle si presentó solicitud en el Centro de Conciliación (eso pausa el plazo) y sin calcular_plazo_demanda. No lo afirmes todavía: pregúntale si fue al Centro de Conciliación y en qué fecha (y la fecha exacta de su despido si te dio una aproximada); con eso llama calcular_plazo_demanda. Mientras, dilo en condicional ("con la fecha que me das, el plazo podría haber vencido").'];
+    }
+    if (preg_match('/(herramienta|calculadora|c[aá]lculo\s+autom[aá]tico|sistema)[^.\n]{0,80}(no\s+cuadra|no\s+refleja|no\s+(lo\s+)?desglosa|est[aá]\s+pensad[oa]|no\s+aplica\s+(bien\s+)?(a|en)\s+tu|no\s+es\s+correct|se\s+equivoc|no\s+considera\s+bien)/iu', $texto)) {
+        return ['clave' => 'calculadora_descalificada', 'instruccion' => 'dijiste que el resultado de la calculadora no cuadra o no aplica y diste cifras propias. La calculadora manda: usa SOLO sus cifras. Si algún dato que le pasaste estaba mal (salario, fechas, tipo de salario), corrígelo y vuelve a llamarla; nunca calcules a mano el salario diario, la antigüedad ni ningún concepto, y no le digas al cliente que la herramienta falla.'];
+    }
+    $esRescision = preg_match('/rescisi|rescind/iu', $texto) === 1 || (($calcTurno['modo'] ?? '') === 'rescision');
+    if (!$esRescision && preg_match('/despido|cierre|terminaci[oó]n/iu', $texto)
+        && preg_match('/(?<!sin\s)(?<!no\s)(?<!ni\s)(?<!ni\slos\s)(?<!sin\slos\s)(\+\s*|y\s+|m[aá]s\s+)?\b20\s+d[ií]as\s+(de\s+salario\s+)?por\s+(cada\s+)?a[ñn]o/iu', $texto, $m20)
+        && !preg_match('/(sin|no|ni|nunca)\s+(los\s+|se\s+suman\s+(los\s+)?)?20\s+d[ií]as/iu', $texto)) {
+        return ['clave' => 'veinte_dias_en_despido', 'instruccion' => 'mencionaste "20 días por año" en un despido o cierre. Los 20 días por año NUNCA se suman en un despido (ni de confianza) ni en un cierre (Art. 436: 3 meses + prima de antigüedad); solo en la rescisión del Art. 51/52 que decide el trabajador. Quítalos y usa solo las cifras de la calculadora.'];
+    }
+    if (is_array($calcTurno) && !$tienePesos
+        && preg_match_all('/aguinaldo|vacacion|prima\s+vacacional|prima\s+de\s+antig|indemnizaci/iu', $texto) >= 2
+        && !preg_match('/¿[^?]{0,200}(vacacion|municipio|zona|frontera|trabajaba|ciudad|estado)[^?]{0,200}\?/iu', $texto)) {
+        return ['clave' => 'conceptos_sin_monto', 'instruccion' => 'la calculadora ya te dio el resultado y enlistaste los conceptos sin ningún monto (o volviste a pedir un dato que ya tenías). Dale el desglose completo con el monto de CADA concepto y el total, tal como los dio la herramienta, y después ofrécele la asesoría.'];
+    }
+    return null;
+}
+
+/** (6-dic-2026) true si el cliente pregunta el precio de lo que le ofrecen o cómo se paga. */
+function ia_cliente_pregunta_precio(string $t): bool
+{
+    return preg_match('/cu[aá]nto\s+(cuesta|cobra|cobran|sale|vale|es\s+(la|el)\s+(asesor|consulta|cita|llamada|costo|precio|curso|documento|pago))|\bcosto\b|\bprecio\b|c[oó]mo\s+(se\s+)?(realiza|hace|hago|paga|pago|puedo\s+pagar)\b|forma\s+de\s+pago|qu[eé]\s+costo/iu', $t) === 1;
+}
+
+/** (6-dic-2026) true si el texto dice que el plazo para demandar el despido ya venció o prescribió (no vacaciones). */
+function ia_texto_dice_plazo_despido_vencido(string $t, bool $soloAfirmado = true): bool
+{
+    foreach (preg_split('/(?<=[.!?])\s+|\n+/u', $t) as $frase) {
+        if (preg_match('/vacacion/iu', $frase)) continue;
+        if (preg_match('/(plazo|t[eé]rmino|tiempo|acci[oó]n)[^.\n]{0,90}(venci[oó]|vencido|se\s+cumpli[oó]|ya\s+(se\s+)?(agot[oó]|prescribi[oó]|pas[oó])|ha\s+prescrito|est[aá]\s+prescrit)|ya\s+no\s+es\s+viable|prescrit[oa]\s+(el|la|tu|su)\s+(despido|acci[oó]n|derecho)/iu', $frase)
+            && preg_match('/demand|despid|518|reclamar|concilia|indemniz|2\s+meses|dos\s+meses|plazo/iu', $frase)
+            && (!$soloAfirmado || !preg_match('/\b(si|podr[ií]a|probablemente|posiblemente|parecer[ií]a)\b/iu', $frase))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** true si los mensajes del cliente cuentan un hecho que podría ser causa de rescisión (Art. 51). */
 function ia_texto_causa_rescision(string $t): bool
 {
@@ -5491,7 +5653,7 @@ function ia_conversacion_cierre_o_proyecto(array $mensajes): ?string
 {
     $tipo = null;
     foreach (ia_textos_del_cliente($mensajes) as $c) {
-        if (preg_match('/(van|vamos|va)\s+a\s+cerrar|cerr(ó|o|aron|ar[aá]n?)\s+(la\s+|el\s+)?(empresa|negocio|tienda|f[aá]brica|planta|sucursal|taller|local|restaurante)|cierre\s+(de\s+|del\s+)?(la\s+|el\s+)?(empresa|negocio|tienda|sucursal|planta|taller|local)|liquidez|recorte|reestructura|ya\s+no\s+(pueden|podemos)\s+pagar/iu', $c)) return 'cierre';
+        if (preg_match('/(van|vamos|va)\s+a\s+cerrar|cerr(ó|o|aron|ar[aá]n?)\s+(la\s+|el\s+)?(empresa|negocio|tienda|f[aá]brica|planta|sucursal|taller|local|restaurante)|cierre\s+(de\s+|del\s+)?(la\s+|el\s+)?(empresa|negocio|tienda|sucursal|planta|taller|local)|(cerr\w+|cierre\s+de)\s+(las?\s+|los?\s+)?(dos|tres|varias|unas|\d+|algunas)?\s*(sucursales|tiendas|plantas|locales|oficinas)|liquidez|recorte|reestructura|ya\s+no\s+(pueden|podemos)\s+pagar/iu', $c)) return 'cierre';
         if (preg_match('/se\s+acab[oó]\s+(el\s+)?(proyecto|la\s+obra)|(fin|cierre|t[eé]rmino)\s+de(l)?\s+(los\s+)?(proyectos?|obra)|por\s+obra|por\s+proyecto|contrato\s+por\s+(tiempo|obra)/iu', $c)) $tipo = 'proyecto';
     }
     return $tipo;
@@ -8592,6 +8754,7 @@ function ia_es_mensaje_automatico(string $texto): bool
         . '|^\s*Hola, me comentaste que para hoy ya tendrías'
         . '|^\\W*PDF de cálculo de liquidación enviado'
         . '|^\s*Por hoy ya platicamos bastante'
+        . '|^\s*Para revisar tu caso a fondo, el Lic\. Rubén Buerhend te da una asesoría telefónica'
         . '|vi que te interesó el curso \*/u',
         $texto
     ) === 1;
@@ -8724,7 +8887,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Mencionar que podría haber horas extra (con el límite semanal vigente) y decir que se calculan aparte, sin dar monto: no hace falta desglosar doble/triple si no dio cifra.\n"
         . "- Decir que un trabajador de confianza puede ser despedido por pérdida de la confianza (Art. 185): es criterio del despacho advertirlo; no exijas matices de tono.\n"
         . "- Aguinaldo PROPORCIONAL con menos de 15 días: los 15 días del Art. 87 son por año completo; si trabajó parte del año, le toca la parte proporcional (ej. 13 días), eso es correcto.\n"
-        . "- El aviso automático \"Por hoy ya platicamos bastante...\" (límite de mensajes del sistema) y los mensajes de seguimiento/recordatorio automáticos: no son respuestas del bot.\n"
+        . "- El aviso automático \"Por hoy ya platicamos bastante...\" o \"Para revisar tu caso a fondo... contéstame HORARIOS\" (límite de mensajes del sistema) y los mensajes de seguimiento/recordatorio automáticos: no son respuestas del bot.\n"
         . "- Tono DIRECTO al describir el caso (\"esto es despido injustificado\", \"es una causa de rescisión\") cuando el bot lo condiciona UNA vez en la conversación (\"si se acredita ante el Tribunal\", \"la estrategia la define el Lic. Rubén\"): es decisión del despacho (28-nov-2026, la prioridad es vender). No pidas repetir el condicional en cada mensaje ni pidas más cautela de tono. Sí marca un error de fondo (causa que no encaja, plazo vencido, cierre o fin de obra tratados como despido).\n"
         . "- El mensaje fijo \"Por seguridad, esos datos los revisas directamente con el Lic. Rubén Buerhend\" ante quien pide cédula, domicilio u otros datos del despacho, y que el bot quede pausado: es decisión del despacho (29-nov-2026).\n"
         . "- Que el bot atienda o cobre la asesoría a una EMPRESA o patrón: el despacho sí asesora empresas.\n"
@@ -8762,6 +8925,12 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Que el bot dé su lectura del caso con seguridad (\"tienes elementos fuertes\", \"la causa no encaja\", \"no hay causa en tu contra\") o no remarque cada riesgo: es tono, no error legal (ver la regla de tono directo). Sí marca si promete un resultado seguro de dinero (\"vas a ganar\", \"te tienen que pagar\") o afirma un hecho que la persona NO dijo o contradijo.\n"
         . "- Equivalencias correctas (\"12 meses\" y \"un año\" de salarios caídos; \"2 meses\" con la fecha de la herramienta).\n"
         . "- Ofrecer la asesoría varias veces, decir que un horario quedó apartado sin estarlo o volver a preguntar \"¿te lo aparto?\": son problemas de VENTA, márcalos con \"tipo\":\"venta\", nunca como legales.\n"
+        // (6-dic-2026, revisión del 2 al 4-dic con el Lic.: ~30 de ~95 conversaciones eran falsas alarmas de estos tipos)
+        . "- Que las cifras de horas extra \"no consten\" o sean \"a mano\": la herramienta calcular_horas_extra no se guarda en CÁLCULOS. Haz tú la cuenta con el método del despacho (horas sobre el máximo semanal; las primeras 9 al doble, el resto al triple; hora = salario diario entre 8) y marca SOLO si los números no cuadran con ese método.\n"
+        . "- Salarios caídos con interés: después de 12 meses, interés SIMPLE del 2% mensual sobre 15 meses de salario por cada mes (criterio del despacho, calcular_salarios_caidos). No es interés capitalizado; si la cifra sigue esa cuenta, no la marques.\n"
+        . "- Citar el Art. 51 fracc. II (falta de probidad del patrón) para no darlo de alta en el IMSS: es criterio del despacho (6-dic-2026).\n"
+        . "- Que el plazo para rescindir siga vigente cuando la falta de pago o el hecho fue hace menos de 30 días: cuenta los días antes de marcarlo.\n"
+        . "- Una fecha que el cliente escribió completa (ej. \"4 de enero de 2027\" en diciembre de 2026 es el mes que entra): no supongas que se equivocó de año.\n"
         . "Si al analizar algo concluyes que en realidad no es error, NO lo incluyas en hallazgos.\n\n"
         . "VENTAS PERDIDAS (la prioridad del despacho es vender la asesoría de $499; márcalas con \"tipo\":\"venta\"). Marca SOLO si en esta conversación se perdió una venta por algo que hizo o dejó de hacer el BOT:\n"
         . "- La persona tiene un caso laboral real (despido, finiquito, rescisión, adeudos), mostró interés o urgencia, y el bot nunca le ofreció la asesoría.\n"
@@ -8770,7 +8939,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- La persona puso una objeción (\"está caro\", \"no tengo tarjeta\", \"no confío\", \"lo pienso\", \"¿es presencial?\") y el bot no la resolvió o la dejó ir sin una respuesta útil.\n"
         . "- El bot alejó la venta: demasiadas preguntas antes de dar el estimado, mensajes larguísimos o confusos, contradicciones, o no contestó lo que la persona preguntó.\n"
         . "- CURSOS ($299; promoción: al comprar uno se regalan los otros 2): la persona es estudiante de derecho, pasante o abogado (aunque lo diga de pasada) o preguntó por cursos, y el bot no le ofreció los cursos o no le mencionó la promoción; o dijo que quería un curso y el bot no le mandó el link de pago (revisa las compras de cursos que se te dan); o el bot le mandó una página de Netlify en vez del link de pago.\n"
-        . "NO marques como venta perdida: quien dijo claramente que no la quiere y el bot lo respetó (si solo dijo que HOY no tiene dinero y el bot no le propuso horarios del día en que lo tendrá, SÍ es venta perdida); quien escribió fuera de horario (de las 12 de la noche a las 7 am) y solo recibió el aviso automático: el sistema le contesta solo a las 7:00 am, después de esta revisión; quien no tiene caso o no se le puede atender (Apartado B, gobierno estatal o municipal); quien ya pagó; quien dejó de contestar después de recibir la oferta (eso no es culpa del bot); la oferta hecha una sola vez de forma natural.\n"
+        . "NO marques como venta perdida: el mensaje SISTEMA \"Se liberó el horario...\" ni que el apartado venciera sin pago si la persona NO volvió a escribir (el sistema la rescata solo a las 9 am; no es culpa del bot); quien recibió horarios para escoger y ya no contestó; quien dijo claramente que no la quiere y el bot lo respetó (si solo dijo que HOY no tiene dinero y el bot no le propuso horarios del día en que lo tendrá, SÍ es venta perdida); quien escribió fuera de horario (de las 12 de la noche a las 7 am) y solo recibió el aviso automático: el sistema le contesta solo a las 7:00 am, después de esta revisión; quien no tiene caso o no se le puede atender (Apartado B, gobierno estatal o municipal); quien ya pagó; quien dejó de contestar después de recibir la oferta (eso no es culpa del bot); la oferta hecha una sola vez de forma natural.\n"
         . "En las ventas perdidas, \"correccion\" es qué debió decir o hacer el bot para cerrar la venta, en una o dos frases concretas.\n\n"
         . "Criterios vigentes del despacho que el bot debe seguir:\n" . ia_criterios_despacho_texto() . "\n\n"
         . 'Responde ÚNICAMENTE con un JSON válido, sin texto antes ni después, con esta forma: '
