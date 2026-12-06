@@ -6471,7 +6471,7 @@ function negocioEmbudoHTML(){
 
   if(NEGOCIO_CARGANDO || !NEGOCIO){
     return `<div class="panel"><div class="panel-body" style="padding:16px 18px;">${chipsHTML}
-      <div class="notice" style="margin:0;">${NEGOCIO_ERROR ? escapeHTML(NEGOCIO_ERROR) : 'Cargando...'}</div></div></div>`;
+      <div class="notice" style="margin:0;">${NEGOCIO_ERROR ? escapeHTML(NEGOCIO_ERROR) : 'Cargando<span class="loading-dots coral"><span></span><span></span><span></span></span>'}</div></div></div>`;
   }
   const d = NEGOCIO;
   const live = d.live || {};
@@ -6699,7 +6699,7 @@ function whatsappEmbudoHTML(){
       <div class="panel-head"><h3>Embudo de WhatsApp por fecha</h3></div>
       <div class="panel-body" style="padding:16px 18px;">
         ${chipsHTML}
-        <div class="notice" style="margin:0;">Cargando...</div>
+        <div class="notice" style="margin:0;">Cargando<span class="loading-dots coral"><span></span><span></span><span></span></span></div>
       </div>
     </div>`;
   }
@@ -8123,7 +8123,7 @@ function bindViewBody(){
       const file = e.target.files[0];
       if(!file) return;
       const status = document.getElementById('plantillaStatus');
-      if(status) status.textContent = 'Cargando...';
+      if(status) status.innerHTML = 'Cargando<span class="loading-dots coral"><span></span><span></span><span></span></span>';
       const reader = new FileReader();
       reader.onload = async ()=>{
         const b64 = reader.result.split(',')[1];
@@ -8867,7 +8867,7 @@ function bindViewBody(){
   if(cargarCalendariosGoogleBtn){
     cargarCalendariosGoogleBtn.addEventListener('click', async ()=>{
       cargarCalendariosGoogleBtn.disabled = true;
-      cargarCalendariosGoogleBtn.textContent = 'Cargando...';
+      cargarCalendariosGoogleBtn.innerHTML = 'Cargando<span class="loading-dots coral"><span></span><span></span><span></span></span>';
       try{
         const d = await api('GET', 'google_calendarios_disponibles.php');
         GOOGLE_CALENDARIOS_DISPONIBLES = d.calendarios;
@@ -9823,7 +9823,7 @@ function modalTabContent(k,p,meta){
     <div class="divider"></div>
     <div style="font-family:var(--serif); font-weight:700; font-size:15px; color:var(--ink); margin-bottom:6px;">Acceso del cliente al portal</div>
     <div class="notice" style="margin-bottom:10px;">Comparte con tu cliente su apellido y este código, para que consulte su asunto en "Acceder como cliente" — sin este código no puede ver nada.</div>
-    <div id="codigoAccesoBox" style="font-family:var(--mono); font-size:13px; color:var(--gray);">Cargando código de acceso…</div>
+    <div id="codigoAccesoBox" style="font-family:var(--mono); font-size:13px; color:var(--gray);">Cargando código de acceso<span class="loading-dots coral"><span></span><span></span><span></span></span></div>
     <button class="btn secondary" id="regenCodigoBtn" style="margin-top:8px;">Generar código nuevo (invalida el anterior)</button>
     ${CURRENT_USER.role==='Administrador' ? `
     <div class="divider"></div>
