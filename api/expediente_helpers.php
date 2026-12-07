@@ -59,6 +59,8 @@ const ETAPA_KEYS = [
     'conciliacion_convenio','constancia_no_conciliacion','demanda_presentada','prevencion','demanda_admitida',
     'emplazamiento','contestacion_recibida','objeciones_replica','contrarreplica',
     'manifestaciones_3dias','audiencia_preliminar','audiencia_juicio','sentencia','amparo_directo',
+    // (7-dic-2026, decisión del Lic., caso 427/2024): el asunto sigue después del amparo.
+    'amparo_resuelto','ejecucion',
 ];
 
 // Confirmado real (10 nov 2026): la auditoría integral con IA llenó una

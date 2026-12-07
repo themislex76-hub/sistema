@@ -1289,6 +1289,9 @@ const ETAPAS_DEF = [
   {key:'audiencia_juicio', label:'Audiencia de juicio', fundamento:'Arts. 873-H a 891 LFT', conHora:true},
   {key:'sentencia', label:'Sentencia / laudo emitido', fundamento:'Art. 873-J LFT'},
   {key:'amparo_directo', label:'Amparo directo presentado (si procede)', fundamento:'Art. 17 Ley de Amparo — 15 días hábiles desde la notificación de la sentencia', plazoDesdeEtapa:'sentencia', plazoDias:15, plazoTipo:'habiles', plazoLabel:'Captura la fecha de notificación de la sentencia en la pestaña "Amparo" para un cómputo exacto del plazo'},
+  // (7-dic-2026, decisión del Lic., caso 427/2024): el asunto sigue después del amparo. Sin plazo automático.
+  {key:'amparo_resuelto', label:'Amparo resuelto / ejecutoria recibida', fundamento:'Resolución del Tribunal Colegiado'},
+  {key:'ejecucion', label:'Ejecución de sentencia', fundamento:'Título Quince, Arts. 939 y siguientes LFT (requerimiento de pago, reinstalación, embargo)'},
 ];
 
 function etapaExpectedDeadline(def, fechaAnterior){
@@ -11048,6 +11051,8 @@ const ETAPA_CLIENTE_LABEL = {
   audiencia_juicio: 'Se realizó la audiencia donde se presentaron las pruebas',
   sentencia: 'El Tribunal ya emitió su resolución',
   amparo_directo: 'Se presentó un amparo para revisar la resolución',
+  amparo_resuelto: 'El Tribunal Colegiado ya resolvió el amparo',
+  ejecucion: 'Se está haciendo cumplir la resolución (pago y/o reinstalación)',
 };
 const ETAPA_CLIENTE_SIGUIENTE = {
   conciliacion_prejudicial: 'Si no hay arreglo directo, se presentará la solicitud de conciliación ante el Centro correspondiente.',
@@ -11068,6 +11073,8 @@ const ETAPA_CLIENTE_SIGUIENTE = {
   audiencia_juicio: 'Se espera la resolución del Tribunal.',
   sentencia: 'Tu abogado(a) revisará si conviene alguna acción adicional o se procede a hacerla cumplir.',
   amparo_directo: 'Se espera la resolución del Tribunal Colegiado sobre el amparo.',
+  amparo_resuelto: 'El Tribunal laboral debe cumplir lo que resolvió el Colegiado.',
+  ejecucion: 'Tu abogado(a) da seguimiento a que la empresa pague y/o te reinstale.',
 };
 
 // Igual que etapaActualInfo, pero en el idioma que le sirve al cliente: sin

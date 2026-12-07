@@ -6827,6 +6827,8 @@ const ETAPA_LABELS = [
     'audiencia_juicio' => 'Audiencia de juicio celebrada',
     'sentencia' => 'Sentencia / laudo emitido',
     'amparo_directo' => 'Amparo directo presentado',
+    'amparo_resuelto' => 'Amparo resuelto / ejecutoria recibida',
+    'ejecucion' => 'Ejecución de sentencia (requerimiento de pago, reinstalación, embargo)',
 ];
 
 // Calcula la línea "Siguiente etapa esperada..." que se le da a la IA en
@@ -7349,7 +7351,10 @@ function ia_analizar_acuerdo_boletin(string $rutaArchivo, ?string $tipoMime, arr
         . 'ocurrió>" (FECHA puede ser (ninguna); puedes repetir esta línea tantas veces como etapas distintas '
         . 'encuentres). La CITA es obligatoria: sin ella la etapa se descarta. "contestacion_recibida" SOLO si el acuerdo '
         . 'dice que se tiene por contestada la demanda o "se tiene a la demandada dando contestación"; si solo la tiene por '
-        . 'presentada o se reserva acordarla, NO la reportes. Si no encuentras ninguna, escribe una '
+        . 'presentada o se reserva acordarla, NO la reportes. "amparo_resuelto" cuando el documento dice que el Tribunal Colegiado (o la '
+        . 'Corte) ya resolvió el amparo o que se recibió/cumplió la ejecutoria. "ejecucion" con el PRIMER acuerdo que requiere a la '
+        . 'demandada el pago de la condena, ordena la reinstalación o despacha embargo (FECHA = fecha de ese acuerdo, nunca la de la '
+        . 'diligencia futura). Si no encuentras ninguna, escribe una '
         . 'sola línea "EVENTO: (ninguno)".'
         . "\n\n"
         . 'PARTE 3 -- categoría sugerida: el documento se guardó con la categoría "' . ($categoria ?: '(sin definir)') . '". '
@@ -7621,6 +7626,8 @@ const IA_EVENTO_TEMA = [
     'audiencia_juicio' => '/juicio/u',
     'sentencia' => '/sentencia|laudo|resolucion/u',
     'amparo_directo' => '/amparo/u',
+    'amparo_resuelto' => '/amparo|ejecutoria|colegiado/u',
+    'ejecucion' => '/pago|reinstal|condena|sentencia|laudo|ejecucion|embargo|ejecutoria/u',
 ];
 const IA_EVENTO_RX_HECHO = '/(tiene por|tuvo por|se le tiene|se les tiene|tengase|tenganse|presento|presentad|presentaron|se recibe|recibid|acuse|sello|certific|hago constar|consta que|se agrega|exhib|compareci|celebr|se llevo a cabo|desahog|admite|admitid|admision|se radica|radicad|notifico|notificad|emplazad|emplazo|diligencia|surtio|previene|se previno|prevenid|dicta sentencia|se dicto|se emite|se resuelve|resolvio|condena|absuelve|convinieron|ratific|se aprueba|precluy|por perdido|contesto|contestad|contestacion|se tiene a |se le tuvo|dictad)/u';
 const IA_EVENTO_RX_ORDEN = '/(da vista|dese vista|se da vista|dar vista|vista a la|vista al|vista por|se concede|concediendo|concedido|se otorga|otorgandole|para que|a fin de que|para efecto de que|debera|deberan|se ordena|ordenese|se apercibe|apercibid|se senala|senalandose|se fija|se cita|citese|por el termino de|por el plazo de|un termino de|un plazo de)/u';
@@ -7636,6 +7643,19 @@ function ia_evento_cita_invalida(string $etapaKey, string $cita, ?string $textoL
     if ($c === '' || count(explode(' ', $c)) < 4) return 'sin cita del documento que pruebe que ya ocurrió';
     $tema = IA_EVENTO_TEMA[$etapaKey] ?? null;
     if ($tema && !preg_match($tema, $c)) return 'la cita no habla de esta etapa';
+    // (7-dic-2026, decisión del Lic., caso 427/2024) Amparo resuelto y ejecución: el acto ES la resolución o el
+    // requerimiento mismo ("se concede el amparo", "se requiere a la demandada el pago"), así que aquí la orden no
+    // descarta la cita; basta que diga que se resolvió el amparo / que se requirió o se ejecutó la condena.
+    if ($etapaKey === 'amparo_resuelto') {
+        if (!preg_match('/ejecutoria|se concede (el|la) (amparo|proteccion)|concedio|se niega (el|la) (amparo|proteccion)|nego (el|la) (amparo|proteccion)|sobresee|sobreseyo|se resuelve|resolvio|cumplida|cumplimiento/u', $c)) return 'la cita no dice que el amparo ya se resolvió';
+        if ($textoLiteral !== null && !str_contains($norm($textoLiteral), $c)) return 'la cita no aparece literal en el documento';
+        return null;
+    }
+    if ($etapaKey === 'ejecucion') {
+        if (!preg_match('/se requiere|requierase|requerimiento|requiriendo|requirio|se despacha ejecucion|embargo|diligencia de reinstalacion|reinstalacion|ejecucion de (la )?(sentencia|laudo|condena)/u', $c)) return 'la cita no dice que ya empezó la ejecución (requerimiento, reinstalación o embargo)';
+        if ($textoLiteral !== null && !str_contains($norm($textoLiteral), $c)) return 'la cita no aparece literal en el documento';
+        return null;
+    }
     if (!preg_match(IA_EVENTO_RX_HECHO, $c)) return 'la cita no dice que el acto ya ocurrió';
     // (4-dic-2026, decisión del Lic., caso 824/2026: el acuerdo "tiene por presentada" la contestación pero se reserva
     // acordarla mientras resuelve la competencia; la IA llenó la etapa y salió una réplica falsa). La contestación solo

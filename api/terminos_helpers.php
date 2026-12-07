@@ -45,7 +45,7 @@ const TERMINOS_DESDE_ETAPAS = [
 const TERMINOS_ORDEN_ETAPAS = [
     'demanda_presentada', 'prevencion', 'demanda_admitida', 'emplazamiento', 'contestacion_recibida',
     'objeciones_replica', 'contrarreplica', 'manifestaciones_3dias', 'audiencia_preliminar',
-    'audiencia_juicio', 'sentencia', 'amparo_directo',
+    'audiencia_juicio', 'sentencia', 'amparo_directo', 'amparo_resuelto', 'ejecucion',
 ];
 
 const TERMINOS_AUDIENCIAS = [
