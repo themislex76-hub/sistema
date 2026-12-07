@@ -7652,7 +7652,7 @@ function ia_evento_cita_invalida(string $etapaKey, string $cita, ?string $textoL
         return null;
     }
     if ($etapaKey === 'ejecucion') {
-        if (!preg_match('/se requiere|requierase|requerimiento|requiriendo|requirio|se despacha ejecucion|embargo|diligencia de reinstalacion|reinstalacion|ejecucion de (la )?(sentencia|laudo|condena)/u', $c)) return 'la cita no dice que ya empezó la ejecución (requerimiento, reinstalación o embargo)';
+        if (!preg_match('/se requiere|requierase|requerimiento de pago|requiriendo|requirio|se despacha ejecucion|embargo|diligencia de reinstalacion|(ordena|ordeno|ordenando) (la )?(diligencia de )?reinstalacion|ejecucion de (la )?(sentencia|laudo|condena)/u', $c)) return 'la cita no dice que ya empezó la ejecución (requerimiento, reinstalación o embargo)';
         if ($textoLiteral !== null && !str_contains($norm($textoLiteral), $c)) return 'la cita no aparece literal en el documento';
         return null;
     }
