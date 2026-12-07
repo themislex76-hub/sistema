@@ -378,7 +378,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   sobresee", "ejecutoria", "cumplida"; ejecucion = PRIMER requerimiento de pago / reinstalación / embargo (aquí la orden SÍ es el hecho; FECHA =
   la del acuerdo). Zip: ia_helpers, expediente_helpers, terminos_helpers, app.js v195, index, sw v120. SUBIDO 7-dic.
   "La IA debe actualizar todo" (Lic.): regla de ejecución afinada ("reinstalación" sola no basta; zip ia_helpers SUBIDO 7-dic) + SQL que pone
-  ia_analizado_en=NULL a los avisos cuyo ia_resumen habla de requerimiento/reinstalación/embargo/ejecutoria/amparo concedido-negado-sobreseído: CORRIDO 7-dic, 48 acuerdos de 3 expedientes. Revisar Lesly (amparo_resuelto, ejecucion) y rechazos.
+  ia_analizado_en=NULL a los avisos cuyo ia_resumen habla de requerimiento/reinstalación/embargo/ejecutoria/amparo concedido-negado-sobreseído: CORRIDO 7-dic, 48 acuerdos de 3 expedientes. FUNCIONÓ: Lesly quedó sola en "Ejecución de sentencia" desde 07-oct-2026 (captura del Lic. 7-dic).
 - **Asignación de socios (6-dic, decisión del Lic.):** el socio que crea un expediente queda asignado (ya era así); el ADMINISTRADOR
   debe elegir socio al crear ("+ Nuevo" con ventanita `elegirSocioParaNuevo()`, "Nuevo con IA" con select; servidor `expediente_validar_socio()`).
   "Socio asignado" solo lo cambia un administrador; "Segundo socio" el administrador o el socio asignado (candado en `expedientes_update_interno.php`
