@@ -367,7 +367,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **Contexto de acuerdos para la IA (7-dic, OK del Lic., caso 427/2024 Lesly):** informe ejecutivo, auditoría y supervisor tomaban "los 12
   más recientes" por hora de DESCARGA -> tras bajar de golpe juicio + amparo 417/2025, el informe solo vio el amparo viejo. Ahora
   `expediente_contexto_acuerdos_ia()` (expediente_helpers.php): orden por FECHA DEL ACUERDO, últimos 10 del juicio + 5 de cada amparo
-  (supervisor 6/3). Zip: expediente_helpers, expediente_resumen_ejecutivo, cron_auditoria_expediente_ia, cron_generar_preguntas_supervisor. POR SUBIR.
+  (supervisor 6/3). Zip: expediente_helpers, expediente_resumen_ejecutivo, cron_auditoria_expediente_ia, cron_generar_preguntas_supervisor. SUBIDO 7-dic.
 - **Asignación de socios (6-dic, decisión del Lic.):** el socio que crea un expediente queda asignado (ya era así); el ADMINISTRADOR
   debe elegir socio al crear ("+ Nuevo" con ventanita `elegirSocioParaNuevo()`, "Nuevo con IA" con select; servidor `expediente_validar_socio()`).
   "Socio asignado" solo lo cambia un administrador; "Segundo socio" el administrador o el socio asignado (candado en `expedientes_update_interno.php`
