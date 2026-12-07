@@ -2915,11 +2915,22 @@ const CATEGORIA_DOCUMENTO_ORDEN = Object.keys(CATEGORIA_DOCUMENTO_LABEL);
 // cada grupo, lo más reciente primero -- sin esto la tabla de Documentos
 // solo venía en orden de subida y los acuerdos del juicio quedaban
 // revueltos con los del amparo (o con cualquier otra categoría).
+function fechaDocumentoTexto(iso){
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso||'');
+  return m ? `${parseInt(m[3],10)}/${parseInt(m[2],10)}/${m[1]}` : '—';
+}
+
 function documentosAgrupadosPorCategoria(documentos){
   return [...documentos].sort((a,b)=>{
     const oa = CATEGORIA_DOCUMENTO_ORDEN.indexOf(a.categoria);
     const ob = CATEGORIA_DOCUMENTO_ORDEN.indexOf(b.categoria);
     if(oa !== ob) return oa - ob;
+    // (7-dic-2026, decisión del Lic.) Dentro de cada categoría, por FECHA DEL DOCUMENTO (la del acuerdo),
+    // del más nuevo al más viejo; mismo día = número de acuerdo mayor primero; luego el más reciente subido.
+    const fa = a.fecha_documento || String(a.creado_en||'').slice(0,10);
+    const fb = b.fecha_documento || String(b.creado_en||'').slice(0,10);
+    if(fa !== fb) return fa < fb ? 1 : -1;
+    if((b.numero_documento||0) !== (a.numero_documento||0)) return (b.numero_documento||0) - (a.numero_documento||0);
     return new Date(b.creado_en) - new Date(a.creado_en);
   });
 }
@@ -10055,7 +10066,7 @@ function modalTabContent(k,p,meta){
           <td>${escapeHTML(CATEGORIA_DOCUMENTO_LABEL[d.categoria] || d.categoria)}</td>
           <td>${fmtBytes(d.tamano_bytes)}</td>
           <td>${escapeHTML(d.subido_por_nombre || '—')}</td>
-          <td style="font-size:11.5px;">${new Date(d.creado_en).toLocaleDateString('es-MX')}</td>
+          <td style="font-size:11.5px; white-space:nowrap;">${d.fecha_documento_es_del_acuerdo ? `${fechaDocumentoTexto(d.fecha_documento)}<div style="font-size:10.5px; color:var(--gray);">subido ${new Date(d.creado_en).toLocaleDateString('es-MX')}</div>` : new Date(d.creado_en).toLocaleDateString('es-MX')}</td>
           <td style="white-space:nowrap;">
             ${esVisualizableInline(d.nombre_archivo) ? `<a class="btn secondary" href="${API_BASE}documentos_descargar.php?id=${d.id}&inline=1" target="_blank" rel="noopener" style="padding:5px 10px; font-size:11px; text-decoration:none; display:inline-block;">Ver</a>` : ""}
             <a class="btn secondary" href="${API_BASE}documentos_descargar.php?id=${d.id}" style="padding:5px 10px; font-size:11px; text-decoration:none; display:inline-block;">Descargar</a>
