@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=195` POR SUBIR 7-dic, `style.css?v=17`, `sw.js ela-shell-v120`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=195` SUBIDO 7-dic, `style.css?v=17`, `sw.js ela-shell-v120`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -376,7 +376,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   nuevas `amparo_resuelto` (Amparo resuelto / ejecutoria recibida) y `ejecucion` (Ejecución de sentencia, Título Quince, Art. 939 y ss. LFT),
   sin plazo automático, en ETAPAS_DEF/ETAPA_KEYS/ETAPA_LABELS/TERMINOS_ORDEN_ETAPAS. La IA las llena con cita: amparo_resuelto = "se concede/niega/
   sobresee", "ejecutoria", "cumplida"; ejecucion = PRIMER requerimiento de pago / reinstalación / embargo (aquí la orden SÍ es el hecho; FECHA =
-  la del acuerdo). Zip: ia_helpers, expediente_helpers, terminos_helpers, app.js v195, index, sw v120. POR SUBIR.
+  la del acuerdo). Zip: ia_helpers, expediente_helpers, terminos_helpers, app.js v195, index, sw v120. SUBIDO 7-dic.
 - **Asignación de socios (6-dic, decisión del Lic.):** el socio que crea un expediente queda asignado (ya era así); el ADMINISTRADOR
   debe elegir socio al crear ("+ Nuevo" con ventanita `elegirSocioParaNuevo()`, "Nuevo con IA" con select; servidor `expediente_validar_socio()`).
   "Socio asignado" solo lo cambia un administrador; "Segundo socio" el administrador o el socio asignado (candado en `expedientes_update_interno.php`
