@@ -896,7 +896,9 @@ function expediente_contexto_acuerdos_ia(PDO $pdo, array $expediente, int $limJu
     };
 
     $docs = [];
-    $st = $pdo->prepare("SELECT nombre_archivo, categoria, ia_resumen, creado_en, ia_fecha_acuerdo FROM expediente_documentos
+    $st = $pdo->prepare("SELECT nombre_archivo, categoria, ia_resumen, creado_en, ia_fecha_acuerdo,
+        (SELECT MIN(a.fecha_publicacion) FROM avisos_boletin a WHERE a.documento_id = expediente_documentos.id AND a.estado != 'descartado') AS fecha_aviso
+        FROM expediente_documentos
         WHERE expediente_id = :id AND NOT (categoria = 'promocion' AND nombre_archivo LIKE 'Promocion%') ORDER BY id DESC LIMIT 400");
     $st->execute([':id' => $id]);
     foreach ($st->fetchAll() as $d) {
@@ -905,7 +907,7 @@ function expediente_contexto_acuerdos_ia(PDO $pdo, array $expediente, int $limJu
         $docs[] = [
             'nombre_archivo' => $nombre, 'categoria' => $d['categoria'], 'ia_resumen' => $d['ia_resumen'], 'creado_en' => $creado,
             '_grupo' => $grupoDe($nombre),
-            '_fecha' => (string)($d['ia_fecha_acuerdo'] ?: ($fechaNombre($nombre) ?? substr($creado, 0, 10))),
+            '_fecha' => (string)($d['fecha_aviso'] ?: ($d['ia_fecha_acuerdo'] ?: ($fechaNombre($nombre) ?? substr($creado, 0, 10)))),
             '_num' => $numAcuerdo($nombre), '_creado' => $creado,
         ];
     }

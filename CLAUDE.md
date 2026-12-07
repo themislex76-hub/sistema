@@ -368,7 +368,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   más recientes" por hora de DESCARGA -> tras bajar de golpe juicio + amparo 417/2025, el informe solo vio el amparo viejo. Ahora
   `expediente_contexto_acuerdos_ia()` (expediente_helpers.php): orden por FECHA DEL ACUERDO, últimos 10 del juicio + 5 de cada amparo
   (supervisor 6/3). Zip: expediente_helpers, expediente_resumen_ejecutivo, cron_auditoria_expediente_ia, cron_generar_preguntas_supervisor. SUBIDO 7-dic.
-- **Documentos por fecha del acuerdo (7-dic, decisión del Lic. "A" = una sola lista por fecha):** pestaña Documentos (v194: SIN agrupar por categoría, "arriba lo más reciente") ordena
+- **Documentos por fecha del acuerdo (7-dic, decisión del Lic. "A" = una sola lista por fecha):** pestaña Documentos (v194: SIN agrupar por categoría, "arriba lo más reciente"; fecha = 1o la del aviso del portal [avisos_boletin.documento_id], luego IA) ordena
   por `fecha_documento` (ia_fecha_acuerdo; si no, fecha del nombre del robot; si no, día de subida) y número de acuerdo; columna Fecha
   muestra la del acuerdo + "subido ...". Zip: documentos_list.php, app.js v193, index.html, sw.js v118. SUBIDO 7-dic.
 - **Asignación de socios (6-dic, decisión del Lic.):** el socio que crea un expediente queda asignado (ya era así); el ADMINISTRADOR
