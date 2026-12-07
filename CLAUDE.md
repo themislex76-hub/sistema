@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=193` SUBIDO 7-dic, `style.css?v=17`, `sw.js ela-shell-v118`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=194` POR SUBIR 7-dic, `style.css?v=17`, `sw.js ela-shell-v119`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -368,7 +368,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   más recientes" por hora de DESCARGA -> tras bajar de golpe juicio + amparo 417/2025, el informe solo vio el amparo viejo. Ahora
   `expediente_contexto_acuerdos_ia()` (expediente_helpers.php): orden por FECHA DEL ACUERDO, últimos 10 del juicio + 5 de cada amparo
   (supervisor 6/3). Zip: expediente_helpers, expediente_resumen_ejecutivo, cron_auditoria_expediente_ia, cron_generar_preguntas_supervisor. SUBIDO 7-dic.
-- **Documentos por fecha del acuerdo (7-dic, decisión del Lic. "A" = una sola lista por fecha):** pestaña Documentos ordena cada categoría
+- **Documentos por fecha del acuerdo (7-dic, decisión del Lic. "A" = una sola lista por fecha):** pestaña Documentos (v194: SIN agrupar por categoría, "arriba lo más reciente") ordena
   por `fecha_documento` (ia_fecha_acuerdo; si no, fecha del nombre del robot; si no, día de subida) y número de acuerdo; columna Fecha
   muestra la del acuerdo + "subido ...". Zip: documentos_list.php, app.js v193, index.html, sw.js v118. SUBIDO 7-dic.
 - **Asignación de socios (6-dic, decisión del Lic.):** el socio que crea un expediente queda asignado (ya era así); el ADMINISTRADOR

@@ -2922,10 +2922,8 @@ function fechaDocumentoTexto(iso){
 
 function documentosAgrupadosPorCategoria(documentos){
   return [...documentos].sort((a,b)=>{
-    const oa = CATEGORIA_DOCUMENTO_ORDEN.indexOf(a.categoria);
-    const ob = CATEGORIA_DOCUMENTO_ORDEN.indexOf(b.categoria);
-    if(oa !== ob) return oa - ob;
-    // (7-dic-2026, decisión del Lic.) Dentro de cada categoría, por FECHA DEL DOCUMENTO (la del acuerdo),
+    // (7-dic-2026, decisión del Lic.: "arriba debe quedar lo más reciente") Ya NO se agrupa por categoría:
+    // toda la lista por FECHA DEL DOCUMENTO (la del acuerdo),
     // del más nuevo al más viejo; mismo día = número de acuerdo mayor primero; luego el más reciente subido.
     const fa = a.fecha_documento || String(a.creado_en||'').slice(0,10);
     const fb = b.fecha_documento || String(b.creado_en||'').slice(0,10);
