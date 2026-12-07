@@ -79,9 +79,9 @@ foreach ($candidatos as $c) {
     $etapasStmt->execute([':id' => $c['id']]);
     $etapas = $etapasStmt->fetchAll();
 
-    $docsStmt = $pdo->prepare('SELECT nombre_archivo, categoria, ia_resumen FROM expediente_documentos WHERE expediente_id = :id AND NOT (categoria = \'promocion\' AND nombre_archivo LIKE \'Promocion%\') ORDER BY creado_en DESC LIMIT 12');
-    $docsStmt->execute([':id' => $c['id']]);
-    $documentosRecientes = $docsStmt->fetchAll();
+    // (7-dic-2026) Por FECHA DEL ACUERDO y separando juicio/amparos (ver expediente_contexto_acuerdos_ia()).
+    $ctxAcuerdos = expediente_contexto_acuerdos_ia($pdo, $expediente, 10, 5);
+    $documentosRecientes = $ctxAcuerdos['documentos'];
 
     // IMPORTANTE: excluir 'descartado' -- un aviso descartado significa que el
     // filtro de seguridad del robot (pareceElMismoCaso()) detectó que el
@@ -91,9 +91,7 @@ foreach ($candidatos as $c) {
     // expediente -- incluirlo aquí como contexto llevó a la auditoría a
     // llenar una etapa con la fecha/evento de un caso distinto (bug real
     // encontrado 13 nov 2026, expediente de Isabel Torres Arizmendi).
-    $avisosStmt = $pdo->prepare("SELECT resumen, ia_resumen, creado_en FROM avisos_boletin WHERE expediente_id = :id AND estado != 'descartado' ORDER BY creado_en DESC LIMIT 10");
-    $avisosStmt->execute([':id' => $c['id']]);
-    $avisosRecientes = $avisosStmt->fetchAll();
+    $avisosRecientes = $ctxAcuerdos['avisos'];
 
     $preguntasStmt = $pdo->prepare("SELECT pregunta, respuesta FROM supervisor_preguntas WHERE expediente_id = :id AND estado IN ('respondida','aplicada') ORDER BY creado_en DESC LIMIT 10");
     $preguntasStmt->execute([':id' => $c['id']]);

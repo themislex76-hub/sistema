@@ -73,17 +73,15 @@ foreach ($atrasos as $atraso) {
     // Contexto adicional pedido por el usuario: que la IA revise lo que ya
     // hay en el sistema (documentos subidos, boletines ya leídos) antes de
     // redactar la pregunta, no solo la bitácora de etapas.
-    $docsStmt = $pdo->prepare('SELECT categoria, nombre_archivo, creado_en FROM expediente_documentos WHERE expediente_id = :id AND NOT (categoria = \'promocion\' AND nombre_archivo LIKE \'Promocion%\') ORDER BY creado_en DESC LIMIT 8');
-    $docsStmt->execute([':id' => $atraso['expediente_id']]);
-    $documentosRecientes = $docsStmt->fetchAll();
+    // (7-dic-2026) Por FECHA DEL ACUERDO y separando juicio/amparos (ver expediente_contexto_acuerdos_ia()).
+    $ctxAcuerdos = expediente_contexto_acuerdos_ia($pdo, $expediente, 6, 3, true);
+    $documentosRecientes = $ctxAcuerdos['documentos'];
 
     // Excluir 'descartado' -- mismo motivo que en cron_auditoria_expediente_ia.php
     // y cron_qa_irregularidades.php: un aviso descartado es de OTRO caso que
     // compartía el mismo número de expediente por coincidencia (bug real
     // encontrado 13 nov 2026).
-    $avisosStmt = $pdo->prepare("SELECT ia_resumen FROM avisos_boletin WHERE expediente_id = :id AND estado != 'descartado' AND ia_resumen IS NOT NULL AND ia_resumen <> '' ORDER BY creado_en DESC LIMIT 5");
-    $avisosStmt->execute([':id' => $atraso['expediente_id']]);
-    $avisosRecientes = $avisosStmt->fetchAll();
+    $avisosRecientes = $ctxAcuerdos['avisos'];
 
     // Notas de seguimiento, pendientes manuales y pagos de convenio --
     // agregado 13 nov 2026, pedido explícito del usuario de que la IA revise

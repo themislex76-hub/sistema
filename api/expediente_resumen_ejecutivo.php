@@ -57,13 +57,10 @@ $notasBitacora = $notasStmt->fetchAll();
 // (ej. un incidente de competencia levantado de oficio por el Tribunal) que
 // explican por qué el trámite no sigue la secuencia normal -- ver caso real
 // de Mir Castro Ma Claudia, Exp. 242/2026.
-$docsStmt = $pdo->prepare('SELECT nombre_archivo, categoria, ia_resumen FROM expediente_documentos WHERE expediente_id = :id AND NOT (categoria = \'promocion\' AND nombre_archivo LIKE \'Promocion%\') ORDER BY creado_en DESC LIMIT 12');
-$docsStmt->execute([':id' => $id]);
-$documentosRecientes = $docsStmt->fetchAll();
-
-$avisosStmt = $pdo->prepare("SELECT resumen, ia_resumen, creado_en FROM avisos_boletin WHERE expediente_id = :id AND estado != 'descartado' ORDER BY creado_en DESC LIMIT 10");
-$avisosStmt->execute([':id' => $id]);
-$avisosRecientes = $avisosStmt->fetchAll();
+// (7-dic-2026) Por FECHA DEL ACUERDO y separando juicio/amparos (ver expediente_contexto_acuerdos_ia()).
+$ctxAcuerdos = expediente_contexto_acuerdos_ia($pdo, $row + ['id' => $id], 10, 5);
+$documentosRecientes = $ctxAcuerdos['documentos'];
+$avisosRecientes = $ctxAcuerdos['avisos'];
 
 // Pendientes manuales y pagos de convenio -- agregado 13 nov 2026, pedido
 // explícito del usuario de que la IA revise "absolutamente toda la info...

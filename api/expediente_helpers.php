@@ -849,3 +849,88 @@ function expediente_avisar_asignacion(PDO $pdo, int $expId, array $user, array $
         error_log('[asignacion_aviso] ' . $ex->getMessage());
     }
 }
+
+// (7-dic-2026, OK del Lic., caso 427/2024 de Lesly) Contexto de acuerdos para la IA (Informe ejecutivo,
+// auditoría integral y supervisor). Antes se tomaban "los 12 más recientes" por HORA DE DESCARGA
+// (creado_en): cuando el robot bajó de golpe 46 acuerdos del juicio y luego 13 del amparo 417/2025,
+// el informe solo vio los del amparo viejo y no el incidente, los requerimientos ni la prórroga.
+// Ahora: orden por FECHA DEL ACUERDO (ia_fecha_acuerdo, fecha de publicación, "_dictado_" o
+// "_presentada_" en el nombre; si no hay, la de descarga) y número de acuerdo; los últimos $limJuicio
+// del juicio principal + los últimos $limAmparo de CADA amparo (otro número N/AAAA en el nombre
+// "Exp_N-AAAA" o en el aviso "del expediente N/AAAA"), para que uno no tape al otro.
+// Devuelve ['documentos' => [...], 'avisos' => [...]] con las mismas columnas de antes; en los avisos
+// 'creado_en' pasa a ser la fecha del acuerdo y a lo del amparo se le antepone "[Amparo N/AAAA] ".
+function expediente_contexto_acuerdos_ia(PDO $pdo, array $expediente, int $limJuicio = 10, int $limAmparo = 5, bool $avisosSoloConResumen = false): array
+{
+    $id = (int)($expediente['id'] ?? 0);
+    $propio = amparo_numero_corto((string)($expediente['exp'] ?? ''));
+
+    $grupoDe = function (string $texto) use ($propio): string {
+        $num = '';
+        if (preg_match('/Exp_(\d{1,6})-(\d{4})/', $texto, $m)) $num = ((int)$m[1]) . '/' . $m[2];
+        elseif (preg_match('/del expediente\s+(?:[A-Za-z.]+\s+)?(\d{1,6})\s*\/\s*(\d{4})/u', $texto, $m)) $num = ((int)$m[1]) . '/' . $m[2];
+        return ($num === '' || $propio === '' || $num === $propio) ? '' : $num;
+    };
+    $fechaNombre = function (string $nombre): ?string {
+        if (preg_match('/_(?:dictado|presentada|acordada|fecha)_(\d{2})-(\d{2})-(\d{4})/', $nombre, $m)) return "$m[3]-$m[2]-$m[1]";
+        return null;
+    };
+    $numAcuerdo = function (string $texto): int {
+        return preg_match('/(?:Acuerdo(?:_amparo)?_No_|No\.\s*)(\d+)/i', $texto, $m) ? (int)$m[1] : 0;
+    };
+    $ordenar = function (array $filas): array {
+        usort($filas, fn($a, $b) => [$b['_fecha'], $b['_num'], $b['_creado']] <=> [$a['_fecha'], $a['_num'], $a['_creado']]);
+        return $filas;
+    };
+    $recortar = function (array $filas) use ($limJuicio, $limAmparo, $ordenar): array {
+        $grupos = [];
+        foreach ($ordenar($filas) as $f) $grupos[$f['_grupo']][] = $f;
+        $salida = [];
+        foreach ($grupos as $g => $lista) {
+            foreach (array_slice($lista, 0, $g === '' ? $limJuicio : $limAmparo) as $f) $salida[] = $f;
+        }
+        // Juicio principal primero, luego cada amparo; dentro, del más nuevo al más viejo.
+        usort($salida, fn($a, $b) => [$a['_grupo'] === '' ? 0 : 1, $a['_grupo']] <=> [$b['_grupo'] === '' ? 0 : 1, $b['_grupo']]
+            ?: [$b['_fecha'], $b['_num'], $b['_creado']] <=> [$a['_fecha'], $a['_num'], $a['_creado']]);
+        return $salida;
+    };
+
+    $docs = [];
+    $st = $pdo->prepare("SELECT nombre_archivo, categoria, ia_resumen, creado_en, ia_fecha_acuerdo FROM expediente_documentos
+        WHERE expediente_id = :id AND NOT (categoria = 'promocion' AND nombre_archivo LIKE 'Promocion%') ORDER BY id DESC LIMIT 400");
+    $st->execute([':id' => $id]);
+    foreach ($st->fetchAll() as $d) {
+        $nombre = (string)$d['nombre_archivo'];
+        $creado = (string)$d['creado_en'];
+        $docs[] = [
+            'nombre_archivo' => $nombre, 'categoria' => $d['categoria'], 'ia_resumen' => $d['ia_resumen'], 'creado_en' => $creado,
+            '_grupo' => $grupoDe($nombre),
+            '_fecha' => (string)($d['ia_fecha_acuerdo'] ?: ($fechaNombre($nombre) ?? substr($creado, 0, 10))),
+            '_num' => $numAcuerdo($nombre), '_creado' => $creado,
+        ];
+    }
+
+    $avisos = [];
+    $sql = "SELECT resumen, ia_resumen, creado_en, fecha_publicacion, ia_fecha_acuerdo FROM avisos_boletin
+        WHERE expediente_id = :id AND estado != 'descartado'"
+        . ($avisosSoloConResumen ? " AND ia_resumen IS NOT NULL AND ia_resumen <> ''" : '')
+        . ' ORDER BY id DESC LIMIT 400';
+    $st = $pdo->prepare($sql);
+    $st->execute([':id' => $id]);
+    foreach ($st->fetchAll() as $a) {
+        $resumen = (string)$a['resumen'];
+        $creado = (string)$a['creado_en'];
+        $fecha = (string)($a['ia_fecha_acuerdo'] ?: ($a['fecha_publicacion'] ?: substr($creado, 0, 10)));
+        $grupo = $grupoDe($resumen);
+        $ia = $a['ia_resumen'];
+        if ($grupo !== '' && $ia !== null && $ia !== '') $ia = '[Amparo ' . $grupo . '] ' . $ia;
+        elseif ($grupo !== '' && ($ia === null || $ia === '')) $resumen = '[Amparo ' . $grupo . '] ' . $resumen;
+        $avisos[] = [
+            'resumen' => $resumen, 'ia_resumen' => $ia, 'creado_en' => $fecha,
+            '_grupo' => $grupo, '_fecha' => $fecha, '_num' => $numAcuerdo($resumen), '_creado' => $creado,
+        ];
+    }
+
+    $limpiar = fn(array $filas) => array_map(fn($f) => array_filter($f, fn($k) => $k[0] !== '_', ARRAY_FILTER_USE_KEY), $filas);
+    return ['documentos' => $limpiar($recortar($docs)), 'avisos' => $limpiar($recortar($avisos))];
+}
