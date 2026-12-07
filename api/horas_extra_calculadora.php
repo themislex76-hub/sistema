@@ -56,6 +56,37 @@ function horas_extra_ordinaria_semana($maxSemanaAnio, string $tipo)
 }
 
 /**
+ * (7-dic-2026, revisión 2718, OK del Lic.) Suma en PHP las horas de la semana a partir del horario de
+ * cada día (el bot sumaba a mano y llegó a 53 h donde había ~42). Cada día: entrada y salida "HH:MM"
+ * (si la salida es menor o igual que la entrada, terminó al día siguiente) y comida_horas = horas de
+ * comida que SÍ puede pasar fuera del trabajo (si no puede salir, 0: cuenta como jornada, Art. 64).
+ * Devuelve ['horas_semana' => float, 'desglose' => [...]] o null si algún día no sirve.
+ */
+function horas_extra_sumar_horario(array $dias): ?array
+{
+    $total = 0.0;
+    $desglose = [];
+    foreach ($dias as $d) {
+        if (!is_array($d)) return null;
+        $ent = trim((string)($d['entrada'] ?? ''));
+        $sal = trim((string)($d['salida'] ?? ''));
+        if (!preg_match('/^(\d{1,2}):(\d{2})$/', $ent, $a) || !preg_match('/^(\d{1,2}):(\d{2})$/', $sal, $b)) return null;
+        $mEnt = (int)$a[1] * 60 + (int)$a[2];
+        $mSal = (int)$b[1] * 60 + (int)$b[2];
+        if ($mEnt >= 1440 || $mSal > 1440) return null;
+        if ($mSal <= $mEnt) $mSal += 1440;
+        $comida = max(0.0, (float)($d['comida_horas'] ?? 0));
+        $horas = ($mSal - $mEnt) / 60 - $comida;
+        if ($horas <= 0 || $horas > 24) return null;
+        $total += $horas;
+        $desglose[] = ['dia' => (string)($d['dia'] ?? ''), 'entrada' => $ent, 'salida' => $sal,
+            'comida_fuera_horas' => $comida, 'horas' => round($horas, 2)];
+    }
+    if (!$desglose || $total > 168) return null;
+    return ['horas_semana' => round($total, 2), 'desglose' => $desglose];
+}
+
+/**
  * $salarioDiario: pesos. $horasSemana: horas que trabaja en una semana
  * normal (ya sin la hora de comida). $tipoJornada: diurna/nocturna/mixta.
  * $fechaInicio: desde cuándo trabaja ese horario (o su ingreso), Y-m-d,

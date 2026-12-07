@@ -62,7 +62,8 @@ $stmtPausado = $pdo->prepare('SELECT pausado_bot FROM prospectos WHERE telefono 
 foreach ($citas as $cita) {
     $stmtPausado->execute([':t' => $cita['telefono']]);
     $prospecto = $stmtPausado->fetch();
-    if ($prospecto && (int)$prospecto['pausado_bot'] === 1) {
+    // (7-dic-2026, decisión del Lic.) También si pidió que ya no le escribamos.
+    if (($prospecto && (int)$prospecto['pausado_bot'] === 1) || whatsapp_pidio_no_escribir($pdo, $cita['telefono'])) {
         $omitidos++;
         $upd = $pdo->prepare('UPDATE citas_asesoria SET recordatorio_pago_enviado = 1 WHERE id = :id');
         $upd->execute([':id' => $cita['id']]);
@@ -167,6 +168,7 @@ foreach ($liberadas as $cita) {
     $stmtPausado->execute([':t' => $tel]);
     $prospecto = $stmtPausado->fetch();
     if ($prospecto && (int)$prospecto['pausado_bot'] === 1) { $libOmitidos++; continue; }
+    if (whatsapp_pidio_no_escribir($pdo, $tel)) { $libOmitidos++; continue; } // (7-dic) pidió que ya no le escribamos
     if (!whatsapp_dentro_ventana_24h($pdo, $tel)) { $libOmitidos++; continue; }
 
     $mensaje = $prefijoLiberado . " para tu asesoría con el Lic. Rubén Buerhend, porque no se completó el pago a tiempo.\n\n"
@@ -237,6 +239,11 @@ foreach ($recordatorios as $r) {
     $prospecto = $stmtPausado->fetch();
     if ($prospecto && (int)$prospecto['pausado_bot'] === 1) {
         $marcarRec->execute([':e' => 'omitido', ':n' => 'bot pausado (humano enterado)', ':id' => $r['id']]);
+        $recOmitidos++;
+        continue;
+    }
+    if (whatsapp_pidio_no_escribir($pdo, $tel)) {
+        $marcarRec->execute([':e' => 'omitido', ':n' => 'pidió que ya no le escribamos', ':id' => $r['id']]);
         $recOmitidos++;
         continue;
     }
@@ -325,6 +332,7 @@ if ((int)date('G') === 9) {
         $stmtPausado->execute([':t' => $tel]);
         $p = $stmtPausado->fetch();
         if ($p && (int)$p['pausado_bot'] === 1) { $resOmitidos++; continue; }
+        if (whatsapp_pidio_no_escribir($pdo, $tel)) { $resOmitidos++; continue; } // (7-dic) pidió que ya no le escribamos
         $stmtUlt->execute([':t' => $tel]);
         $ult = (string)($stmtUlt->fetchColumn() ?: '');
         if (ia_cliente_dijo_que_no([['role' => 'user', 'content' => $ult]])) { $resOmitidos++; continue; }

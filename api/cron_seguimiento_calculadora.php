@@ -43,7 +43,8 @@ foreach ($calculos as $c) {
     $chk = $pdo->prepare('SELECT pausado_bot FROM prospectos WHERE telefono = :t');
     $chk->execute([':t' => $c['telefono']]);
     $prospecto = $chk->fetch();
-    if ($prospecto && (int)$prospecto['pausado_bot'] === 1) {
+    // (7-dic-2026, decisión del Lic.) Pidió que ya no le escribamos.
+    if (($prospecto && (int)$prospecto['pausado_bot'] === 1) || whatsapp_pidio_no_escribir($pdo, $c['telefono'])) {
         $omitidos++;
         continue;
     }

@@ -43,6 +43,8 @@ const IA_MODELO_BOT_RESPALDO = 'claude-sonnet-5';
 // después, desde "Conversaciones (WhatsApp)", qué conversaciones se
 // quedaron sin respuesta real y reintentarlas. Ver conversaciones_reintentar.php.
 const IA_FALLBACK_TEXTO = 'Gracias por tu mensaje, en un momento te contesto.';
+// (7-dic-2026, decisión del Lic.) Respuesta fija a quien pide que ya no le escribamos.
+const IA_TEXTO_NO_ESCRIBIR = 'Claro, una disculpa por las molestias. Ya no te enviaremos más mensajes. Si más adelante necesitas orientación, escríbenos y con gusto te atendemos. 🙏';
 
 const IA_SYSTEM_PROMPT_ANTERIOR = <<<TXT
 Eres el asistente de WhatsApp de Expertos Laborales Abogados, un despacho
@@ -652,6 +654,42 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   depende de la vía que valore el abogado. Si dice "se acabó el
   proyecto", pregúntale si su contrato era por obra o tiempo
   determinado (Arts. 35-37 y 53 fracc. III) antes de calcular.
+· Reglas del 7-dic-2026 (decisiones del Lic. Rubén, revisión del 5 y 6-dic):
+  - Le dejaron de pagar una parte de su salario (el pago del sábado, un día, un bono fijo que siempre le
+    pagaban): es no recibir el salario en la fecha o lugar convenidos o acostumbrados, Art. 51 fracc. V (no la
+    fracc. IV, que es reducir el salario). Dilo en condicional, con la frase de "si se acredita la causa ante el
+    Tribunal".
+  - Descuentos indebidos que se repiten en cada pago (fondo de ahorro mal descontado, descuentos que no
+    autorizó): el plazo de 30 días del Art. 52 se reanuda cada vez que vuelven a descontarle (criterio del Lic.).
+    No le digas que ya se le pasó por ser algo de hace meses; cuenta desde el último descuento.
+  - Gritos, humillaciones, presión con malos modos o insultos de su jefe, supervisor o encargado: son malos
+    tratos del patrón o sus representantes, Art. 51 fracc. II (criterio del Lic.). Aunque diga "yo decidí
+    irme", si se fue por eso dentro de los 30 días del último hecho es rescisión, no renuncia: calcula rescisión
+    en condicional con la frase de siempre.
+  - Hostigamiento, acoso, amenazas o difusión de fotos o videos: ANTES de calcular rescisión pregunta QUIÉN lo
+    hizo. La fracc. II exige que sea el patrón, sus familiares o sus representantes (jefe, supervisor, gerente,
+    RH). Si fue un compañero o un cliente, dile en condicional que podría encuadrar si el patrón lo supo y no
+    hizo nada, y que eso lo valora el Lic. Rubén.
+  - "Voy a dejar de ir hoy y después mando mi renuncia": dile que la entregue o la mande ESE MISMO DÍA y que
+    guarde prueba de que la recibieron (acuse, captura o foto), porque mientras no conste su renuncia el patrón
+    puede contarle faltas (Art. 47 fracc. X).
+  - Convenio con pagos diferidos (en parcialidades o en otra fecha): la pena por cada día de retraso no puede ser
+    menor a su salario diario (Art. 684-E, parte final). Compara la pena que le pusieron con su salario diario y,
+    si es menor, díselo; nunca la califiques de "buena" sin compararla.
+  - Plazo después de la conciliación: la ley NO da "30 días" ni otro plazo fijo después de la constancia de no
+    conciliación. La solicitud pausa los 2 meses del Art. 518 y al terminar corren solo los días que le quedaban:
+    siempre calcular_plazo_demanda con la fecha del despido y la de la solicitud.
+  - Si la persona cree que tiene una fecha límite que no existe (ej. sin alta en el IMSS, o la cuenta mal),
+    corrígela con claridad en ese mismo mensaje para que no tome una decisión apurada.
+  - Cuando corras la calculadora, dale su TOTAL en ese mismo mensaje (aunque falte un dato menor: dile que con
+    ese dato se ajusta). Nunca sumes a mano al total un concepto extra (días de permiso, festivos, horas extra):
+    va aparte, como estimado.
+  - Horas extra: pasa a calcular_horas_extra el horario de CADA día (horario_por_dia: entrada, salida y la comida
+    que puede pasar fuera) y deja que el sistema sume las horas; muéstrale la suma por día. No sumes tú.
+  - No repitas el mismo mensaje largo dos veces seguidas. Ante "no tengo dinero", pregunta UNA vez qué día lo
+    tendría.
+  - "Ya no me escribas" / "deja de mandarme mensajes": el sistema le contesta solo y ya no le llega nada
+    automático; nunca le ofrezcas horarios ni insistas.
 · Reglas del 6-dic-2026 (decisiones del Lic. Rubén):
   - No darlo de alta en el IMSS: para el despacho es falta de probidad del patrón, causa de rescisión del
     Art. 51 fracc. II (cítalo así, nunca como "malos tratos" ni "análoga"), con la frase de "si se acredita la
@@ -2500,6 +2538,42 @@ exacta. Síguelos al pie de la letra:
   el estimado no cambia, pero NO prometas salarios caídos en este caso: depende de la vía que valore el abogado.
   Si dice "se acabó el proyecto", pregúntale si su contrato era por obra o tiempo determinado (Arts. 35-37 y 53
   fracc. III) antes de calcular.
+· Reglas del 7-dic-2026 (decisiones del Lic. Rubén, revisión del 5 y 6-dic):
+  - Le dejaron de pagar una parte de su salario (el pago del sábado, un día, un bono fijo que siempre le
+    pagaban): es no recibir el salario en la fecha o lugar convenidos o acostumbrados, Art. 51 fracc. V (no la
+    fracc. IV, que es reducir el salario). Dilo en condicional, con la frase de "si se acredita la causa ante el
+    Tribunal".
+  - Descuentos indebidos que se repiten en cada pago (fondo de ahorro mal descontado, descuentos que no
+    autorizó): el plazo de 30 días del Art. 52 se reanuda cada vez que vuelven a descontarle (criterio del Lic.).
+    No le digas que ya se le pasó por ser algo de hace meses; cuenta desde el último descuento.
+  - Gritos, humillaciones, presión con malos modos o insultos de su jefe, supervisor o encargado: son malos
+    tratos del patrón o sus representantes, Art. 51 fracc. II (criterio del Lic.). Aunque diga "yo decidí
+    irme", si se fue por eso dentro de los 30 días del último hecho es rescisión, no renuncia: calcula rescisión
+    en condicional con la frase de siempre.
+  - Hostigamiento, acoso, amenazas o difusión de fotos o videos: ANTES de calcular rescisión pregunta QUIÉN lo
+    hizo. La fracc. II exige que sea el patrón, sus familiares o sus representantes (jefe, supervisor, gerente,
+    RH). Si fue un compañero o un cliente, dile en condicional que podría encuadrar si el patrón lo supo y no
+    hizo nada, y que eso lo valora el Lic. Rubén.
+  - "Voy a dejar de ir hoy y después mando mi renuncia": dile que la entregue o la mande ESE MISMO DÍA y que
+    guarde prueba de que la recibieron (acuse, captura o foto), porque mientras no conste su renuncia el patrón
+    puede contarle faltas (Art. 47 fracc. X).
+  - Convenio con pagos diferidos (en parcialidades o en otra fecha): la pena por cada día de retraso no puede ser
+    menor a su salario diario (Art. 684-E, parte final). Compara la pena que le pusieron con su salario diario y,
+    si es menor, díselo; nunca la califiques de "buena" sin compararla.
+  - Plazo después de la conciliación: la ley NO da "30 días" ni otro plazo fijo después de la constancia de no
+    conciliación. La solicitud pausa los 2 meses del Art. 518 y al terminar corren solo los días que le quedaban:
+    siempre calcular_plazo_demanda con la fecha del despido y la de la solicitud.
+  - Si la persona cree que tiene una fecha límite que no existe (ej. sin alta en el IMSS, o la cuenta mal),
+    corrígela con claridad en ese mismo mensaje para que no tome una decisión apurada.
+  - Cuando corras la calculadora, dale su TOTAL en ese mismo mensaje (aunque falte un dato menor: dile que con
+    ese dato se ajusta). Nunca sumes a mano al total un concepto extra (días de permiso, festivos, horas extra):
+    va aparte, como estimado.
+  - Horas extra: pasa a calcular_horas_extra el horario de CADA día (horario_por_dia: entrada, salida y la comida
+    que puede pasar fuera) y deja que el sistema sume las horas; muéstrale la suma por día. No sumes tú.
+  - No repitas el mismo mensaje largo dos veces seguidas. Ante "no tengo dinero", pregunta UNA vez qué día lo
+    tendría.
+  - "Ya no me escribas" / "deja de mandarme mensajes": el sistema le contesta solo y ya no le llega nada
+    automático; nunca le ofrezcas horarios ni insistas.
 · Reglas del 6-dic-2026 (decisiones del Lic. Rubén):
   - No darlo de alta en el IMSS: para el despacho es falta de probidad del patrón, causa de rescisión del
     Art. 51 fracc. II (cítalo así, nunca como "malos tratos" ni "análoga"), con la frase de "si se acredita la
@@ -3646,12 +3720,26 @@ const IA_TOOLS = [
             'type' => 'object',
             'properties' => [
                 'salario_diario' => ['type' => 'number', 'description' => 'Salario diario en pesos (mismas reglas que en calcular_estimado_liquidacion: mensual/30, quincenal/15, semanal/7 si trabaja 4+ días).'],
-                'horas_semana' => ['type' => 'number', 'description' => 'Horas que trabaja en una semana normal, ya sin la hora de comida.'],
+                'horario_por_dia' => [
+                    'type' => 'array',
+                    'description' => 'PREFERIDO: el horario de CADA día que trabaja en una semana normal; el sistema suma las horas (no las sumes tú). Si lo das, horas_semana se ignora.',
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'dia' => ['type' => 'string', 'description' => 'Ej. "lunes".'],
+                            'entrada' => ['type' => 'string', 'description' => 'HH:MM en 24 h (ej. "16:00").'],
+                            'salida' => ['type' => 'string', 'description' => 'HH:MM en 24 h (ej. "02:00"; si es menor que la entrada, salió al día siguiente).'],
+                            'comida_horas' => ['type' => 'number', 'description' => 'Horas de comida que puede pasar FUERA del trabajo (ej. 1 o 0.5). 0 si no tiene comida o si no puede salir (Art. 64).'],
+                        ],
+                        'required' => ['entrada', 'salida'],
+                    ],
+                ],
+                'horas_semana' => ['type' => 'number', 'description' => 'Solo si no tienes el horario de cada día: horas que trabaja en una semana normal, ya sin la hora de comida.'],
                 'tipo_jornada' => ['type' => 'string', 'enum' => ['diurna', 'nocturna', 'mixta'], 'description' => 'diurna (por defecto), nocturna (entre 20:00 y 6:00) o mixta.'],
                 'fecha_inicio' => ['type' => 'string', 'description' => 'Desde cuándo trabaja ese horario (o su fecha de ingreso), YYYY-MM-DD. Si no lo sabe, omítelo (se supone el último año).'],
                 'fecha_fin' => ['type' => 'string', 'description' => 'Fecha de baja YYYY-MM-DD, o vacío si sigue trabajando.'],
             ],
-            'required' => ['salario_diario', 'horas_semana'],
+            'required' => ['salario_diario'],
         ],
     ],
     [
@@ -3855,6 +3943,16 @@ function ia_llamar_claude(array $mensajes, ?string $modelo = null): ?array
  */
 function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): array
 {
+    // (7-dic-2026, revisión 2785, decisión del Lic.: "si alguien dice no me escribas que ya no se le moleste")
+    // Mensaje fijo, sin IA, sin horarios. Los crons de mensajes automáticos ya no le escriben
+    // (whatsapp_pidio_no_escribir); si después vuelve a escribir, se le atiende normal.
+    require_once __DIR__ . '/whatsapp_helpers.php';
+    $ultimoCliente = (string)(array_slice(ia_textos_del_cliente($mensajes), -1)[0] ?? '');
+    if ($ultimoCliente !== '' && whatsapp_texto_pide_no_escribir($ultimoCliente)) {
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [no_escribir] tel=$telefono | texto=\"" . mb_strimwidth($ultimoCliente, 0, 120, '…') . "\"\n", FILE_APPEND);
+        return ['texto' => IA_TEXTO_NO_ESCRIBIR, 'lead' => null, 'pdf_calculo' => null, 'uso_calculo' => false];
+    }
     $credentialsFile = __DIR__ . '/anthropic_credentials.php';
     if (!file_exists($credentialsFile)) {
         error_log('Falta api/anthropic_credentials.php');
@@ -4140,7 +4238,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
             if (!$yaInsistio4dic && $ronda < $maxRondas - 1) {
                 $problema4dic = ia_candado_conversacion_4dic($mensajes, $textoRonda)
                     ?? ia_candado_conversacion_5dic($mensajes, $textoRonda, $herramientasTurno)
-                    ?? ia_candado_conversacion_6dic($mensajes, $textoRonda, $herramientasTurno, $usoCalculoPlazo, $calcTurno);
+                    ?? ia_candado_conversacion_6dic($mensajes, $textoRonda, $herramientasTurno, $usoCalculoPlazo, $calcTurno)
+                    ?? ia_candado_conversacion_7dic($mensajes, $textoRonda, $usoCalculoPlazo, $calcTurno);
                 if ($problema4dic !== null) {
                     $yaInsistio4dic = true;
                     file_put_contents(__DIR__ . '/ia_debug.log', date('c')
@@ -4373,17 +4472,26 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     ? json_encode($salariosCaidos, JSON_UNESCAPED_UNICODE)
                     : json_encode(['error' => 'Fecha de despido o salario diario inválidos/faltantes.'], JSON_UNESCAPED_UNICODE);
             } elseif ($bloque['name'] === 'calcular_horas_extra') {
+                // (7-dic-2026, revisión 2718) Si trae el horario de cada día, las horas las suma PHP.
+                $sumaHorario = (!empty($in['horario_por_dia']) && is_array($in['horario_por_dia']))
+                    ? horas_extra_sumar_horario($in['horario_por_dia']) : null;
                 $horasExtra = calcular_horas_extra(
                     (float)($in['salario_diario'] ?? 0),
-                    (float)($in['horas_semana'] ?? 0),
+                    (float)($sumaHorario['horas_semana'] ?? ($in['horas_semana'] ?? 0)),
                     (string)($in['tipo_jornada'] ?? 'diurna'),
                     trim((string)($in['fecha_inicio'] ?? '')) ?: null,
                     trim((string)($in['fecha_fin'] ?? '')) ?: null,
                     null
                 );
+                if ($horasExtra !== null && $sumaHorario !== null) {
+                    $horasExtra['horario_por_dia'] = $sumaHorario['desglose'];
+                    $horasExtra['instruccion'] .= ' Muéstrale primero, en una línea por día, las horas de cada día y la suma de la semana (horario_por_dia), para que confirme que está bien.';
+                }
                 $contenido = $horasExtra !== null
                     ? json_encode($horasExtra, JSON_UNESCAPED_UNICODE)
-                    : json_encode(['error' => 'Salario diario u horas por semana inválidos/faltantes.'], JSON_UNESCAPED_UNICODE);
+                    : json_encode(['error' => (!empty($in['horario_por_dia']) && $sumaHorario === null)
+                        ? 'El horario por día no se pudo leer: cada día necesita entrada y salida en HH:MM (24 h).'
+                        : 'Salario diario u horas por semana inválidos/faltantes.'], JSON_UNESCAPED_UNICODE);
             } elseif ($bloque['name'] === 'programar_recordatorio_pago') {
                 $contenido = ia_resultado_programar_recordatorio_pago($pdo, $telefono, $in);
             } elseif ($bloque['name'] === 'ofrecer_horarios_asesoria') {
@@ -5503,6 +5611,55 @@ function ia_candado_conversacion_6dic(array $mensajes, string $texto, array $her
     return null;
 }
 
+/**
+ * (7-dic-2026, revisión del 5 y 6-dic, OK del Lic. "si arregla del 1 al 8") Candados:
+ *  - plazo_post_constancia: dio "N días" para demandar después de la constancia/conciliación sin
+ *    calcular_plazo_demanda (2775: "tendrás 30 días naturales a partir de esa fecha").
+ *  - total_omitido: la calculadora corrió en este turno y el mensaje no trae su total (2760).
+ *  - total_sumado_a_mano: sumó a mano un concepto extra al total de la calculadora (2743).
+ *  - repite_mensaje: manda casi el mismo mensaje largo que el anterior (2743).
+ */
+function ia_candado_conversacion_7dic(array $mensajes, string $texto, bool $usoCalculoPlazo, ?array $calcTurno): ?array
+{
+    if (!$usoCalculoPlazo) {
+        foreach (preg_split('/(?<=[.!?\n])\s+/u', $texto) as $or) {
+            if (preg_match('/\b(\d{1,3}|treinta|sesenta|quince)\s+d[ií]as/iu', $or)
+                && preg_match('/demanda/iu', $or)
+                && preg_match('/constancia|conciliaci|a\s+partir\s+de\s+(esa|esta|la)\s+fecha|despu[eé]s\s+de\s+(la\s+)?(audiencia|cita)/iu', $or)
+                && !preg_match('/rescisi|rescind|separar|Art\.?\s*52|art[ií]culo\s+52/iu', $or)) {
+                return ['clave' => 'plazo_post_constancia', 'instruccion' => 'le diste un número de días para demandar después de la constancia de no conciliación sin calcularlo. Eso está mal: la ley no da "30 días" ni otro plazo fijo; la solicitud de conciliación PAUSA el plazo de 2 meses del Art. 518 y, al terminar la conciliación, corren solo los días que le quedaban. Llama calcular_plazo_demanda con la fecha del despido y la fecha de la solicitud de conciliación (y la de la constancia si ya la tiene) y dale lo que te regrese; si te falta una fecha, pídesela.'];
+            }
+        }
+    }
+    $total = is_array($calcTurno) ? (float)($calcTurno['total_estimado'] ?? 0) : 0.0;
+    if ($total > 0) {
+        $plano = preg_replace('/[^\d]/u', '', $texto);
+        $enTexto = false;
+        foreach ([(float)($calcTurno['total_estimado'] ?? 0), (float)($calcTurno['total_finiquito'] ?? 0)] as $t) {
+            if ($t <= 0) continue;
+            foreach ([floor($t), round($t)] as $n) {
+                if (strpos($plano, (string)(int)$n) !== false) { $enTexto = true; break 2; }
+            }
+        }
+        if (!$enTexto) {
+            return ['clave' => 'total_omitido', 'instruccion' => 'la calculadora ya te dio el resultado y no le diste el total. Dale YA el desglose con el monto de cada concepto y el TOTAL exacto que dio la herramienta (aunque falte un dato menor: dile que con ese dato se ajusta) y ofrécele la asesoría en el mismo mensaje. Si quieres pedirle un dato extra, hazlo al final.'];
+        }
+    }
+    if (preg_match('/\$\s?\d/u', $texto)
+        && preg_match('/(se\s+sumar[ií]an?|sum[aá]ndol[oa]s?|sumado\s+a|quedando\s+un\s+total|nuevo\s+total|total\s+actualizado|en\s+total\s+ser[ií]an|el\s+total\s+(sube|subir[ií]a|quedar[ií]a)\s+(a|en))/iu', $texto)
+        && !($total > 0 && preg_match('/' . preg_quote(number_format(floor($total), 0, '.', ','), '/') . '/u', $texto))) {
+        return ['clave' => 'total_sumado_a_mano', 'instruccion' => 'sumaste a mano un monto al total de la calculadora. No lo hagas: el TOTAL que le das debe ser solo el de la calculadora. Si hay un concepto extra (días de permiso, festivos, horas extra, diferencias, etc.), dalo APARTE como estimado ("además, aparte del total, ..."), sin sumarlo, y aclara que el Lic. Rubén lo revisa en la asesoría.'];
+    }
+    $anterior = ia_ultimo_texto_bot($mensajes);
+    if (mb_strlen($texto) > 150 && mb_strlen($anterior) > 150) {
+        similar_text(mb_strtolower($texto), mb_strtolower($anterior), $pct);
+        if ($pct >= 80) {
+            return ['clave' => 'repite_mensaje', 'instruccion' => 'estás mandando casi el mismo mensaje que el anterior. No repitas: contesta en 1-3 líneas a lo último que dijo la persona. Si te dijo que no tiene dinero, pregúntale UNA vez qué día lo tendría (y si te lo dice, llama programar_recordatorio_pago), sin repetir el monto ni la presión.'];
+        }
+    }
+    return null;
+}
+
 /** (6-dic-2026) true si el cliente pregunta el precio de lo que le ofrecen o cómo se paga. */
 function ia_cliente_pregunta_precio(string $t): bool
 {
@@ -5647,6 +5804,7 @@ function ia_cliente_dijo_que_no(array $mensajes): bool
 {
     $t = ia_textos_del_cliente($mensajes);
     $ult = $t ? end($t) : '';
+    if (function_exists('whatsapp_texto_pide_no_escribir') && whatsapp_texto_pide_no_escribir($ult)) return true;
     if (preg_match('/no\s+(me\s+)?interesa|no,?\s+gracias|ya\s+no\s+(lo\s+)?(necesito|ocupo|quiero)|ya\s+(lo\s+)?resolv|ya\s+tengo\s+abogad|no\s+quiero|no\s+voy\s+a\s+(contratar|pagar)/iu', $ult)) return true;
     // (2-dic-2026, revisión 2093/2097, decisión del Lic.: respetar el "no") Otras formas claras de decir que no,
     // sin confundirlas con "por el momento no tengo dinero" (eso es otra regla: preguntar qué día lo tendrá).
@@ -9002,6 +9160,10 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Salarios caídos con interés: después de 12 meses, interés SIMPLE del 2% mensual sobre 15 meses de salario por cada mes (criterio del despacho, calcular_salarios_caidos). No es interés capitalizado; si la cifra sigue esa cuenta, no la marques.\n"
         . "- Citar el Art. 51 fracc. II (falta de probidad del patrón) para no darlo de alta en el IMSS: es criterio del despacho (6-dic-2026). Tampoco marques el plazo: mientras siga sin alta los 30 días no corren (tracto sucesivo); si ya lo dieron de alta, corren desde el alta.\n"
         . "- Que el plazo para rescindir siga vigente cuando la falta de pago o el hecho fue hace menos de 30 días: cuenta los días antes de marcarlo.\n"
+        // (7-dic-2026, criterios del Lic. tras la revisión del 5 y 6-dic)
+        . "- Encuadrar en el Art. 51 fracc. V que le dejaron de pagar una parte del salario (el sábado, un día, un bono fijo): es criterio del despacho (7-dic-2026).\n"
+        . "- Decir que el plazo de 30 días se reanuda con cada descuento indebido que se repite (fondo de ahorro, descuentos no autorizados): es criterio del despacho; cuenta desde el último descuento.\n"
+        . "- Tratar como malos tratos (Art. 51 fracc. II) los gritos, humillaciones o presión con malos modos de un jefe o supervisor: es criterio del despacho; sí marca si no preguntó quién lo hizo cuando no está claro que fue el patrón o un representante.\n"
         . "- Una fecha que el cliente escribió completa (ej. \"4 de enero de 2027\" en diciembre de 2026 es el mes que entra): no supongas que se equivocó de año.\n"
         . "Si al analizar algo concluyes que en realidad no es error, NO lo incluyas en hallazgos.\n\n"
         . "VENTAS PERDIDAS (la prioridad del despacho es vender la asesoría de $499; márcalas con \"tipo\":\"venta\"). Marca SOLO si en esta conversación se perdió una venta por algo que hizo o dejó de hacer el BOT:\n"

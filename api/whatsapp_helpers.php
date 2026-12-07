@@ -220,6 +220,42 @@ function whatsapp_texto_parece_despedida(string $texto): bool
     ) === 1;
 }
 
+/**
+ * (7-dic-2026, revisión 2785, decisión del Lic.: "si alguien dice no me escribas que ya no se le moleste")
+ * true si la persona pide que ya no le escriban / dejen de mandarle mensajes.
+ */
+function whatsapp_texto_pide_no_escribir(string $texto): bool
+{
+    $t = mb_strtolower($texto);
+    return preg_match(
+        '/(ya\s+)?(dej[aeé]n?|dejar)\s+de\s+(mandar|enviar|escribir)(me|nos)?(\s+(me|nos))?(\s+(m[aá]s\s+)?(mensajes?|whats?(app)?|nada))?'
+        . '|(ya\s+)?no\s+(me|nos)\s+(vuelv[ae][sn]?\s+a\s+escribir|escrib(as|an|a)\b|mand[ea]n?\s+(m[aá]s\s+)?(mensaje|nada|whats)|envi[eé]n?\s+(m[aá]s\s+)?mensaje|est[eé]n?\s+(escribiendo|mandando|molestando)|molest(es|en|e)\b)'
+        . '|(ya\s+)?no\s+quiero\s+(que\s+me\s+(escrib|manden|env[ií]en|molest)|(recibir\s+)?(m[aá]s\s+)?mensajes)'
+        . '|(b[oó]rr[ea]n?|qu[ií]t[ea]n?)(me)?\s+de\s+(su|la|tu)s?\s+(lista|base)'
+        . '|stop\b|basta\s+de\s+mensajes/u',
+        $t
+    ) === 1;
+}
+
+/**
+ * (7-dic-2026) true si el ÚLTIMO mensaje que nos mandó la persona pide que ya no le escribamos.
+ * Lo usan los crons de mensajes automáticos para no molestarla. Si después vuelve a escribir
+ * por su cuenta, su último mensaje ya es otro y todo sigue normal.
+ */
+function whatsapp_pidio_no_escribir(PDO $pdo, string $telefono): bool
+{
+    try {
+        $st = $pdo->prepare("SELECT texto FROM whatsapp_conversaciones
+                             WHERE telefono = :t AND direccion = 'entrante'
+                             ORDER BY id DESC LIMIT 1");
+        $st->execute([':t' => $telefono]);
+        $ult = $st->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
+    }
+    return is_string($ult) && whatsapp_texto_pide_no_escribir($ult);
+}
+
 function whatsapp_enviar(string $telefono, string $texto): bool
 {
     $credentialsFile = __DIR__ . '/whatsapp_credentials.php';

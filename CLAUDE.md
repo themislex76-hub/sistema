@@ -35,7 +35,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
   `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. Siguiente libre: 087.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (472 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (512 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -414,6 +414,16 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Punto débil: apartaron 100 y pagaron 24 (oct: 3-4 de cada 10 que apartan). **9-dic (OK del Lic. "si dale"):** revisar uno por uno a los
   que apartaron y no pagaron y proponer arreglos; también errores por día y etiquetas del 6-dic. Recordatorio programado en la sesión del 6-dic
   (9-dic 10:00, trig_014rwL71wxP8mVv9NV33igLv); el Lic. borró ese chat, así que puede no llegar: hacer esta revisión el 9-dic en el chat que esté abierto.
+- **Revisión del bot del 5 y 6-dic (7-dic, OK del Lic. "si arregla del 1 al 8"):** (1) "ya no me escribas / deja de mandarme mensajes"
+  (`whatsapp_texto_pide_no_escribir()`): mensaje fijo `IA_TEXTO_NO_ESCRIBIR` sin IA ni horarios (log `[no_escribir]`) y los crons automáticos
+  (seguimiento calculadora/plantilla, cursos, pago pendiente, rescate, recordatorios) se saltan a quien tenga eso como ÚLTIMO mensaje
+  (`whatsapp_pidio_no_escribir()`); si vuelve a escribir, todo normal (decisión del Lic.: "que ya no se le moleste"). (2-4) `ia_candado_conversacion_7dic()`:
+  `[plazo_post_constancia]` ("30 días tras la constancia"), `[total_omitido]`, `[total_sumado_a_mano]`, `[repite_mensaje]`. (8) `calcular_horas_extra`
+  acepta `horario_por_dia` y PHP suma (`horas_extra_sumar_horario()`; caso 2718: 42 h, no 53). Prompt (2 versiones, "Reglas del 7-dic"): pena del
+  convenio >= salario diario (684-E final), preguntar QUIÉN hizo el acoso, renuncia el mismo día. **Criterios del Lic. (7-dic):** A) dejar de pagar
+  una parte del salario (sábado, bono fijo) = Art. 51 fracc. V; B) descuentos indebidos repetidos: el plazo de 30 días se reanuda con cada uno;
+  C) gritos/humillaciones de jefe o supervisor = malos tratos 51-II (aunque diga "yo decidí irme"). Pruebas 512/512. Revisar ~9-dic esas etiquetas.
+  SQL dado para marcar atendidas las revisiones del 2 al 4-dic.
 - **Revisión del bot del 2 al 4-dic (6-dic, OK del Lic. "arreglos del 1 al 9 ok"):** de ~95 conversaciones, ~35 ya estaban arregladas,
   ~30 falsas alarmas, ~20 errores reales. Hecho: (1) aviso del límite de 30 mensajes = `WHATSAPP_AVISO_LIMITE` (whatsapp_procesar.php):
   ofrece la asesoría $499 y "contéstame HORARIOS" (sin "Por hoy ya platicamos bastante": el Lic. dice que suena grosero; el viejo prometía

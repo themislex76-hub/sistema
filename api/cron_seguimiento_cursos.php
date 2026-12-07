@@ -146,6 +146,10 @@ foreach ($prospectos as $p) {
     // por Meta para este caso, así que si está fuera de ventana se avisa a
     // un humano para que lo contacte él mismo en vez de perder el lead sin
     // que nadie se entere.
+    // (7-dic-2026, decisión del Lic.) Pidió que ya no le escribamos.
+    if (whatsapp_pidio_no_escribir($pdo, $p['telefono'])) {
+        continue;
+    }
     if (!whatsapp_dentro_ventana_24h($pdo, $p['telefono'])) {
         $sinVentana++;
         push_notificar_prospecto(

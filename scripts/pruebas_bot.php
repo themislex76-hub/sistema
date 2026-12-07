@@ -1024,5 +1024,42 @@ $insA = amparo_instancias_decodificar($pdoA->query('SELECT amparo_instancias FRO
 caso('amparo: "agregar" lo suma como renglón nuevo', $rA['aplicado'] && count($insA) === 3 && $insA[2]['expediente'] === '555/2026', json_encode($rA));
 caso('amparo: queda en Actividad de la IA', (int)$pdoA->query("SELECT COUNT(*) FROM expediente_historial WHERE campo LIKE 'amparo_ia%'")->fetchColumn() >= 3);
 
+// (7-dic-2026, revisión del 5 y 6-dic, OK del Lic. "si arregla del 1 al 8")
+caso('7-dic: "ya dejé de mandar me mensaje" = pide no escribir', whatsapp_texto_pide_no_escribir('Gracias ya le dije gracias muchas gracias y le dije gracias por favor ya dejé de mandar me mensaje'));
+caso('7-dic: "ya no me escribas" = pide no escribir', whatsapp_texto_pide_no_escribir('ya no me escribas por favor'));
+caso('7-dic: "no me vuelvas a escribir" = pide no escribir', whatsapp_texto_pide_no_escribir('no me vuelvas a escribir'));
+caso('7-dic: "ya no me escribió el patrón" NO es pedir no escribir', !whatsapp_texto_pide_no_escribir('ya no me escribió el patrón'));
+caso('7-dic: "no me molesta esperar" NO es pedir no escribir', !whatsapp_texto_pide_no_escribir('no me molesta esperar al lunes'));
+caso('7-dic: "no me pagan el sábado" NO es pedir no escribir', !whatsapp_texto_pide_no_escribir('no me pagan el sábado'));
+caso('7-dic: pedir no escribir cuenta como "no"', ia_cliente_dijo_que_no([$u('ya deja de mandarme mensajes')]));
+$r7 = ia_responder_whatsapp(new PDO('sqlite::memory:'), [$u('ya no me escriban, gracias')], '5210000000000');
+caso('7-dic: "ya no me escriban" -> mensaje fijo sin IA ni horarios', $r7['texto'] === IA_TEXTO_NO_ESCRIBIR && !preg_match('/horario|\$/u', $r7['texto']));
+$pdo7 = new PDO('sqlite::memory:');
+$pdo7->exec("CREATE TABLE whatsapp_conversaciones (id INTEGER PRIMARY KEY AUTOINCREMENT, telefono TEXT, direccion TEXT, texto TEXT)");
+$pdo7->exec("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto) VALUES ('1','entrante','me corrieron'),('1','entrante','ya no me escribas'),('1','saliente','Claro'),('2','entrante','ya no me escribas'),('2','entrante','oye siempre sí quiero la asesoría')");
+caso('7-dic: crons: su último mensaje pide no escribir -> no se le manda nada', whatsapp_pidio_no_escribir($pdo7, '1'));
+caso('7-dic: crons: si después volvió a escribir, todo normal', !whatsapp_pidio_no_escribir($pdo7, '2'));
+$c7 = fn(array $m, string $tx, bool $plazo = false, ?array $calc = null) => ia_candado_conversacion_7dic($m, $tx, $plazo, $calc)['clave'] ?? null;
+caso('7-dic: "30 días naturales" para demandar tras la constancia: plazo_post_constancia', $c7([$u('me citaron a conciliación')], 'Si no hay acuerdo te dan la constancia y tendrás 30 días naturales a partir de esa fecha para presentar tu demanda ante el Tribunal.') === 'plazo_post_constancia');
+caso('7-dic: mismo texto pero con calcular_plazo_demanda: pasa', $c7([$u('x')], 'Al recibir la constancia te quedarán 30 días para presentar tu demanda.', true) === null);
+caso('7-dic: 30 días del Art. 52 para rescindir: pasa', $c7([$u('x')], 'Para separarte con rescisión tienes 30 días (Art. 52); después de la conciliación se ve la demanda.') === null);
+caso('7-dic: calculadora corrió y no dio el total: total_omitido', $c7([$u('x')], 'Ya casi: dime lo de las vacaciones de 2024 y te doy el desglose completo de ambas etapas.', false, ['total_estimado' => 42600.64, 'total_finiquito' => 3702.80]) === 'total_omitido');
+caso('7-dic: calculadora corrió y dio el total: pasa', $c7([$u('x')], "Aguinaldo: \$4,000.00\nTotal estimado: \$42,600.64\n¿Te paso horarios?", false, ['total_estimado' => 42600.64]) === null);
+caso('7-dic: sumó a mano al total: total_sumado_a_mano', $c7([$u('no me pagaron 3 días de paternidad')], 'Eso sería aproximadamente $1,713.33 adicionales (3 días) que también se sumarían a tu reclamo, quedando un total estimado de $100,480.55.') === 'total_sumado_a_mano');
+caso('7-dic: concepto extra dado aparte: pasa', $c7([$u('x')], 'Además, aparte del total, los 3 días de paternidad serían unos $1,804.86; eso lo revisa el Lic. Rubén.') === null);
+$largo = 'Entiendo tu situación, y justo por eso es importante que no dejes pasar el tiempo: tienes casi $99,000 en juego y el plazo corre. Si logras conseguir el pago de la asesoría antes del día 9, avísame qué día y te aparto.';
+caso('7-dic: repite casi el mismo mensaje largo: repite_mensaje', $c7([$u('no tengo dinero'), ['role' => 'assistant', 'content' => $largo], $u('de verdad no tengo')], str_replace('$99,000', '$100,500', $largo)) === 'repite_mensaje');
+$h7 = horas_extra_sumar_horario([['dia' => 'lunes', 'entrada' => '08:00', 'salida' => '16:00'], ['dia' => 'miércoles', 'entrada' => '16:00', 'salida' => '02:00', 'comida_horas' => 1], ['dia' => 'jueves', 'entrada' => '08:00', 'salida' => '16:00'], ['dia' => 'sábado', 'entrada' => '16:00', 'salida' => '02:00', 'comida_horas' => 1], ['dia' => 'domingo', 'entrada' => '08:00', 'salida' => '16:00']]);
+caso('7-dic: horas extra: el sistema suma el horario por día (caso 2718: 42 h, no 53)', ($h7['horas_semana'] ?? 0) == 42 && count($h7['desglose']) === 5, json_encode($h7));
+caso('7-dic: horas extra: horario con hora mal escrita no se acepta', horas_extra_sumar_horario([['entrada' => '8am', 'salida' => '16:00']]) === null);
+$p7 = preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT);
+caso('7-dic: prompt: dejar de pagar una parte = Art. 51 fracc. V', str_contains($p7, 'Art. 51 fracc. V (no la fracc. IV'));
+caso('7-dic: prompt: descuentos repetidos reanudan los 30 días', str_contains($p7, 'se reanuda cada vez que vuelven a descontarle'));
+caso('7-dic: prompt: gritos de jefe = malos tratos 51-II', str_contains($p7, 'son malos tratos del patrón o sus representantes, Art. 51 fracc. II'));
+caso('7-dic: prompt: preguntar quién lo hizo', str_contains($p7, 'ANTES de calcular rescisión pregunta QUIÉN lo hizo'));
+caso('7-dic: prompt: pena del convenio vs salario diario (684-E)', str_contains($p7, 'no puede ser menor a su salario diario (Art. 684-E'));
+caso('7-dic: prompt: renuncia el mismo día', str_contains($p7, 'que la entregue o la mande ESE MISMO DÍA'));
+caso('7-dic: las 2 versiones del prompt traen las reglas del 7-dic', substr_count(IA_SYSTEM_PROMPT_ANTERIOR . IA_SYSTEM_PROMPT_COMPACTO, 'Reglas del 7-dic-2026') === 2);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
