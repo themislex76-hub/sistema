@@ -7103,7 +7103,7 @@ function ia_generar_resumen_expediente(array $expediente, array $etapas = [], ar
         // usan IA_MODELO_RESUMEN_EXPEDIENTE (Haiku) no se tocan -- siguen
         // siendo tareas más simples.
         'model' => IA_MODELO_ANALIZAR_ACUERDO,
-        'max_tokens' => 400,
+        'max_tokens' => 900, // 7-dic-2026: con 400 la "Próxima acción" salía cortada (caso 427/2024)
         'thinking' => ['type' => 'disabled'],
         'system' => 'Eres el asistente jurídico interno de un despacho de derecho laboral en México. Te doy '
             . 'los datos estructurados de un expediente y tu tarea tiene dos partes.'
