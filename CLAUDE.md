@@ -364,6 +364,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   (Decimotercer Colegiado del Trabajo) y la siguiente corrida bajó acuerdos y promociones del 929/2025 en colegiados. 427/2024 (Lesly, corregido
   a mano sin "-I"): 46 acuerdos + 29 promociones (84 archivos), 0 fallas. Pendiente: ver el 950/2025, la cita de `amparo_ia` (¿2 amparos reales?)
   y la contrarréplica 23-ene-2025 (¿fecha de notificación?).
+- **Contexto de acuerdos para la IA (7-dic, OK del Lic., caso 427/2024 Lesly):** informe ejecutivo, auditoría y supervisor tomaban "los 12
+  más recientes" por hora de DESCARGA -> tras bajar de golpe juicio + amparo 417/2025, el informe solo vio el amparo viejo. Ahora
+  `expediente_contexto_acuerdos_ia()` (expediente_helpers.php): orden por FECHA DEL ACUERDO, últimos 10 del juicio + 5 de cada amparo
+  (supervisor 6/3). Zip: expediente_helpers, expediente_resumen_ejecutivo, cron_auditoria_expediente_ia, cron_generar_preguntas_supervisor. POR SUBIR.
 - **Asignación de socios (6-dic, decisión del Lic.):** el socio que crea un expediente queda asignado (ya era así); el ADMINISTRADOR
   debe elegir socio al crear ("+ Nuevo" con ventanita `elegirSocioParaNuevo()`, "Nuevo con IA" con select; servidor `expediente_validar_socio()`).
   "Socio asignado" solo lo cambia un administrador; "Segundo socio" el administrador o el socio asignado (candado en `expedientes_update_interno.php`
