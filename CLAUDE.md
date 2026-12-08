@@ -35,7 +35,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
   `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. Siguiente libre: 087.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (512 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (522 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -355,6 +355,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Ventas dic (8-dic):** 1-7 dic $21,192 (mejor arranque; oct $62,371 fue el mejor mes, nov $42,083); proyección dic $65-100K.
+  Pagan/apartan 22% (lo más bajo); apartados para 2+ días después: 69 de 135 y pagan 12% (vs ~30%). Propuesto A) ofrecer hoy/mañana
+  primero y B) más tiempo para pagar si la cita es lejana: **el Lic. dijo "por ahora no"**. No insistir tras "yo aviso" (caso
+  5212212580028, "ya empieza a ser incómodo"): `ia_cliente_pospone()` ampliada + `ia_cliente_avisa_sin_fecha()` en los candados
+  `sin_dinero_sin_fecha` y `despedida_sin_horarios` + regla en los 2 prompts. Zip `api/ia_helpers.php` ENTREGADO 8-dic, ¿SUBIDO?
 - **Prueba 344/2024 (id 126, Denys Martínez vs SEPOMEX, 6-dic):** tenía 0 avisos/acuerdos. Corrida a mano: la cuenta Mariana Centeno (Mcentenoj)
   SÍ lo ve; registra avisos (sin PDF) pero el visor del PJF da ERR_TOO_MANY_REDIRECTS (también a mano al Lic. = falla del portal; no tocar código).
   2a corrida (Lic. ya sin sesión abierta en el portal): PDFs 1-4 recuperados y avisos 1-7 OK -> probable causa = misma cuenta abierta a mano y por el robot a la vez. Regla: no usar la cuenta en el portal mientras corre el robot.

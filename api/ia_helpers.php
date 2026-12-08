@@ -1749,6 +1749,9 @@ mejor que mencionarla en cada respuesta.
   guardas el lugar mientras haya, y si dijo un día, llama
   programar_recordatorio_pago. Solo vuelve a dar horarios si los pide o si
   menciona otro día.
+  (8-dic-2026) Si ya le preguntaste qué día tendrá el dinero y contesta que no sabe, que está buscando trabajo o que él
+  avisa ("yo me comunico", "prefiero avisar"), NO vuelvas a preguntar ni a ofrecer horarios: contesta en UNA línea
+  cálida (ej. "Claro, aquí estoy cuando tengas el día") y nada más.
 - REGLA DURA de respetar el NO (revisión del 1-dic-2026, decisión del Lic.):
   si la persona dice que no quiere la asesoría ("por el momento no", "no
   mucha gracias", "con lo que me dijiste fue suficiente", "me pongo en
@@ -3132,6 +3135,9 @@ conversación, con seguridad y natural, nunca repetida (insistir se siente pesad
 - REGLA DURA para NO repetir horarios: si ya le diste la lista y contesta "yo le aviso", "seguimos en contacto", "te
   confirmo la hora", NO reenvíes la lista. Contesta en una línea que le guardas el lugar mientras haya y, si dijo un
   día, llama programar_recordatorio_pago. Solo repite horarios si los pide o menciona otro día.
+  (8-dic-2026) Si ya le preguntaste qué día tendrá el dinero y contesta que no sabe, que está buscando trabajo o que él
+  avisa ("yo me comunico", "prefiero avisar"), NO vuelvas a preguntar ni a ofrecer horarios: contesta en UNA línea
+  cálida (ej. "Claro, aquí estoy cuando tengas el día") y nada más.
 - REGLA DURA de respetar el NO ("por el momento no", "no mucha gracias", "con lo que me dijiste fue suficiente", "me
   pongo en contacto después", "lo consulto con mi familia"): NO mandes horarios. Si ya le diste un cálculo y no ha
   comprado el documento membretado, ofrécele ahí el documento de $49 como opción más barata (ver la REGLA DURA del
@@ -4151,7 +4157,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 && ($usoCalculoLiquidacion || $tieneCalculoPrevio || ia_conversacion_es_caso_real($mensajes))
                 && !ia_cliente_dijo_que_no($mensajes)
                 && !ia_telefono_tiene_cita_vigente($pdo, $telefono)
-                && !(ia_cliente_pospone((string)(array_slice(ia_textos_del_cliente($mensajes), -1)[0] ?? '')) && ia_texto_ofrece_horas(ia_ultimo_texto_bot($mensajes)))) {
+                && !(ia_cliente_pospone((string)(array_slice(ia_textos_del_cliente($mensajes), -1)[0] ?? '')) && ia_texto_ofrece_horas(ia_ultimo_texto_bot($mensajes)))
+                && !ia_cliente_avisa_sin_fecha($mensajes)) {
                 $yaInsistioCierreVenta = true;
                 file_put_contents(__DIR__ . '/ia_debug.log', date('c')
                     . " | [despedida_sin_horarios] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
@@ -4173,7 +4180,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 if (ia_cliente_dijo_sin_dinero($ultimoCliente)
                     && !array_intersect($herramientasTurno, ['programar_recordatorio_pago', 'ofrecer_horarios_asesoria', 'confirmar_horario_asesoria'])
                     && !ia_texto_pregunta_cuando_tendra($textoRonda)
-                    && !ia_cliente_dijo_que_no($mensajes)) {
+                    && !ia_cliente_dijo_que_no($mensajes)
+                    && !ia_cliente_avisa_sin_fecha($mensajes)) {
                     $claveVenta2 = 'sin_dinero_sin_fecha';
                     $instruccionVenta2 = 'la persona dijo que hoy no tiene el dinero y no le preguntaste qué día lo tendrá ni le ofreciste horarios de ese día. Si ya dijo el día, llama programar_recordatorio_pago con esa fecha y ofrécele horarios de ese día con ofrecer_horarios_asesoria (fecha_preferida); si no lo dijo, pregúntale en este mensaje qué día le pagan o tendrá el dinero. Nunca lo dejes en "cuando consigas me dices".';
                 } elseif (ia_cliente_pagara_otro_dia($ultimoCliente)
@@ -5306,7 +5314,34 @@ function ia_cliente_pospone(string $texto): bool
     return preg_match('/\b(yo\s+)?(le|te)\s+aviso\b|\bseguimos\s+en\s+contacto|\b(le|te)\s+confirmo\b|\bd[eé]jame\s+(checar|ver|revisar|pensarlo)|\blo\s+(pienso|checo|reviso)\b'
         // (2-dic-2026, revisión 2061/2064)
         . '|\bme\s+pongo\s+en\s+contacto|\b(despu[eé]s|luego|m[aá]s\s+tarde)\s+(le|te)\s+(escribo|contacto|marco)|\b(le|te)\s+(escribo|contacto|marco)\s+(despu[eé]s|luego|m[aá]s\s+tarde)'
-        . '|\b(lo\s+)?(tengo\s+que|tendr[ií]a\s+que)\s+(consultar|platicar|hablar)|\blo\s+(consulto|platico|hablo)\s+con\s+mi/iu', $texto) === 1;
+        . '|\b(lo\s+)?(tengo\s+que|tendr[ií]a\s+que)\s+(consultar|platicar|hablar)|\blo\s+(consulto|platico|hablo)\s+con\s+mi'
+        // (8-dic-2026, caso 5212212580028: "Prefiero avisar el día exacto", "yo me comunico cuando tenga el dinero")
+        . '|\b(prefiero|mejor)\s+(yo\s+)?(le\s+|te\s+)?avis(o|ar)\b'
+        . '|\b(yo\s+)?me\s+comunico\s+(con\s+(usted|ustedes|ti)\s+)?(cuando|despu[eé]s|luego|m[aá]s\s+tarde|en\s+cuanto|en\s+otro\s+momento)'
+        . '|\byo\s+me\s+comunico\s*[.!]*\s*$'
+        . '|\b(yo\s+)?(le|te)\s+(escribo|marco|hablo|busco|aviso)\s+(cuando|en\s+cuanto)/iu', $texto) === 1;
+}
+
+/**
+ * (8-dic-2026, caso 5212212580028, OK del Lic.) true si el bot YA le preguntó qué día tendrá el dinero / le pagan.
+ * Solo preguntas de dinero/pago: "¿cuándo te despidieron?" no cuenta.
+ */
+function ia_bot_ya_pregunto_dia_dinero(string $textoBot): bool
+{
+    return preg_match('/(qu[eé]\s+d[ií]a|cu[aá]ndo)[^?]{0,60}(dinero|pag[ae]n|pagar[ií]as|cobr|quincena|tendr[ií]as|depositan|lo\s+tengas|lo\s+consigas)[^?]{0,40}\?/iu', $textoBot) === 1;
+}
+
+/**
+ * (8-dic-2026, caso 5212212580028: "ya empieza a ser incómodo", OK del Lic.) true si la persona dice que ELLA avisa
+ * o que no tiene el dinero, sin dar fecha, y el bot YA le preguntó qué día lo tendrá. Entonces no se insiste: ni la
+ * regla de "no tengo dinero" ni la de "no te despidas sin horarios" lo obligan a volver a preguntar u ofrecer.
+ */
+function ia_cliente_avisa_sin_fecha(array $mensajes): bool
+{
+    $ult = (string)(array_slice(ia_textos_del_cliente($mensajes), -1)[0] ?? '');
+    if ($ult === '' || ia_cliente_pagara_otro_dia($ult)) return false;
+    if (!ia_cliente_pospone($ult) && !ia_cliente_dijo_sin_dinero($ult)) return false;
+    return ia_bot_ya_pregunto_dia_dinero(ia_textos_del_bot($mensajes));
 }
 
 /** (revisión 1948) true si el texto da a entender que su cita/horario sigue apartado. */

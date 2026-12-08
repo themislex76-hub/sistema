@@ -836,6 +836,29 @@ caso('"por el momento no tengo dinero" NO es un no', !ia_cliente_dijo_que_no([$u
 caso('"de momento no puedo pagar" NO es un no', !ia_cliente_dijo_que_no([$u('de momento no puedo pagarla')]));
 caso('2061: "me pongo en contacto después" = pospone', ia_cliente_pospone('Ok, me pongo en contacto con usted después'));
 caso('2064: "tendría que consultarlo con mi familia" = pospone', ia_cliente_pospone('De momento no, tendría que consultarlo con mi familia'));
+// (8-dic-2026, caso 5212212580028: "ya empieza a ser incómodo")
+caso('8-dic: "Prefiero avisar el día exacto" = pospone', ia_cliente_pospone('Prefiero avisar el día exacto'));
+caso('8-dic: "yo me comunico cuando tenga el dinero" = pospone', ia_cliente_pospone('😅yo me comunico cuando tenga el dinero'));
+caso('8-dic: "le escribo en cuanto tenga" = pospone', ia_cliente_pospone('ok le escribo en cuanto tenga el dinero'));
+caso('8-dic: "yo me comunico con mi patrón" NO es pospone', !ia_cliente_pospone('yo me comunico con mi patrón por correo'));
+caso('8-dic: "¿qué día tendrías el dinero?" = ya preguntó', ia_bot_ya_pregunto_dia_dinero('Entiendo, no hay problema. ¿Qué día tendrías ya el dinero para apartarte?'));
+caso('8-dic: "¿cuándo te despidieron?" NO es pregunta de dinero', !ia_bot_ya_pregunto_dia_dinero('¿Cuándo te despidieron? ¿Te dieron algo por escrito?'));
+$conv8dic = [
+    ['role' => 'assistant', 'content' => 'La asesoría cuesta $499. ¿Qué día tendrías ya el dinero?'],
+    ['role' => 'user', 'content' => 'Apenas estoy en busca de empleo,'],
+    ['role' => 'assistant', 'content' => 'Tengo estos horarios disponibles: 1. Martes 8 de diciembre a las 12:00'],
+    ['role' => 'user', 'content' => '😅yo me comunico cuando tenga el dinero'],
+];
+caso('8-dic: ya preguntó el día y "yo me comunico" = no insistir', ia_cliente_avisa_sin_fecha($conv8dic));
+caso('8-dic: primer "no tengo dinero" (sin preguntar el día) SÍ pregunta', !ia_cliente_avisa_sin_fecha([
+    ['role' => 'assistant', 'content' => 'La asesoría cuesta $499, ¿te aparto un horario?'],
+    ['role' => 'user', 'content' => 'No tengo dinero en cuanto consiga le digo la cita gracias'],
+]));
+caso('8-dic: "el viernes lo pago" sigue con fecha (no cuenta como avisa)', !ia_cliente_avisa_sin_fecha([
+    ['role' => 'assistant', 'content' => '¿Qué día tendrías el dinero?'],
+    ['role' => 'user', 'content' => 'el viernes lo pago'],
+]));
+caso('8-dic: candados de venta respetan "avisa sin fecha"', substr_count(file_get_contents($base . '/api/ia_helpers.php'), '&& !ia_cliente_avisa_sin_fecha($mensajes)') === 2);
 caso('insiste con horarios tras un no: se frena', (ia_candado_conversacion_2dic([$u('No mucha gracias, fue suficiente')], $horas, [])['clave'] ?? '') === 'insiste_tras_no');
 caso('tras un no, despedirse sin horarios: pasa', ia_candado_conversacion_2dic([$u('por el momento no')], 'Claro, aquí estoy cuando lo necesites. Recuerda no firmar nada sin revisarlo.', []) === null);
 caso('"sí, pásame horarios": pasa', ia_candado_conversacion_2dic([$u('si, pásame los horarios')], $horas, ['ofrecer_horarios_asesoria']) === null);
