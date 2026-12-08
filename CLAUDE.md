@@ -423,7 +423,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   convenio >= salario diario (684-E final), preguntar QUIÉN hizo el acoso, renuncia el mismo día. **Criterios del Lic. (7-dic):** A) dejar de pagar
   una parte del salario (sábado, bono fijo) = Art. 51 fracc. V; B) descuentos indebidos repetidos: el plazo de 30 días se reanuda con cada uno;
   C) gritos/humillaciones de jefe o supervisor = malos tratos 51-II (aunque diga "yo decidí irme"). Pruebas 512/512. Revisar ~9-dic esas etiquetas.
-  SQL dado para marcar atendidas las revisiones del 2 al 4-dic.
+  SQL dado para marcar atendidas las revisiones del 2 al 4-dic (¿corrido?). Zip `revision_bot_7dic.zip` (7 archivos api/) ENTREGADO 7-dic, ¿SUBIDO?
+  Pregunta abierta al Lic.: ¿la reanudación de los 30 días aplica también a faltas de pago repetidas (cada sábado sin pago)? Hoy solo descuentos.
+  Pendiente: SQL de las revisiones media/baja del 5 y 6-dic (dado 7-dic, sin respuesta).
 - **Revisión del bot del 2 al 4-dic (6-dic, OK del Lic. "arreglos del 1 al 9 ok"):** de ~95 conversaciones, ~35 ya estaban arregladas,
   ~30 falsas alarmas, ~20 errores reales. Hecho: (1) aviso del límite de 30 mensajes = `WHATSAPP_AVISO_LIMITE` (whatsapp_procesar.php):
   ofrece la asesoría $499 y "contéstame HORARIOS" (sin "Por hoy ya platicamos bastante": el Lic. dice que suena grosero; el viejo prometía

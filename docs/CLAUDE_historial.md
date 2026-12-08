@@ -5085,3 +5085,8 @@ mensual, domicilio particular, teléfono, email, CURP, número de INE, estado ci
 relatoría del despido, constancia de semanas cotizadas IMSS), aceptando texto, documentos, capturas y fotos. Decisiones:
 sin pantalla de revisión (autónomo); solo llena vacíos; si no coincide, pregunta al abogado; del IMSS guardar NSS, semanas,
 salario registrado, fecha de alta y patrón. Cada documento se lee en su propia llamada para no pasar el tiempo del servidor.
+
+## 7-dic-2026 (rama claude/festive-hypatia-c0hznh)
+- Lesly 427/2024: informe con contexto por fecha del acuerdo, Documentos ordenados por fecha, etapas `amparo_resuelto` y `ejecucion`;
+  relectura de 48 acuerdos -> quedó sola en "Ejecución de sentencia" desde 07-oct-2026. Todo SUBIDO.
+- Revisión del bot 5 y 6-dic: arreglos 1-8 + criterios A/B/C (ver CLAUDE.md sección 9). Zip entregado; falta confirmar que se subió.
