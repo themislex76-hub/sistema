@@ -359,7 +359,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   Pagan/apartan 22% (lo más bajo); apartados para 2+ días después: 69 de 135 y pagan 12% (vs ~30%). Propuesto A) ofrecer hoy/mañana
   primero y B) más tiempo para pagar si la cita es lejana: **el Lic. dijo "por ahora no"**. No insistir tras "yo aviso" (caso
   5212212580028, "ya empieza a ser incómodo"): `ia_cliente_pospone()` ampliada + `ia_cliente_avisa_sin_fecha()` en los candados
-  `sin_dinero_sin_fecha` y `despedida_sin_horarios` + regla en los 2 prompts. Zip `api/ia_helpers.php` ENTREGADO 8-dic, ¿SUBIDO?
+  `sin_dinero_sin_fecha` y `despedida_sin_horarios` + regla en los 2 prompts. Zip `api/ia_helpers.php` SUBIDO 8-dic. Revisar en 2-3 días quejas de insistencia en la revisión diaria.
 - **Prueba 344/2024 (id 126, Denys Martínez vs SEPOMEX, 6-dic):** tenía 0 avisos/acuerdos. Corrida a mano: la cuenta Mariana Centeno (Mcentenoj)
   SÍ lo ve; registra avisos (sin PDF) pero el visor del PJF da ERR_TOO_MANY_REDIRECTS (también a mano al Lic. = falla del portal; no tocar código).
   2a corrida (Lic. ya sin sesión abierta en el portal): PDFs 1-4 recuperados y avisos 1-7 OK -> probable causa = misma cuenta abierta a mano y por el robot a la vez. Regla: no usar la cuenta en el portal mientras corre el robot.
