@@ -355,6 +355,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Control de pagos no reportados por socios (9-dic, EN ESPERA: "déjame pensarlo"):** el riesgo que ve el Lic. está en la CONCILIACIÓN
+  (convenio en el Centro cobrado por fuera, sin rastro en acuerdos del Tribunal). Rechazadas: alertas por acuerdos del Tribunal y preguntarle al
+  cliente por WhatsApp ("no me gusta"). Propuestas pendientes de decidir: A) correo del despacho en cada solicitud + robot que lee citatorios/actas;
+  B) sin acta oficial (convenio/constancia/diferimiento) no se cierra la audiencia, la IA saca si hubo convenio y monto; C) seguimiento por folio de
+  la solicitud; D) comparación por socio (asuntos que "se pierden" en conciliación y monto del convenio vs cálculo de liquidación). Solo admin, en
+  "Ingresos por periodo". Recomendado: D ya, B+C después. NO hacer nada sin OK.
 - **Bot blindado (9-dic, OK del Lic. "dale a las 4", "revisa que no vaya a fallar nada"):** (1) `api/bot_alarma_helpers.php`: push URGENTE a
   admins si el bot truena (shutdown + try/catch en whatsapp_webhook/relay), si la IA no contesta o si WhatsApp rechaza la respuesta (máx. 1 cada
   30 min por tipo; log `api/bot_alarma.log`); (2) `cron_reanudar_horario.php`: alarma si 5+ personas llevan 10 min-3 h sin respuesta (sin contar
