@@ -355,6 +355,21 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Grupo "despido injustificado" (9-dic, SEGUIR 10-dic con el Lic.):** cálculos por persona: oct 661, nov 535, dic 1-9 241 (~27/día);
+  pagan asesoría solo 4-5 de cada 100. El Lic.: "ahí están los clientes potenciales" (juicios). Opciones dadas: A) lista "Posibles juicios"
+  solo admin (despido injustificado + en plazo + CDMX/Edomex zona + monto > ~$50K) para llamarles; B) que el bot ofrezca llevar el caso
+  (cambia la regla de oct "no hay contacto gratis"); o medir primero cuántos cumplen. Pendiente: ¿cómo cobra el juicio? NADA sin OK.
+- **Conciliación en el bot (9-dic, revisadas 20 respuestas reales; propuesta A-H SIN OK aún):** A) "Conciliación y Arbitraje"/"junta" =
+  Centro de Conciliación (el bot nunca dice "junta"; dijo "Tribunal antes llamado juzgado laboral" = falso); B) sin conciliación la fecha
+  límite es para la SOLICITUD, no la demanda; C) contestar primero la pregunta concreta (no hay citas, ¿puedo demandar?); D) renuncia "por
+  ambiente malo" = preguntar qué pasó (51-II); E) riesgo de trabajo: solo prestaciones IMSS se saltan conciliación (685 Ter III), el despido
+  no; F) no contradecir al conciliador (684-E XI); G) lista negra = Art. 133 IX; H) `[veinte_dias_en_despido]` no atrapó "rescisión o despido
+  ... 20 días por año". Revisar 5215611075425 (21:39 sin respuesta tras apartar).
+- **Seguimiento "¿cómo te fue?" (9-dic, idea del Lic., le gustó; hacer DESPUÉS de A-H):** medido 8-nov a 9-dic: 122 dijeron "mañana" +
+  evento (patrón/audiencia/firma/finiquito), 86 en ventana a las 6 pm, 24 regresaron solos, 63 objetivo (~2/día), pagaron 2 de 63.
+  Diseño acordado: IA anota evento+fecha; cron 18:00 del día del evento SOLO dentro de 24 h, no regresó ese día, sin "no"/no escribir/
+  pausado/bloqueado, 1 vez; a quien ya pagó solo pregunta. Texto: "Hola [nombre], ¿cómo te fue hoy en [...]? Si te ofrecieron algo o te
+  pidieron firmar, cuéntame y lo revisamos." Prueba 3 semanas; apagar si <3-4 pagos o calidad Meta baja a rojo (hoy AMARILLO). Migración 087.
 - **Control de pagos no reportados por socios (9-dic, EN ESPERA: "déjame pensarlo"):** el riesgo que ve el Lic. está en la CONCILIACIÓN
   (convenio en el Centro cobrado por fuera, sin rastro en acuerdos del Tribunal). Rechazadas: alertas por acuerdos del Tribunal y preguntarle al
   cliente por WhatsApp ("no me gusta"). Propuestas pendientes de decidir: A) correo del despacho en cada solicitud + robot que lee citatorios/actas;
