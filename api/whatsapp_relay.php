@@ -1,6 +1,14 @@
 <?php
 declare(strict_types=1);
 
+// (9-dic-2026) Alarma si el bot truena: push al Lic. + aviso al cliente (bot_alarma_helpers.php).
+// Se registra ANTES de cargar los demás archivos para atrapar también errores al cargarlos.
+// Si por error este archivo no se sube, el bot sigue contestando igual (solo sin alarma).
+if (is_file(__DIR__ . '/bot_alarma_helpers.php')) {
+    require_once __DIR__ . '/bot_alarma_helpers.php';
+    register_shutdown_function('bot_alarma_revisar_fatal');
+}
+
 // Endpoint público (sin sesión) que recibe los mensajes de WhatsApp desde
 // el puente externo (Cloudflare Worker) en vez de directo de Meta — se usa
 // cuando el hosting bloquea las peticiones POST que Meta manda directo
@@ -99,7 +107,13 @@ foreach ($mensajes as $m) {
     if ($tipo === 'document' && !empty($m['documento']) && is_array($m['documento'])) {
         $msgReconstruido['document'] = $m['documento'];
     }
-    procesar_mensaje_entrante($pdo, $msgReconstruido, $nombrePerfil);
+    $GLOBALS['bot_telefono_en_proceso'] = (string)($msgReconstruido['from'] ?? '');
+    try {
+        procesar_mensaje_entrante($pdo, $msgReconstruido, $nombrePerfil);
+    } catch (\Throwable $ex) {
+        if (function_exists('bot_alarma_excepcion')) bot_alarma_excepcion($ex, (string)($msgReconstruido['from'] ?? ''));
+    }
+    $GLOBALS['bot_telefono_en_proceso'] = '';
 }
 // La respuesta ya se mandó arriba, antes de procesar — no hay nada más
 // que responder aquí, el script solo termina de correr en silencio.

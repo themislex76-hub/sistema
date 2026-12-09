@@ -3886,9 +3886,33 @@ function ia_llamar_claude(array $mensajes, ?string $modelo = null): ?array
         // segundos más.
         CURLOPT_TIMEOUT => 60,
     ]);
-    $raw = curl_exec($ch);
+    // (9-dic-2026) Mientras espera a la IA, mantiene prendido el "escribiendo..." de WhatsApp
+    // (se renueva cada 20 s). Se usa curl_multi para poder renovarlo ENTRE esperas, sin meter
+    // una llamada de curl dentro de otra. Sin conversación en curso no hace nada extra.
+    $mh = curl_multi_init();
+    curl_multi_add_handle($mh, $ch);
+    $resultadoCurl = CURLE_OK;
+    do {
+        $mrc = curl_multi_exec($mh, $corriendo);
+        if ($mrc !== CURLM_OK) break;
+        if ($corriendo && curl_multi_select($mh, 1.0) === -1) {
+            usleep(100000); // algunos sistemas regresan -1 al instante: evita dar vueltas sin parar
+        }
+        if (function_exists('whatsapp_escribiendo_mantener')) {
+            whatsapp_escribiendo_mantener();
+        }
+    } while ($corriendo);
+    while ($info = curl_multi_info_read($mh)) {
+        if ($info['handle'] === $ch) $resultadoCurl = $info['result'];
+    }
+    $raw = curl_multi_getcontent($ch);
     $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlError = curl_error($ch);
+    $curlError = $resultadoCurl !== CURLE_OK ? curl_strerror($resultadoCurl) : curl_error($ch);
+    if ($resultadoCurl !== CURLE_OK || $mrc !== CURLM_OK) {
+        $raw = false;
+    }
+    curl_multi_remove_handle($mh, $ch);
+    curl_multi_close($mh);
     curl_close($ch);
 
     if ($raw === false || $status !== 200) {

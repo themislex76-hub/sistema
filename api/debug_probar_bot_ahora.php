@@ -27,7 +27,8 @@ $telefono = preg_replace('/\D/', '', (string)($_GET['telefono'] ?? ''));
 if ($telefono === '') { echo "Falta ?telefono=52...\n"; exit; }
 echo "Probando contestar a $telefono ...\n";
 try {
-    $r = reintentar_conversacion_fallida(db(), $telefono);
+    // Mismo camino que cron_reanudar_horario.php (contesta lo pendiente; si escribió hace <10 min lo dice).
+    $r = reanudar_conversacion_fuera_horario(db(), $telefono);
     echo "Resultado: " . json_encode($r, JSON_UNESCAPED_UNICODE) . "\n";
 } catch (Throwable $e) {
     echo "\nEXCEPCIÓN: " . get_class($e) . ": " . $e->getMessage() . "\nArchivo: " . $e->getFile() . " línea " . $e->getLine() . "\n";

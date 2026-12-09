@@ -355,6 +355,16 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Bot blindado (9-dic, OK del Lic. "dale a las 4", "revisa que no vaya a fallar nada"):** (1) `api/bot_alarma_helpers.php`: push URGENTE a
+  admins si el bot truena (shutdown + try/catch en whatsapp_webhook/relay), si la IA no contesta o si WhatsApp rechaza la respuesta (máx. 1 cada
+  30 min por tipo; log `api/bot_alarma.log`); (2) `cron_reanudar_horario.php`: alarma si 5+ personas llevan 10 min-3 h sin respuesta (sin contar
+  pausados, bloqueados, "gracias/ok" ni aviso de horario); (3) si truena, al cliente le llega `IA_FALLBACK_TEXTO` y el cron lo vuelve a contestar
+  (antes el fallback contaba como respuesta y nunca se reintentaba); el cron ya no contesta a números bloqueados; (4) `scripts/verificar_zip.php`
+  (dependencias del zip; con `--servidor=` compara con lo que el Lic. pega de `api/debug_version_archivos.php`) -> CORRERLO ANTES DE CADA ZIP.
+  Además: "escribiendo..." se renueva cada 20 s también mientras la IA piensa (curl_multi en `ia_llamar_claude`); el letrero de arriba lo decide la
+  app de WhatsApp. Respuestas >3,900 caracteres se parten en varias burbujas (bot y envío manual de Prospectos; error 100 del 8-dic 15:44).
+  Todo con `function_exists`/`is_file` para que un archivo faltante no tumbe al bot. Probado con simulación completa (MariaDB + Meta/Anthropic
+  falsos): normal, IA lenta, IA caída + reintento, la falla exacta del 8-dic, archivo faltante, respuesta larga, atraso y bloqueado. Zip ENTREGADO 9-dic, ¿SUBIDO?
 - **CAÍDA DEL BOT 8-dic (00:27 a ~21:30, en pleno live; 103 números sin respuesta):** el zip `ia_helpers.php` del 8-dic llevaba los arreglos
   del 7-dic (commit 2c0f3a4) pero `whatsapp_helpers.php` del servidor era del 2-dic -> `whatsapp_texto_pide_no_escribir()` no existía y el
   bot tronaba antes de contestar. Zip URGENTE con los 7 archivos de 2c0f3a4 SUBIDO 8-dic 21:28; el bot volvió a contestar 21:30 (confirmado por el Lic.). Los pendientes de menos de 24 h los contesta solo `cron_reanudar_horario.php` (cada 15 min). 9-dic: revisar `debug_whatsapp_sin_responder.php`. **REGLA: antes de mandar ia_helpers.php,

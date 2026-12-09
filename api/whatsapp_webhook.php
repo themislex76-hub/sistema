@@ -1,6 +1,14 @@
 <?php
 declare(strict_types=1);
 
+// (9-dic-2026) Alarma si el bot truena: push al Lic. + aviso al cliente (bot_alarma_helpers.php).
+// Se registra ANTES de cargar los demás archivos para atrapar también errores al cargarlos.
+// Si por error este archivo no se sube, el bot sigue contestando igual (solo sin alarma).
+if (is_file(__DIR__ . '/bot_alarma_helpers.php')) {
+    require_once __DIR__ . '/bot_alarma_helpers.php';
+    register_shutdown_function('bot_alarma_revisar_fatal');
+}
+
 // Endpoint público (sin sesión) que Meta llama para:
 //  - GET:  verificar el webhook una sola vez, al configurarlo.
 //  - POST: entregar cada mensaje entrante de WhatsApp.
@@ -119,7 +127,13 @@ foreach (($data['entry'] ?? []) as $entry) {
 
         $nombrePerfil = $value['contacts'][0]['profile']['name'] ?? null;
         foreach ($mensajes as $msg) {
-            procesar_mensaje_entrante($pdo, $msg, $nombrePerfil);
+            $GLOBALS['bot_telefono_en_proceso'] = (string)($msg['from'] ?? '');
+            try {
+                procesar_mensaje_entrante($pdo, $msg, $nombrePerfil);
+            } catch (\Throwable $ex) {
+                if (function_exists('bot_alarma_excepcion')) bot_alarma_excepcion($ex, (string)($msg['from'] ?? ''));
+            }
+            $GLOBALS['bot_telefono_en_proceso'] = '';
         }
     }
 }

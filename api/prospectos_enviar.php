@@ -27,13 +27,18 @@ if (!whatsapp_dentro_ventana_24h($pdo, $telefono)) {
     fail('Este número no ha escrito en las últimas 24 horas -- WhatsApp no deja que le escribas tú primero (solo lo sabrías horas después, cuando fallara la entrega en silencio). Pídele que te escriba cualquier cosa para reabrir la conversación, o llámalo directo.', 409);
 }
 
-if (!whatsapp_enviar($telefono, $texto)) {
-    fail('No se pudo enviar el mensaje de WhatsApp. Revisa las credenciales del bot.', 502);
-}
-
+// (9-dic-2026) WhatsApp no acepta más de 4,096 caracteres: un mensaje largo se manda en partes.
+$trozos = (mb_strlen($texto) > 3900 && function_exists('whatsapp_partir_texto_largo')) ? whatsapp_partir_texto_largo($texto, 3900) : [$texto];
 $stmt = $pdo->prepare(
     "INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :texto, 'humano')"
 );
-$stmt->execute([':t' => $telefono, ':texto' => $texto]);
+foreach ($trozos as $i => $trozo) {
+    if (!whatsapp_enviar($telefono, $trozo)) {
+        fail($i === 0
+            ? 'No se pudo enviar el mensaje de WhatsApp. Revisa debug_ver_log_whatsapp.php para ver el motivo.'
+            : 'Solo se mandó una parte del mensaje (' . $i . ' de ' . count($trozos) . '). Revisa debug_ver_log_whatsapp.php.', 502);
+    }
+    $stmt->execute([':t' => $telefono, ':texto' => $trozo]);
+}
 
 respond(['ok' => true]);

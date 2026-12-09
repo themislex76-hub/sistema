@@ -11,6 +11,9 @@ require_once __DIR__ . '/whatsapp_helpers.php';
 require_once __DIR__ . '/ia_helpers.php';
 require_once __DIR__ . '/prospectos_helpers.php';
 require_once __DIR__ . '/push_helpers.php';
+if (is_file(__DIR__ . '/bot_alarma_helpers.php')) {
+    require_once __DIR__ . '/bot_alarma_helpers.php';
+}
 require_once __DIR__ . '/citas_helpers.php';
 require_once __DIR__ . '/soporte_tecnico_helpers.php';
 
@@ -723,8 +726,15 @@ function ia_generar_y_responder(PDO $pdo, string $telefono, string $messageId, ?
     // Indicador nativo de WhatsApp "escribiendo..." mientras se genera la
     // respuesta — y punto de partida para medir cuánto tardó todo el
     // proceso, para el retraso natural de abajo.
+    // (9-dic-2026) whatsapp_escribiendo_iniciar() además deja el indicador "prendido": se renueva
+    // solo cada 20 s MIENTRAS la IA piensa (ia_llamar_claude), no solo en la espera de abajo --
+    // antes se apagaba a los 25 s y la persona creía que nadie le contestaba.
     if ($messageId !== '') {
-        whatsapp_marcar_leido_y_escribiendo($messageId);
+        if (function_exists('whatsapp_escribiendo_iniciar')) {
+            whatsapp_escribiendo_iniciar($messageId);
+        } else {
+            whatsapp_marcar_leido_y_escribiendo($messageId);
+        }
     }
     $tiempoInicio = microtime(true);
 
@@ -742,6 +752,12 @@ function ia_generar_y_responder(PDO $pdo, string $telefono, string $messageId, ?
 
     $resultado = ia_responder_whatsapp($pdo, $mensajesIA, $telefono);
     $respuesta = $resultado['texto'];
+    if ($respuesta === IA_FALLBACK_TEXTO) {
+        // (9-dic-2026) La IA no pudo contestar: el cliente recibe "en un momento te contesto" y
+        // cron_reanudar_horario.php lo reintenta solo; al Lic. le llega la alarma.
+        if (function_exists('bot_alarma')) bot_alarma('ia', '🚨 El bot no pudo pensar la respuesta',
+            "La IA no contestó a $telefono (Anthropic caído o sin saldo). Se reintenta solo cada 15 min.");
+    }
 
     // Ya no hay contacto gratis para nadie (el despacho lo eliminó por
     // completo) -- todo interesado se empuja a la asesoría de pago. Un
@@ -796,7 +812,11 @@ function ia_generar_y_responder(PDO $pdo, string $telefono, string $messageId, ?
         while ($segundosRestantes > 20 && $messageId !== '') {
             usleep(20 * 1_000_000);
             $segundosRestantes -= 20;
-            whatsapp_marcar_leido_y_escribiendo($messageId);
+            if (function_exists('whatsapp_escribiendo_mantener')) {
+                whatsapp_escribiendo_mantener();
+            } else {
+                whatsapp_marcar_leido_y_escribiendo($messageId);
+            }
         }
         if ($segundosRestantes > 0) {
             usleep((int)($segundosRestantes * 1_000_000));
@@ -822,11 +842,16 @@ function ia_generar_y_responder(PDO $pdo, string $telefono, string $messageId, ?
         $stmtRecheck->execute([':t' => $telefono]);
         $masRecienteAhora = $stmtRecheck->fetch();
         if ($masRecienteAhora && (int)$masRecienteAhora['id'] !== $idPropio) {
+            if (function_exists('whatsapp_escribiendo_terminar')) whatsapp_escribiendo_terminar();
             return;
         }
     }
 
-    whatsapp_enviar_respuesta($pdo, $telefono, $respuesta);
+    if (function_exists('whatsapp_escribiendo_terminar')) whatsapp_escribiendo_terminar();
+    if (!whatsapp_enviar_respuesta($pdo, $telefono, $respuesta)) {
+        if (function_exists('bot_alarma')) bot_alarma('envio', '🚨 WhatsApp no dejó mandar una respuesta',
+            "No salió la respuesta a $telefono. Revisa debug_ver_log_whatsapp.php.");
+    }
 }
 
 // Contesta automáticamente, en cuanto abre el horario de atención, la
@@ -848,6 +873,13 @@ function reanudar_conversacion_fuera_horario(PDO $pdo, string $telefono): array
         // sin que nadie lo haya visto todavía — revisar Prospectos (WhatsApp).
         return ['ok' => false, 'motivo' => 'Ya es un prospecto registrado (bot pausado a propósito) — pendiente de seguimiento personal en Prospectos (WhatsApp), no de una respuesta automática.'];
     }
+    // (9-dic-2026) Número bloqueado (numeros_bloquear.php): el flujo normal nunca le contesta;
+    // este reintento tampoco (antes sí podía hacerlo).
+    $stmtBloq = $pdo->prepare('SELECT 1 FROM numeros_bloqueados WHERE telefono = :t');
+    $stmtBloq->execute([':t' => $telefono]);
+    if ($stmtBloq->fetchColumn()) {
+        return ['ok' => false, 'motivo' => 'Número bloqueado: no se le contesta automático.'];
+    }
 
     $stmt = $pdo->prepare('SELECT direccion, texto, creado_en, media_ruta, media_mime FROM whatsapp_conversaciones WHERE telefono = :t ORDER BY id DESC LIMIT 20');
     $stmt->execute([':t' => $telefono]);
@@ -859,7 +891,9 @@ function reanudar_conversacion_fuera_horario(PDO $pdo, string $telefono): array
     // Quita el/los avisos automáticos de "fuera de horario" del final —
     // no son parte real de la conversación, nada más se mandaron mientras
     // estaba cerrado.
-    while ($historial && end($historial)['direccion'] === 'saliente' && in_array(end($historial)['texto'], [WHATSAPP_MENSAJE_FUERA_HORARIO, WHATSAPP_MENSAJE_FUERA_HORARIO_VIEJO], true)) {
+    // (9-dic-2026) También el "Gracias por tu mensaje, en un momento te contesto." (IA_FALLBACK_TEXTO):
+    // sale cuando el bot falló, y aquí se le vuelve a contestar de verdad.
+    while ($historial && end($historial)['direccion'] === 'saliente' && (in_array(end($historial)['texto'], [WHATSAPP_MENSAJE_FUERA_HORARIO, WHATSAPP_MENSAJE_FUERA_HORARIO_VIEJO], true) || strpos((string)end($historial)['texto'], IA_FALLBACK_TEXTO) === 0)) {
         array_pop($historial);
     }
     if (!$historial) {

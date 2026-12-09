@@ -372,6 +372,36 @@ function whatsapp_enviar_plantilla(string $telefono, string $nombrePlantilla, ar
 // falla el envío de una parte, se detiene ahí -- igual que whatsapp_enviar(),
 // la parte que sí se alcanzó a mandar se guarda de todos modos, para no
 // perder rastro de qué llegó de verdad -- y regresa false.
+function whatsapp_partir_texto_largo(string $texto, int $max): array
+{
+    $trozos = [];
+    $actual = '';
+    foreach (preg_split('/\n{2,}/', $texto) as $parrafo) {
+        // Un solo párrafo más largo que el máximo: se corta por renglones y, si hace falta, a la fuerza.
+        while (mb_strlen($parrafo) > $max) {
+            $corte = mb_strrpos(mb_substr($parrafo, 0, $max), "\n");
+            if ($corte === false || $corte < $max / 2) {
+                $corte = mb_strrpos(mb_substr($parrafo, 0, $max), ' ');
+            }
+            if ($corte === false || $corte < $max / 2) {
+                $corte = $max;
+            }
+            if ($actual !== '') { $trozos[] = $actual; $actual = ''; }
+            $trozos[] = rtrim(mb_substr($parrafo, 0, $corte));
+            $parrafo = ltrim(mb_substr($parrafo, $corte));
+        }
+        $candidato = $actual === '' ? $parrafo : $actual . "\n\n" . $parrafo;
+        if (mb_strlen($candidato) > $max) {
+            $trozos[] = $actual;
+            $actual = $parrafo;
+        } else {
+            $actual = $candidato;
+        }
+    }
+    if ($actual !== '') $trozos[] = $actual;
+    return array_values(array_filter($trozos, fn($t) => trim($t) !== ''));
+}
+
 function whatsapp_enviar_respuesta(PDO $pdo, string $telefono, string $texto): bool
 {
     $partes = preg_split('/\n{2,}/', trim($texto));
@@ -388,6 +418,11 @@ function whatsapp_enviar_respuesta(PDO $pdo, string $telefono, string $texto): b
     // mensajes seguidos" -- si en el futuro esto delata que es un bot,
     // revisar este cambio primero.
     $partes = [implode("\n\n", $partes)];
+    // (9-dic-2026) WhatsApp rechaza más de 4,096 caracteres en un mensaje (error 100): la respuesta
+    // NO llegaba. Solo si pasa de 3,900 se parte en varias burbujas, por párrafos.
+    if (mb_strlen($partes[0]) > 3900) {
+        $partes = whatsapp_partir_texto_largo($partes[0], 3900);
+    }
 
     foreach ($partes as $i => $parte) {
         if ($i > 0) {
@@ -461,6 +496,34 @@ function whatsapp_marcar_leido_y_escribiendo(string $messageId): bool
         return false;
     }
     return true;
+}
+
+// (9-dic-2026, pedido del Lic.: que se vea "escribiendo" todo el tiempo) El indicador dura ~25 s.
+// Antes solo se prendía al principio y en la espera final; mientras la IA pensaba (a veces más de
+// 1 minuto en pleno live) se apagaba y la persona creía que nadie le contestaba. Ahora:
+// whatsapp_escribiendo_iniciar() lo prende y lo deja "activo"; whatsapp_escribiendo_mantener() lo
+// renueva cada 20 s (se llama también desde ia_llamar_claude mientras espera a la IA);
+// whatsapp_escribiendo_terminar() lo da por terminado (justo antes de mandar la respuesta).
+// Nota: cómo se ve (puntitos, letrero arriba) lo decide la app de WhatsApp de cada persona.
+function whatsapp_escribiendo_iniciar(string $messageId): void
+{
+    $GLOBALS['wa_escribiendo_msgid'] = $messageId;
+    $GLOBALS['wa_escribiendo_ultimo'] = time();
+    whatsapp_marcar_leido_y_escribiendo($messageId);
+}
+
+function whatsapp_escribiendo_mantener(): void
+{
+    $msgId = (string)($GLOBALS['wa_escribiendo_msgid'] ?? '');
+    if ($msgId === '') return;
+    if (time() - (int)($GLOBALS['wa_escribiendo_ultimo'] ?? 0) < 20) return;
+    $GLOBALS['wa_escribiendo_ultimo'] = time();
+    whatsapp_marcar_leido_y_escribiendo($msgId);
+}
+
+function whatsapp_escribiendo_terminar(): void
+{
+    $GLOBALS['wa_escribiendo_msgid'] = '';
 }
 
 // Descarga un archivo que un cliente MANDÓ por WhatsApp (imagen o

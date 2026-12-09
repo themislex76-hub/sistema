@@ -60,16 +60,58 @@ $stmt = $pdo->prepare(
     "SELECT telefono FROM whatsapp_conversaciones
      GROUP BY telefono
      HAVING MAX(CASE WHEN direccion = 'entrante' THEN id ELSE 0 END) >
-            MAX(CASE WHEN direccion = 'saliente' AND texto <> :texto AND texto <> :texto_viejo THEN id ELSE 0 END)"
+            MAX(CASE WHEN direccion = 'saliente' AND texto <> :texto AND texto <> :texto_viejo AND texto NOT LIKE :fallback THEN id ELSE 0 END)"
 );
-$stmt->execute([':texto' => WHATSAPP_MENSAJE_FUERA_HORARIO, ':texto_viejo' => WHATSAPP_MENSAJE_FUERA_HORARIO_VIEJO]);
+// (9-dic-2026) El "Gracias por tu mensaje, en un momento te contesto." (IA_FALLBACK_TEXTO, sale cuando
+// el bot falló) tampoco cuenta como respuesta real: aquí se le vuelve a contestar solo.
+$stmt->execute([':texto' => WHATSAPP_MENSAJE_FUERA_HORARIO, ':texto_viejo' => WHATSAPP_MENSAJE_FUERA_HORARIO_VIEJO,
+    ':fallback' => IA_FALLBACK_TEXTO . '%']);
 $telefonos = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+// (9-dic-2026, después de la caída del 8-dic) ALARMA DE ATRASO: si 5 o más personas llevan de 10 min
+// a 3 h esperando respuesta (sin contar prospectos pausados ni un simple "gracias/ok"), algo está mal:
+// push urgente a los administradores (máx. una vez cada 30 min, ver bot_alarma_helpers.php).
+$esperando = [];
+if ($telefonos) {
+    $stUlt = $pdo->prepare("SELECT texto, TIMESTAMPDIFF(SECOND, creado_en, NOW()) AS seg FROM whatsapp_conversaciones
+                            WHERE telefono = :t AND direccion = 'entrante' ORDER BY id DESC LIMIT 1");
+    $stPaus = $pdo->prepare('SELECT pausado_bot FROM prospectos WHERE telefono = :t LIMIT 1');
+    $stBloq = $pdo->prepare('SELECT 1 FROM numeros_bloqueados WHERE telefono = :t');
+    $stUltSal = $pdo->prepare("SELECT texto FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'saliente' ORDER BY id DESC LIMIT 1");
+    foreach ($telefonos as $tel) {
+        $stUlt->execute([':t' => $tel]);
+        $u = $stUlt->fetch();
+        if (!$u || (int)$u['seg'] < 600 || (int)$u['seg'] > 3 * 3600) continue;
+        if (function_exists('whatsapp_texto_es_cierre_simple') && whatsapp_texto_es_cierre_simple((string)$u['texto'])) continue;
+        $stPaus->execute([':t' => $tel]);
+        if ((int)$stPaus->fetchColumn() === 1) continue;
+        $stBloq->execute([':t' => $tel]);
+        if ($stBloq->fetchColumn()) continue;
+        // Escribió de 12 a 7 y recibió el aviso de horario: no es falla, se le contesta a las 7.
+        $stUltSal->execute([':t' => $tel]);
+        if (in_array((string)$stUltSal->fetchColumn(), [WHATSAPP_MENSAJE_FUERA_HORARIO, WHATSAPP_MENSAJE_FUERA_HORARIO_VIEJO], true)) continue;
+        $esperando[] = (string)$tel;
+    }
+}
+if (count($esperando) >= 5) {
+    if (function_exists('bot_alarma')) bot_alarma('atraso', '🚨 ' . count($esperando) . ' personas sin respuesta del bot',
+        'Llevan más de 10 min esperando (ej. ' . implode(', ', array_slice($esperando, 0, 3)) . '). '
+        . 'Se están reintentando solas; si sigue, abre debug_whatsapp_sin_responder.php y avísale a Claude.');
+}
+echo count($esperando) . " persona(s) esperando más de 10 min.\n";
 
 $contestados = 0;
 $omitidos = 0;
 
 foreach ($telefonos as $telefono) {
-    $r = reanudar_conversacion_fuera_horario($pdo, (string)$telefono);
+    try {
+        $r = reanudar_conversacion_fuera_horario($pdo, (string)$telefono);
+    } catch (\Throwable $ex) {
+        // (9-dic-2026) Antes una falla aquí detenía todo el cron en el primer número.
+        if (function_exists('bot_alarma')) bot_alarma('fatal', '🚨 El bot NO está contestando',
+            "Falló al reintentar a $telefono: " . mb_strimwidth(get_class($ex) . ': ' . $ex->getMessage(), 0, 220, '…'));
+        $r = ['ok' => false, 'motivo' => 'ERROR: ' . $ex->getMessage()];
+    }
     if ($r['ok']) {
         $contestados++;
         echo "$telefono | CONTESTADO\n";
