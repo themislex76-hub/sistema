@@ -355,6 +355,11 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **CAÍDA DEL BOT 8-dic (00:27 a ~21:30, en pleno live; 103 números sin respuesta):** el zip `ia_helpers.php` del 8-dic llevaba los arreglos
+  del 7-dic (commit 2c0f3a4) pero `whatsapp_helpers.php` del servidor era del 2-dic -> `whatsapp_texto_pide_no_escribir()` no existía y el
+  bot tronaba antes de contestar. Entregado zip URGENTE con los 7 archivos de 2c0f3a4 (¿SUBIDO?). **REGLA: antes de mandar ia_helpers.php,
+  revisar con `debug_whatsapp_sin_responder.php` (fechas de archivos) y `git log` qué archivos que lo acompañan siguen viejos en el servidor.**
+  Diagnóstico rápido de "el bot no contesta": `api/debug_whatsapp_sin_responder.php` (+ `debug_ver_log_whatsapp.php` para rechazos de Meta).
 - **Ventas dic (8-dic):** 1-7 dic $21,192 (mejor arranque; oct $62,371 fue el mejor mes, nov $42,083); proyección dic $65-100K.
   Pagan/apartan 22% (lo más bajo); apartados para 2+ días después: 69 de 135 y pagan 12% (vs ~30%). Propuesto A) ofrecer hoy/mañana
   primero y B) más tiempo para pagar si la cita es lejana: **el Lic. dijo "por ahora no"**. No insistir tras "yo aviso" (caso
