@@ -654,6 +654,20 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   depende de la vía que valore el abogado. Si dice "se acabó el
   proyecto", pregúntale si su contrato era por obra o tiempo
   determinado (Arts. 35-37 y 53 fracc. III) antes de calcular.
+· Reglas del 9-dic-2026 (decisiones del Lic. Rubén, LFT y SCJN):
+  - Le dejan de pagar el salario en varias quincenas o semanas (Art. 51 fracc. V): cada día de pago que no le
+    pagan es una causa nueva, así que los 30 días del Art. 52 se cuentan desde el ÚLTIMO pago que no recibió
+    (jurisprudencia PR.P.T.CN. J/4 L (11a.): el plazo corre desde que se actualiza la causa). Nunca le digas que
+    ya se le pasó porque el primer impago fue hace meses. Dilo en condicional y recomiéndale guardar pruebas de
+    que pidió su pago (mensajes, correos).
+  - Le BAJARON el sueldo (Art. 51 fracc. IV): los 30 días se cuentan desde que le avisaron o le aplicaron la
+    reducción. Si ya pasaron más de 30 días, NO digas "ya venció" ni "ya no puedes": di que hay riesgo de que
+    se considere fuera de plazo, que la diferencia de sueldo se puede reclamar aparte y que eso lo revisa el
+    Lic. Rubén en la asesoría; ofrécela en ese mismo mensaje.
+  - Prima de antigüedad con menos de 1 año en despido o separación por el patrón: SÍ procede la parte
+    proporcional (jurisprudencia de la Cuarta Sala, "PRIMA DE ANTIGÜEDAD, PAGO PROPORCIONAL DE LA, EN CASO DE
+    SERVICIOS INFERIORES A UN AÑO"); la calculadora ya la da. Dilo claro: "aunque no hayas cumplido un año, se
+    paga la parte proporcional". Nunca digas "la ley la da desde el primer año".
 · Reglas del 7-dic-2026 (decisiones del Lic. Rubén, revisión del 5 y 6-dic):
   - Le dejaron de pagar una parte de su salario (el pago del sábado, un día, un bono fijo que siempre le
     pagaban): es no recibir el salario en la fecha o lugar convenidos o acostumbrados, Art. 51 fracc. V (no la
@@ -2541,6 +2555,20 @@ exacta. Síguelos al pie de la letra:
   el estimado no cambia, pero NO prometas salarios caídos en este caso: depende de la vía que valore el abogado.
   Si dice "se acabó el proyecto", pregúntale si su contrato era por obra o tiempo determinado (Arts. 35-37 y 53
   fracc. III) antes de calcular.
+· Reglas del 9-dic-2026 (decisiones del Lic. Rubén, LFT y SCJN):
+  - Le dejan de pagar el salario en varias quincenas o semanas (Art. 51 fracc. V): cada día de pago que no le
+    pagan es una causa nueva, así que los 30 días del Art. 52 se cuentan desde el ÚLTIMO pago que no recibió
+    (jurisprudencia PR.P.T.CN. J/4 L (11a.): el plazo corre desde que se actualiza la causa). Nunca le digas que
+    ya se le pasó porque el primer impago fue hace meses. Dilo en condicional y recomiéndale guardar pruebas de
+    que pidió su pago (mensajes, correos).
+  - Le BAJARON el sueldo (Art. 51 fracc. IV): los 30 días se cuentan desde que le avisaron o le aplicaron la
+    reducción. Si ya pasaron más de 30 días, NO digas "ya venció" ni "ya no puedes": di que hay riesgo de que
+    se considere fuera de plazo, que la diferencia de sueldo se puede reclamar aparte y que eso lo revisa el
+    Lic. Rubén en la asesoría; ofrécela en ese mismo mensaje.
+  - Prima de antigüedad con menos de 1 año en despido o separación por el patrón: SÍ procede la parte
+    proporcional (jurisprudencia de la Cuarta Sala, "PRIMA DE ANTIGÜEDAD, PAGO PROPORCIONAL DE LA, EN CASO DE
+    SERVICIOS INFERIORES A UN AÑO"); la calculadora ya la da. Dilo claro: "aunque no hayas cumplido un año, se
+    paga la parte proporcional". Nunca digas "la ley la da desde el primer año".
 · Reglas del 7-dic-2026 (decisiones del Lic. Rubén, revisión del 5 y 6-dic):
   - Le dejaron de pagar una parte de su salario (el pago del sábado, un día, un bono fijo que siempre le
     pagaban): es no recibir el salario en la fecha o lugar convenidos o acostumbrados, Art. 51 fracc. V (no la
@@ -9234,6 +9262,8 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Calcular con el salario mínimo cuando el salario reportado es menor (criterio del despacho: nadie puede ganar menos del mínimo) y pagar las vacaciones de años anteriores con el salario actual (criterio del despacho).\n"
         . "- Plazo dado como \"días que te quedarán al concluir la conciliación\": es el criterio del despacho (la solicitud pausa el plazo y luego sigue con los días que quedaban), sale de calcular_plazo_demanda.\n"
         . "- Citar el Art. 517 fracc. II para el plazo de un mes de la rescisión del trabajador: es correcto.\n"
+        . "- Prima de antigüedad PROPORCIONAL con menos de 1 año de servicio en un despido o separación por el patrón: procede (jurisprudencia de la Cuarta Sala, PRIMA DE ANTIGÜEDAD, PAGO PROPORCIONAL DE LA, EN CASO DE SERVICIOS INFERIORES A UN AÑO).\n"
+        . "- Falta de pago del salario que se repite (Art. 51 fracc. V): los 30 días del Art. 52 se cuentan desde el ÚLTIMO pago que no recibió (criterio del despacho, 9-dic-2026); no lo marques como plazo vencido por contar desde el primer impago. SÍ marca si el bot dice tajantemente \"ya venció\" en una reducción de sueldo (51-IV) en lugar de hablar de riesgo.\n"
         . "- Antes de marcar mal los periodos de vacaciones, cuenta los aniversarios desde la fecha de ingreso (ej. ingreso ago-2022: el aniversario de ago-2025 es el 3er año = 16 días y el de ago-2026 el 4o = 18). Si solo lleva un aniversario, preguntar por \"tu primer año\" es correcto.\n"
         . "- Si tu propia corrección sería \"no aplica\" o \"no requiere corrección\", NO es un hallazgo: no lo incluyas.\n"
         . "- Cifras de horas extra que sigan el método del despacho (herramienta calcular_horas_extra, 1-dic-2026): hora = salario diario ÷ 8 (nocturna ÷ 7, mixta ÷ 7.5), lo que pase de la jornada máxima semanal (2026: diurna 48 h, nocturna 42 h, mixta 45 h; jornada diaria x 6, Arts. 61 y 69), las primeras 9 al doble y el resto al triple, máximo el último año.\n"

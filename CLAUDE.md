@@ -35,7 +35,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
   `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. Siguiente libre: 087.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (522 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (534 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -355,6 +355,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Revisión del bot del 7 y 8-dic (9-dic, OK del Lic. "si aplicalo"):** candados `[corrige_sin_recalcular]` (corrige salario/dato y no se recalcula),
+  `[llamada_sin_pago]` ("mañana te llama el Lic." sin cita pagada) y `IA_RX_ANUNCIO_EXTRA` ("dame un momento... en mi siguiente mensaje te doy").
+  **Criterios del Lic. (9-dic, LFT + SCJN):** A) falta de pago repetida (51-V): los 30 días del Art. 52 desde el ÚLTIMO pago no recibido
+  (PR.P.T.CN. J/4 L (11a.), reg. 2028751); B) reducción de sueldo (51-IV): desde que se avisó/aplicó; si pasaron 30+ días, hablar de RIESGO, nunca
+  "ya venció" (reg. 2016348); C) prima de antigüedad con menos de 1 año en despido = proporcional (jurisprudencia Cuarta Sala, reg. 818610).
+  Prompt 2 versiones ("Reglas del 9-dic") + revisor. Pruebas 534/534. Zip `api/ia_helpers.php` ENTREGADO 9-dic, ¿SUBIDO? Revisar ~12-dic esas etiquetas.
 - **Revisar con el Lic. (pendiente del 9-dic 10:30):** cuántos de los 25 que apartaron en el live del 8-dic pagaron (anoche 3; SQL de
   citas desde 2026-12-08 20:30), `debug_whatsapp_sin_responder.php` y si llegó alguna alarma 🚨. Sin respuesta aún.
 - **Grupo "despido injustificado" (9-dic, SEGUIR 10-dic con el Lic.):** cálculos por persona: oct 661, nov 535, dic 1-9 241 (~27/día);

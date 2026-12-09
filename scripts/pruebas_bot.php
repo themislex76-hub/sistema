@@ -1084,5 +1084,20 @@ caso('7-dic: prompt: pena del convenio vs salario diario (684-E)', str_contains(
 caso('7-dic: prompt: renuncia el mismo día', str_contains($p7, 'que la entregue o la mande ESE MISMO DÍA'));
 caso('7-dic: las 2 versiones del prompt traen las reglas del 7-dic', substr_count(IA_SYSTEM_PROMPT_ANTERIOR . IA_SYSTEM_PROMPT_COMPACTO, 'Reglas del 7-dic-2026') === 2);
 
+// (9-dic-2026, revisión del 7 y 8-dic, OK del Lic.)
+caso('9-dic: "Dame un momento para correr el cálculo... en mi siguiente mensaje te doy" = anuncia sin hacer', ia_texto_anuncia_sin_hacer('Dame un momento para correr el cálculo exacto con estos datos y en mi siguiente mensaje te doy el desglose completo'));
+caso('9-dic: "Te paso los horarios" NO es anuncio', !ia_texto_anuncia_sin_hacer('Te paso los horarios: lunes 11 am o martes 1 pm.'));
+caso('9-dic: "gano 320 al día... pagan a 40" = corrige dato', ia_cliente_corrige_dato('gano 320 al dia mas la hora extra que me la pagan a 40 pesos'));
+caso('9-dic: "son 250, hay un error" = corrige dato', ia_cliente_corrige_dato('Son 250 pesos diarios, creo que hay un error'));
+caso('9-dic: "Sí, me interesa" NO corrige dato', !ia_cliente_corrige_dato('Sí, me interesa'));
+caso('9-dic: "Mañana a las 2 te llama el Lic." = llamada prometida', ia_texto_promete_llamada_otro_dia('Mañana a las 2:00 pm te llama el Lic. Rubén para revisar todo a detalle.'));
+caso('9-dic: "en cuanto se refleje tu pago... te llama mañana" NO', !ia_texto_promete_llamada_otro_dia('En cuanto se refleje tu pago, el Lic. Rubén te llama mañana a las 2:00 pm.'));
+caso('9-dic: lista de horarios NO es llamada prometida', !ia_texto_promete_llamada_otro_dia('Tengo estos horarios: mañana 11 am o el viernes 1 pm.'));
+$p9 = preg_replace('/\s+/u', ' ', IA_SYSTEM_PROMPT);
+caso('9-dic: prompt: impago repetido cuenta desde el último pago', str_contains($p9, 'desde el ÚLTIMO pago que no recibió'));
+caso('9-dic: prompt: reducción de sueldo = riesgo, no "ya venció"', str_contains($p9, 'hay riesgo de que se considere fuera de plazo'));
+caso('9-dic: prompt: prima proporcional con menos de 1 año', str_contains($p9, 'aunque no hayas cumplido un año, se paga la parte proporcional'));
+caso('9-dic: las 2 versiones del prompt traen las reglas del 9-dic', substr_count(IA_SYSTEM_PROMPT_ANTERIOR . IA_SYSTEM_PROMPT_COMPACTO, 'Reglas del 9-dic-2026') === 2);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
