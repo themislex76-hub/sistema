@@ -355,6 +355,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Revisar con el Lic. (pendiente del 9-dic 10:30):** cuántos de los 25 que apartaron en el live del 8-dic pagaron (anoche 3; SQL de
+  citas desde 2026-12-08 20:30), `debug_whatsapp_sin_responder.php` y si llegó alguna alarma 🚨. Sin respuesta aún.
 - **Grupo "despido injustificado" (9-dic, SEGUIR 10-dic con el Lic.):** cálculos por persona: oct 661, nov 535, dic 1-9 241 (~27/día);
   pagan asesoría solo 4-5 de cada 100. El Lic.: "ahí están los clientes potenciales" (juicios). Opciones dadas: A) lista "Posibles juicios"
   solo admin (despido injustificado + en plazo + CDMX/Edomex zona + monto > ~$50K) para llamarles; B) que el bot ofrezca llevar el caso

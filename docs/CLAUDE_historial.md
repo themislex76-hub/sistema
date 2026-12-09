@@ -5090,3 +5090,21 @@ salario registrado, fecha de alta y patrón. Cada documento se lee en su propia 
 - Lesly 427/2024: informe con contexto por fecha del acuerdo, Documentos ordenados por fecha, etapas `amparo_resuelto` y `ejecucion`;
   relectura de 48 acuerdos -> quedó sola en "Ejecución de sentencia" desde 07-oct-2026. Todo SUBIDO.
 - Revisión del bot 5 y 6-dic: arreglos 1-8 + criterios A/B/C (ver CLAUDE.md sección 9). Zip entregado; falta confirmar que se subió.
+
+## 8 y 9-dic-2026 (rama claude/nice-cerf-av4uwf)
+- Ventas dic: 1-7 dic $21,192 (mejor arranque de 4 meses); proyección dic $65-100K (más probable ~$82K). Por cada 100 que escriben pagan
+  ~3-4 en los 4 meses: lo que mueve la venta es el TRÁFICO (lives). Pagan/apartan 22% (lo más bajo); citas a 2+ días pagan 12% vs ~30%.
+- No insistir tras "yo aviso" (caso 5212212580028): `ia_cliente_pospone()` + `ia_cliente_avisa_sin_fecha()`. SUBIDO 8-dic.
+- CAÍDA DEL BOT 8-dic 00:27-21:30 (ia_helpers.php sin su whatsapp_helpers.php). Arreglo y "bot blindado" (alarmas, fallback que se
+  reintenta, escribiendo durante la IA, mensajes largos partidos, verificar_zip.php). Todo SUBIDO 8-dic; versiones comparadas = iguales.
+- Live 8-dic (20:30): 111 nuevos (38 con el bot caído), 25 apartaron, 3 pagaron esa noche (en 1-10 min), 22 nunca intentaron pagar.
+- Cálculos por despido injustificado: oct 661, nov 535, dic 1-9 241; pagan asesoría 4-5 de cada 100. Ver sección 9 de CLAUDE.md.
+- Revisión de 20 respuestas reales sobre conciliación: hallazgos A-H en sección 9 de CLAUDE.md (sin OK aún).
+- Seguimiento "¿cómo te fue?" medido (63 objetivo en un mes, 2 pagaron); diseño en sección 9 (hacer después de A-H).
+- Control de socios en conciliación: ideas A-D en espera ("déjame pensarlo").
+- Consultas legales del Lic. contestadas en el chat (sin código, verificadas en lft_articulos): prohibir celulares (Arts. 134 II-IV,
+  422-425, 423 X/XI, 47 XI, 132 VI; reglamento depositado ante el CFCRL), retardos (LFT no los regula; sanción solo por reglamento, suspensión
+  máx. 8 días con audiencia; multas prohibidas Art. 107, descuentos Art. 110; "3 retardos = falta" no está en la LFT y 47-X habla de faltas
+  de asistencia), contratación por horas (Art. 83: nunca menos que una jornada diaria; 2 h = mínimo del día $315.04 en 2026; 39-F discontinuo;
+  IMSS obligatorio), CONAMED (no se pudo leer el reglamento vigente; la SCJN en ADR 4865/2015 aplicó 2 años y dijo que la queja interrumpe la
+  prescripción; pendiente: lugar de atención y estado).
