@@ -4030,6 +4030,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $calcTurno = null;
     $yaInsistio3dic = false;
     $yaInsistio4dic = false;
+    $yaInsistio9dic = false;
     // Revisión del 18-nov-2026: tocar si esta respuesta llamó de verdad
     // calcular_plazo_demanda/calcular_plazo_prestaciones o
     // buscar_jurisprudencia -- se usan más abajo para recortar cifras de
@@ -4278,6 +4279,18 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                         . " | [" . $problema4dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
                     $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                     $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema4dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
+            // (9-dic-2026, revisión del 7 y 8-dic, OK del Lic. "la 1, 2, 3 de acuerdo")
+            if (!$yaInsistio9dic && $ronda < $maxRondas - 1) {
+                $problema9dic = ia_candado_conversacion_9dic($pdo, $telefono, $mensajes, $textoRonda, $herramientasTurno);
+                if ($problema9dic !== null) {
+                    $yaInsistio9dic = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [" . $problema9dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema9dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
                     continue;
                 }
             }
@@ -4762,6 +4775,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     if (ia_texto_anuncia_sin_hacer($texto)) {
         $textoAntes = $texto;
         $texto = ia_texto_quitar_oraciones($texto, '/\b(d[eé]jame|perm[ií]teme|voy a|ahorita te|en un momento te)\s+(lo\s+|te\s+lo\s+)?(calcul|confirm|verific|revis|consult|chec|sac)\w*/iu');
+        $texto = ia_texto_quitar_oraciones($texto, IA_RX_ANUNCIO_EXTRA);
         file_put_contents(__DIR__ . '/ia_debug.log', date('c')
             . " | [anuncio_sin_hacer_recortado] tel=$telefono | antes=\"" . $textoAntes . "\" | despues=\"" . $texto . "\"\n", FILE_APPEND);
     }
@@ -5085,12 +5099,17 @@ function ia_texto_ofrece_horas(string $texto): bool
     return count($horas) >= 3;
 }
 
+// (9-dic-2026, caso 2970) "Dame un momento para correr el cálculo exacto con
+// estos datos y en mi siguiente mensaje te doy el desglose completo" no lo
+// atrapaba el patrón de arriba y la clienta nunca vio su cálculo ($99,106).
+const IA_RX_ANUNCIO_EXTRA = '/\b(dame|deme|d[ée]jame)\s+un\s+(momento|minuto|segundo)\b[^.!?\n]{0,60}\b(calcul|correr|corro|revis|confirm|verific|sac|hacer|hago)\w*|\ben\s+(mi|el)\s+(siguiente|pr[óo]ximo)\s+mensaje\s+te\s+(doy|paso|mando|env[íi]o|comparto|digo|confirmo)\b|\b(ahorita|enseguida|en\s+un\s+momento)\s+(te\s+)?(corro|hago|saco|calculo|reviso|paso)\s+(el|la|tu|los|las)\s+(c[áa]lculo|desglose|cifras?|estimado|n[úu]meros?)\b/iu';
+
 function ia_texto_anuncia_sin_hacer(string $texto): bool
 {
     return preg_match(
         '/\b(d[eé]jame|perm[ií]teme|voy a|ahorita te|en un momento te)\s+(lo\s+|te\s+lo\s+)?(calcul|confirm|verific|revis|consult|chec|sac)\w*(?!.{0,40}\babogad)/iu',
         $texto
-    ) === 1;
+    ) === 1 || preg_match(IA_RX_ANUNCIO_EXTRA, $texto) === 1;
 }
 
 // true si en lo que escribió el CLIENTE aparece conciliación, un citatorio,
@@ -5666,6 +5685,54 @@ function ia_candado_conversacion_6dic(array $mensajes, string $texto, array $her
         && preg_match_all('/aguinaldo|vacacion|prima\s+vacacional|prima\s+de\s+antig|indemnizaci/iu', $texto) >= 2
         && !preg_match('/¿[^?]{0,200}(vacacion|municipio|zona|frontera|trabajaba|ciudad|estado)[^?]{0,200}\?/iu', $texto)) {
         return ['clave' => 'conceptos_sin_monto', 'instruccion' => 'la calculadora ya te dio el resultado y enlistaste los conceptos sin ningún monto (o volviste a pedir un dato que ya tenías). Dale el desglose completo con el monto de CADA concepto y el total, tal como los dio la herramienta, y después ofrécele la asesoría.'];
+    }
+    return null;
+}
+
+/** (9-dic-2026, casos 3004 y 3054) true si el cliente corrige o da de nuevo su salario/pago con un número. */
+function ia_cliente_corrige_dato(string $t): bool
+{
+    if (!preg_match('/\d{2,}/u', $t)) return false;
+    return preg_match('/(creo\s+que\s+)?(hay|hubo)\s+un\s+error|me\s+equivoqu|est[aá]\s+mal\b|no\s+(es|son|era|eran|gano|ganaba)\s+\$?\s?\d|en\s+realidad|corrijo|correcci[oó]n|perd[oó]n,?\s+(es|son|gano)'
+        . '|\b(gano|ganaba|son|es|me\s+pagan|me\s+pagaban|cobro|cobraba)\s+\$?\s?\d[\d,.]*\s*(pesos\s*)?(al\s+d[ií]a|diarios?|por\s+d[ií]a|a\s+la\s+semana|semanal(es)?|por\s+semana|a\s+la\s+quincena|quincenal(es)?|al\s+mes|mensual(es)?)'
+        . '|(hora|horas)\s+extras?\s+(me\s+la\s+|me\s+las\s+)?(pagan|pagaban)\s+a\s+\$?\s?\d/iu', $t) === 1;
+}
+
+/** (9-dic-2026, caso 3001) true si el texto promete que el Lic. llama otro día ("mañana a las 2 te llama") sin condicionarlo al pago. */
+function ia_texto_promete_llamada_otro_dia(string $texto): bool
+{
+    $dia = '(ma[ñn]ana|pasado\s+ma[ñn]ana|el\s+(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)|el\s+\d{1,2}\s+de\s+\w+)';
+    $llama = '(te|le)\s+(va\s+a\s+)?(llama|marca|llamar[aá]|marcar[aá]|habla|hablar[aá])\w*';
+    $texto = preg_replace('/\b(Lic|Licda|Mtro|Mtra|Dr|Sr|Sra)\./u', '$1', $texto);
+    foreach (preg_split('/(?<=[.!?\n])\s+/u', $texto) as $or) {
+        if (!preg_match('/' . $dia . '[^.!?\n]{0,70}\b' . $llama . '|\b' . $llama . '[^.!?\n]{0,70}' . $dia . '/iu', $or)) continue;
+        if (preg_match('/en\s+cuanto\s+(pagues|se\s+refleje|quede|confirmes|realices)|una\s+vez\s+que|si\s+(pagas|realizas|completas)|cuando\s+(pagues|se\s+refleje|quede\s+pagad)|al\s+(pagar|confirmarse)|despu[eé]s\s+de\s+(pagar|tu\s+pago)|con\s+tu\s+pago/iu', $or)) continue;
+        return true;
+    }
+    return false;
+}
+
+/**
+ * (9-dic-2026, revisión del 7 y 8-dic, OK del Lic.) Candados:
+ *  - corrige_sin_recalcular: ya le habíamos dado un estimado, la persona corrige su salario o lo que le pagan
+ *    (3004 "gano 320 al día... la hora extra me la pagan a 40"; 3054 "son 250 pesos diarios, creo que hay un error")
+ *    y el bot contesta sin volver a correr la calculadora.
+ *  - llamada_sin_pago: "mañana a las 2:00 pm te llama el Lic. Rubén" sin cita PAGADA (3001: no pagó, se canceló).
+ */
+function ia_candado_conversacion_9dic(PDO $pdo, string $telefono, array $mensajes, string $texto, array $herramientasTurno): ?array
+{
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
+    $recalculo = array_intersect($herramientasTurno, ['calcular_estimado_liquidacion', 'calcular_horas_extra', 'calcular_salarios_caidos']);
+    if (!$recalculo && ia_cliente_corrige_dato($ultimo) && preg_match('/\$\s?\d/u', ia_ultimo_texto_bot($mensajes))) {
+        return ['clave' => 'corrige_sin_recalcular', 'instruccion' => 'la persona acaba de corregir o precisar un dato (su salario, lo que le pagan o lo que ya le pagan de horas extra) y contestaste sin volver a calcular. Vuelve a llamar la herramienta que corresponda (calcular_estimado_liquidacion y/o calcular_horas_extra) con el dato nuevo y dile claramente si su estimado cambió y cuánto queda ahora, con el desglose; si ya le pagan algo (ej. la hora extra a $40), dile que eso se descuenta y lo que se reclama es la diferencia. Después ofrécele la asesoría.'];
+    }
+    if (ia_texto_promete_llamada_otro_dia($texto)) {
+        $stmt = $pdo->prepare("SELECT 1 FROM citas_asesoria WHERE telefono = :t AND estado = 'confirmada' AND fecha >= CURDATE() LIMIT 1");
+        $stmt->execute([':t' => $telefono]);
+        if (!$stmt->fetchColumn()) {
+            return ['clave' => 'llamada_sin_pago', 'instruccion' => 'le dijiste que el Lic. Rubén le va a llamar tal día y hora, pero esa asesoría NO está pagada (no hay cita confirmada). No lo des por hecho: dile que el horario queda confirmado y el Lic. le llama en cuanto se refleje su pago, y recuérdale el link y el monto. Si quiere pagar otro día, usa programar_recordatorio_pago.'];
+        }
     }
     return null;
 }
