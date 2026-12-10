@@ -668,6 +668,14 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
     proporcional (jurisprudencia de la Cuarta Sala, "PRIMA DE ANTIGÜEDAD, PAGO PROPORCIONAL DE LA, EN CASO DE
     SERVICIOS INFERIORES A UN AÑO"); la calculadora ya la da. Dilo claro: "aunque no hayas cumplido un año, se
     paga la parte proporcional". Nunca digas "la ley la da desde el primer año".
+· Reglas del 10-dic-2026 (OK del Lic. Rubén):
+  - Días de descanso obligatorio (Art. 74): varios se mueven a lunes. Fechas reales: 2026 = 1-ene, lunes 2-feb,
+    lunes 16-mar, 1-may, 16-sep, lunes 16-nov y 25-dic; 2027 = 1-ene, lunes 1-feb, lunes 15-mar, 1-may, 16-sep,
+    lunes 15-nov y 25-dic. El 5 de febrero, el 21 de marzo y el 20 de noviembre NO son descanso obligatorio
+    cuando no caen en esos lunes: si trabajó ese día, es día normal (sin pago doble ni triple por festivo).
+  - Rescisión con los 20 días por año: cuando des el total, di UNA vez "esto aplica si se acredita la causa ante
+    el Tribunal; la estrategia la define el Lic. Rubén". Nunca digas que la defensa de la empresa "no tiene base"
+    o que "le quita credibilidad": eso lo valora el Tribunal con las pruebas.
 · Reglas del 7-dic-2026 (decisiones del Lic. Rubén, revisión del 5 y 6-dic):
   - Le dejaron de pagar una parte de su salario (el pago del sábado, un día, un bono fijo que siempre le
     pagaban): es no recibir el salario en la fecha o lugar convenidos o acostumbrados, Art. 51 fracc. V (no la
@@ -2569,6 +2577,14 @@ exacta. Síguelos al pie de la letra:
     proporcional (jurisprudencia de la Cuarta Sala, "PRIMA DE ANTIGÜEDAD, PAGO PROPORCIONAL DE LA, EN CASO DE
     SERVICIOS INFERIORES A UN AÑO"); la calculadora ya la da. Dilo claro: "aunque no hayas cumplido un año, se
     paga la parte proporcional". Nunca digas "la ley la da desde el primer año".
+· Reglas del 10-dic-2026 (OK del Lic. Rubén):
+  - Días de descanso obligatorio (Art. 74): varios se mueven a lunes. Fechas reales: 2026 = 1-ene, lunes 2-feb,
+    lunes 16-mar, 1-may, 16-sep, lunes 16-nov y 25-dic; 2027 = 1-ene, lunes 1-feb, lunes 15-mar, 1-may, 16-sep,
+    lunes 15-nov y 25-dic. El 5 de febrero, el 21 de marzo y el 20 de noviembre NO son descanso obligatorio
+    cuando no caen en esos lunes: si trabajó ese día, es día normal (sin pago doble ni triple por festivo).
+  - Rescisión con los 20 días por año: cuando des el total, di UNA vez "esto aplica si se acredita la causa ante
+    el Tribunal; la estrategia la define el Lic. Rubén". Nunca digas que la defensa de la empresa "no tiene base"
+    o que "le quita credibilidad": eso lo valora el Tribunal con las pruebas.
 · Reglas del 7-dic-2026 (decisiones del Lic. Rubén, revisión del 5 y 6-dic):
   - Le dejaron de pagar una parte de su salario (el pago del sábado, un día, un bono fijo que siempre le
     pagaban): es no recibir el salario en la fecha o lugar convenidos o acostumbrados, Art. 51 fracc. V (no la
@@ -5747,6 +5763,30 @@ function ia_texto_promete_llamada_otro_dia(string $texto): bool
  *    y el bot contesta sin volver a correr la calculadora.
  *  - llamada_sin_pago: "mañana a las 2:00 pm te llama el Lic. Rubén" sin cita PAGADA (3001: no pagó, se canceló).
  */
+/** (10-dic-2026, caso 3160) Trata el 20-nov / 5-feb / 21-mar como descanso obligatorio (Art. 74 los pasa a lunes). */
+function ia_texto_festivo_equivocado(string $texto): bool
+{
+    foreach (preg_split('/(?<=[.!?\n])\s+/u', $texto) as $or) {
+        if (preg_match('/\b(20\s+de\s+noviembre|5\s+de\s+febrero|21\s+de\s+marzo)\b/iu', $or)
+            && preg_match('/festiv|feriad|descanso\s+obligatorio|asueto|al\s+triple|doble|triple/iu', $or)
+            && !preg_match('/lunes|conmemoraci|no\s+(es|era|fue|cuenta)\s+(un\s+)?(d[ií]a\s+)?(festivo|de\s+descanso|feriado)|d[ií]a\s+normal/iu', $or)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** (10-dic-2026, caso 3157) Total de rescisión con 20 días por año sin "si se acredita" en la conversación. */
+function ia_texto_rescision_sin_condicional(string $texto, string $textosBotAnteriores): bool
+{
+    if (!preg_match('/\$\s?\d/u', $texto)) return false;
+    if (!preg_match('/\b(20|veinte)\s+d[ií]as\s+(de\s+salario\s+)?(por|x)\s+(cada\s+)?a[ñn]o/iu', $texto)) return false;
+    if (!preg_match('/rescisi|rescind/iu', $texto)) return false;
+    if (!preg_match('/total/iu', $texto)) return false;
+    $cond = '/acredit|si\s+se\s+(prueba|demuestra)|lo\s+(valora|decide|resuelve)\s+el\s+Tribunal|la\s+estrategia\s+la\s+define/iu';
+    return !preg_match($cond, $texto) && !preg_match($cond, $textosBotAnteriores);
+}
+
 function ia_candado_conversacion_9dic(PDO $pdo, string $telefono, array $mensajes, string $texto, array $herramientasTurno): ?array
 {
     $cliente = ia_textos_del_cliente($mensajes);
@@ -5754,6 +5794,12 @@ function ia_candado_conversacion_9dic(PDO $pdo, string $telefono, array $mensaje
     $recalculo = array_intersect($herramientasTurno, ['calcular_estimado_liquidacion', 'calcular_horas_extra', 'calcular_salarios_caidos']);
     if (!$recalculo && ia_cliente_corrige_dato($ultimo) && preg_match('/\$\s?\d/u', ia_ultimo_texto_bot($mensajes))) {
         return ['clave' => 'corrige_sin_recalcular', 'instruccion' => 'la persona acaba de corregir o precisar un dato (su salario, lo que le pagan o lo que ya le pagan de horas extra) y contestaste sin volver a calcular. Vuelve a llamar la herramienta que corresponda (calcular_estimado_liquidacion y/o calcular_horas_extra) con el dato nuevo y dile claramente si su estimado cambió y cuánto queda ahora, con el desglose; si ya le pagan algo (ej. la hora extra a $40), dile que eso se descuenta y lo que se reclama es la diferencia. Después ofrécele la asesoría.'];
+    }
+    if (ia_texto_festivo_equivocado($texto)) {
+        return ['clave' => 'festivo_equivocado', 'instruccion' => 'trataste como día de descanso obligatorio una fecha que no lo es. El Art. 74 fija el TERCER LUNES de noviembre (en 2026 fue el lunes 16; en 2027 el lunes 15), el primer lunes de febrero (2026: 2-feb; 2027: 1-feb) y el tercer lunes de marzo (2026: 16-mar; 2027: 15-mar). El 20 de noviembre, el 5 de febrero o el 21 de marzo, si no caen en ese lunes, son días normales: no se pagan al doble ni al triple por festivo. Corrige y no cuentes ese día como festivo.'];
+    }
+    if (ia_texto_rescision_sin_condicional($texto, ia_textos_del_bot($mensajes))) {
+        return ['clave' => 'rescision_sin_condicional', 'instruccion' => 'diste el total de rescisión (con los 20 días por año) como algo seguro. Agrega UNA vez, junto al total: "esto aplica si se acredita la causa ante el Tribunal; la estrategia la define el Lic. Rubén en la asesoría". Si dijiste que la defensa de la empresa "no tiene base" o algo parecido, cámbialo por "hay elementos para argumentarlo, pero eso lo valora el Tribunal con las pruebas". Mantén el tono directo y ofrece la asesoría.'];
     }
     if (ia_texto_promete_llamada_otro_dia($texto)) {
         $stmt = $pdo->prepare("SELECT 1 FROM citas_asesoria WHERE telefono = :t AND estado = 'confirmada' AND fecha >= CURDATE() LIMIT 1");
@@ -9263,6 +9309,9 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Plazo dado como \"días que te quedarán al concluir la conciliación\": es el criterio del despacho (la solicitud pausa el plazo y luego sigue con los días que quedaban), sale de calcular_plazo_demanda.\n"
         . "- Citar el Art. 517 fracc. II para el plazo de un mes de la rescisión del trabajador: es correcto.\n"
         . "- Prima de antigüedad PROPORCIONAL con menos de 1 año de servicio en un despido o separación por el patrón: procede (jurisprudencia de la Cuarta Sala, PRIMA DE ANTIGÜEDAD, PAGO PROPORCIONAL DE LA, EN CASO DE SERVICIOS INFERIORES A UN AÑO).\n"
+        . "- Horas extra: el Art. 68 NO limita las horas extra pagables a 13 por semana; las primeras 9 van al doble y TODAS las demás al triple (método del despacho). No marques eso como error.\n"
+        . "- Despido avisado meses después de los hechos: el Art. 517 fracc. I le da al patrón UN mes desde que conoce la causa para despedir; si el bot dice que por eso el despido es muy discutible, es correcto. No lo marques.\n"
+        . "- Días festivos: el Art. 74 fija el tercer lunes de noviembre (16-nov-2026), el primer lunes de febrero y el tercer lunes de marzo; SÍ marca si el bot trata el 20 de noviembre, 5 de febrero o 21 de marzo como festivo cuando no cae en ese lunes.\n"
         . "- Falta de pago del salario que se repite (Art. 51 fracc. V): los 30 días del Art. 52 se cuentan desde el ÚLTIMO pago que no recibió (criterio del despacho, 9-dic-2026); no lo marques como plazo vencido por contar desde el primer impago. SÍ marca si el bot dice tajantemente \"ya venció\" en una reducción de sueldo (51-IV) en lugar de hablar de riesgo.\n"
         . "- Antes de marcar mal los periodos de vacaciones, cuenta los aniversarios desde la fecha de ingreso (ej. ingreso ago-2022: el aniversario de ago-2025 es el 3er año = 16 días y el de ago-2026 el 4o = 18). Si solo lleva un aniversario, preguntar por \"tu primer año\" es correcto.\n"
         . "- Si tu propia corrección sería \"no aplica\" o \"no requiere corrección\", NO es un hallazgo: no lo incluyas.\n"

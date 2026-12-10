@@ -1099,5 +1099,19 @@ caso('9-dic: prompt: reducción de sueldo = riesgo, no "ya venció"', str_contai
 caso('9-dic: prompt: prima proporcional con menos de 1 año', str_contains($p9, 'aunque no hayas cumplido un año, se paga la parte proporcional'));
 caso('9-dic: las 2 versiones del prompt traen las reglas del 9-dic', substr_count(IA_SYSTEM_PROMPT_ANTERIOR . IA_SYSTEM_PROMPT_COMPACTO, 'Reglas del 9-dic-2026') === 2);
 
+// (10-dic-2026, revisión del 9-dic) festivos del Art. 74 y rescisión sin condicional
+caso('10-dic: festivo: 20-nov al triple se detecta', ia_texto_festivo_equivocado('Como trabajaste el 20 de noviembre, que es día festivo, te lo deben pagar al triple.'));
+caso('10-dic: festivo: aclarar que el 20-nov es día normal no se detecta', !ia_texto_festivo_equivocado('El 20 de noviembre no es festivo este año: el descanso fue el lunes 16.'));
+caso('10-dic: festivo: lunes 16 en conmemoración no se detecta', !ia_texto_festivo_equivocado('El descanso obligatorio fue el lunes 16 de noviembre, en conmemoración del 20 de noviembre.'));
+caso('10-dic: festivo: mención sin festivo no se detecta', !ia_texto_festivo_equivocado('Te despidieron el 20 de noviembre, así que tu plazo corre desde ahí.'));
+$rTxt = "Por rescisión te correspondería: 3 meses $30,000, 20 días por año $40,000, prima $5,000. Total estimado: $75,000.";
+caso('10-dic: rescisión sin condicional se detecta', ia_texto_rescision_sin_condicional($rTxt, ''));
+caso('10-dic: rescisión con "si se acredita" no se detecta', !ia_texto_rescision_sin_condicional($rTxt . ' Esto aplica si se acredita la causa ante el Tribunal.', ''));
+caso('10-dic: rescisión ya condicionada antes en la plática no se detecta', !ia_texto_rescision_sin_condicional($rTxt, 'esto aplica si se acredita la causa ante el Tribunal; la estrategia la define el Lic. Rubén'));
+caso('10-dic: despido sin 20 días no se detecta', !ia_texto_rescision_sin_condicional('Por despido: 3 meses $30,000. Total estimado: $40,000.', ''));
+foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
+    caso("10-dic: $cte trae las reglas del 10-dic", strpos(constant($cte), 'Reglas del 10-dic-2026') !== false && strpos(preg_replace('/\s+/u', ' ', constant($cte)), 'lunes 16-nov') !== false);
+}
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
