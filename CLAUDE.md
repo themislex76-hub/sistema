@@ -360,7 +360,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   **Criterios del Lic. (9-dic, LFT + SCJN):** A) falta de pago repetida (51-V): los 30 días del Art. 52 desde el ÚLTIMO pago no recibido
   (PR.P.T.CN. J/4 L (11a.), reg. 2028751); B) reducción de sueldo (51-IV): desde que se avisó/aplicó; si pasaron 30+ días, hablar de RIESGO, nunca
   "ya venció" (reg. 2016348); C) prima de antigüedad con menos de 1 año en despido = proporcional (jurisprudencia Cuarta Sala, reg. 818610).
-  Prompt 2 versiones ("Reglas del 9-dic") + revisor. Pruebas 534/534. Zip `api/ia_helpers.php` ENTREGADO 9-dic, ¿SUBIDO? Revisar ~12-dic esas etiquetas.
+  Prompt 2 versiones ("Reglas del 9-dic") + revisor. Pruebas 534/534. Zip `api/ia_helpers.php` SUBIDO 9-dic. Revisar ~12-dic esas etiquetas.
 - **Revisar con el Lic. (pendiente del 9-dic 10:30):** cuántos de los 25 que apartaron en el live del 8-dic pagaron (anoche 3; SQL de
   citas desde 2026-12-08 20:30), `debug_whatsapp_sin_responder.php` y si llegó alguna alarma 🚨. Sin respuesta aún.
 - **Grupo "despido injustificado" (9-dic, SEGUIR 10-dic con el Lic.):** cálculos por persona: oct 661, nov 535, dic 1-9 241 (~27/día);
