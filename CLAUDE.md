@@ -35,7 +35,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
   `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. Siguiente libre: 087.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (544 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (553 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -355,6 +355,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Candado de plazos (10-dic, OK del Lic. "si"):** `[plazo_dias_sin_herramienta_recortado]` cortaba frases CORRECTAS del plazo de 30 días del Art. 52 (154 casos, casi todos rescisión) -> ya no corta "30 días" de rescisión salvo "te quedan N días" o "ya venció" (`ia_oracion_es_plazo_art52()`); `ia_texto_quitar_oraciones()` ya no parte en "Lic./Mtro./Ing./Dr." (caso "con calma. Rubén.") y conserva los saltos de línea. Pruebas 553/553. Zip `api/ia_helpers.php` ENTREGADO 10-dic, ¿SUBIDO? Esa etiqueta debe bajar mucho desde el 11-dic.
 - **Revisión del bot del 9-dic (10-dic, OK del Lic. "si aplicalo"):** candados `[festivo_equivocado]` (20-nov/5-feb/21-mar como festivo; Art. 74 = lunes 16-nov-2026, 2-feb y 16-mar; 2027: 1-feb, 15-mar, 15-nov) y `[rescision_sin_condicional]` (total con 20 días por año sin "si se acredita" en toda la plática); prompt 2 versiones "Reglas del 10-dic"; revisor ya no marca Art. 68 "tope 13 h" ni el Art. 517-I (patrón 1 mes). Pruebas 544/544. Zip `api/ia_helpers.php` SUBIDO 10-dic. Revisar ~13-dic esas etiquetas. Caso 3153 Jorge Peregrina (5215525210610): audiencia viernes, Cuauhtémoc, pide abogado: posible juicio, lo atiende el Lic.
 - **Push de imagen/documento con bot pausado (10-dic, PARA DESPUÉS, decisión del Lic.):** el texto de un prospecto pausado (pagó) ya manda push
   "Nuevo mensaje de..." al Admin; una imagen o documento NO (`procesar_media_entrante()` en whatsapp_procesar.php sale sin avisar). Caso 5214431304490.

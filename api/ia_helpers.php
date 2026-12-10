@@ -4803,7 +4803,9 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     }
     if (!$usoCalculoPlazo && ia_texto_da_plazo_en_dias_sin_herramienta($texto)) {
         $textoAntes = $texto;
-        $texto = ia_texto_quitar_oraciones($texto, '/\b(te\s+)?quedar[aá]n?\s*\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b|\bquedan\s*\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b|\bplazo\s+(de\s+)?\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b/iu');
+        $textoCompletoPlazo = $texto;
+        $texto = ia_texto_quitar_oraciones($texto, fn($o) => preg_match('/\b(te\s+)?quedar[aá]n?\s*\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b|\bquedan\s*\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b|\bplazo\s+(de\s+)?\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b/iu', $o) === 1
+            && !ia_oracion_es_plazo_art52($o, $textoCompletoPlazo));
         file_put_contents(__DIR__ . '/ia_debug.log', date('c')
             . " | [plazo_dias_sin_herramienta_recortado] tel=$telefono | antes=\"" . $textoAntes . "\" | despues=\"" . $texto . "\"\n", FILE_APPEND);
     }
@@ -6225,18 +6227,36 @@ function ia_texto_quitar_frases_por_linea(string $texto, string $patron): string
     return trim(preg_replace('/\n{3,}/u', "\n\n", implode("\n", $salida)));
 }
 
-function ia_texto_quitar_oraciones(string $texto, string $patron): string
+function ia_texto_quitar_oraciones(string $texto, $patron): string
 {
-    // "Art. 52", "fracc. X", "No. 3": el punto de la abreviatura NO es fin de
-    // oración (caso real 25-nov-2026: quedó suelto "52), así que conviene
-    // revisarlo antes." al quitar la oración anterior).
-    $texto = preg_replace(['/\b(Arts?|arts?|fracc?|núm|Núm)\.\s+/u', '/\b(No)\.\s+(?=\d)/u'], "\$1.\x01", $texto);
-    $oraciones = preg_split('/(?<=[.!?])\s+/u', $texto, -1, PREG_SPLIT_NO_EMPTY);
-    $oraciones = array_map(fn($o) => str_replace("\x01", ' ', $o), $oraciones ?: []);
+    // "Art. 52", "fracc. X", "No. 3", "Lic. Rubén": el punto de la abreviatura NO es fin de
+    // oración (casos reales 25-nov-2026: quedó suelto "52), así que..."; 5-dic-2026: "con calma. Rubén.").
+    // (10-dic-2026) Se conservan los saltos de línea: antes, al quitar una oración, todo el mensaje
+    // quedaba en un solo renglón. $patron puede ser un regex o una función que reciba la oración.
+    $texto = preg_replace(['/\b(Arts?|arts?|fracc?|núm|Núm|Lic|Licda?|Mtr[oa]|Ing|Dra?|Sra?|Abog)\.\s+/u', '/\b(No)\.\s+(?=\d)/u'], "\$1.\x01", $texto);
+    $partes = preg_split('/(?<=[.!?])(\s+)/u', $texto, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
     $texto = str_replace("\x01", ' ', $texto);
-    if (!$oraciones) return $texto;
-    $limpio = array_filter($oraciones, fn($o) => !preg_match($patron, $o));
-    $resultado = trim(implode(' ', $limpio));
+    if (!$partes) return $texto;
+    $quitar = is_callable($patron) ? $patron : fn($o) => preg_match($patron, $o) === 1;
+    $salida = '';
+    $sep = '';
+    $quitoAlgo = false;
+    $quedoAlgo = false;
+    for ($i = 0; $i < count($partes); $i += 2) {
+        $o = str_replace("\x01", ' ', $partes[$i]);
+        $sigSep = $partes[$i + 1] ?? '';
+        if ($quitar($o)) {
+            $quitoAlgo = true;
+            // conserva el salto de línea más "fuerte" entre lo que había antes y después
+            if (substr_count($sigSep, "\n") > substr_count($sep, "\n")) $sep = $sigSep;
+            continue;
+        }
+        $salida .= ($quedoAlgo ? $sep : '') . $o;
+        $quedoAlgo = true;
+        $sep = $sigSep;
+    }
+    if (!$quitoAlgo) return $texto;
+    $resultado = trim($salida);
     return $resultado !== '' ? $resultado : $texto;
 }
 
@@ -6271,12 +6291,25 @@ function ia_texto_da_plazo_en_dias_sin_herramienta(string $texto): bool
     // Hasta 25 caracteres cualesquiera (sin cruzar punto) entre la palabra
     // clave y el número de días -- cubre variantes como "plazo es de 24
     // días" o "te quedarán *56 días*" sin exigir una redacción exacta.
-    return preg_match(
-        '/\bquedar[aá]n?\b[^.\n]{0,25}\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b'
+    // (10-dic-2026, OK del Lic.) NO cuenta el plazo de 30 días del Art. 52 (rescisión) cuando el bot
+    // solo explica la regla o dice que está dentro: es texto de la ley y ayuda a vender.
+    $rx = '/\bquedar[aá]n?\b[^.\n]{0,25}\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b'
         . '|\bquedan\b[^.\n]{0,25}\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b'
-        . '|\bplazo\b[^.\n]{0,25}\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b/iu',
-        $texto
-    ) === 1;
+        . '|\bplazo\b[^.\n]{0,25}\*{0,2}\s*\d{1,3}\s*\*{0,2}\s*d[ií]as\b/iu';
+    foreach (preg_split('/(?<=[.!?\n])\s+/u', preg_replace('/\b(Arts?|arts?|fracc?|Lic)\.\s+/u', '$1 ', $texto)) as $o) {
+        if (preg_match($rx, $o) && !ia_oracion_es_plazo_art52($o, $texto)) return true;
+    }
+    return false;
+}
+
+/** (10-dic-2026) La oración solo menciona el plazo de 30 días del Art. 52 (rescisión), sin decir que venció
+ *  ni contar días que le quedan. $textoCompleto da el contexto (rescisión / Art. 52 en el mismo mensaje). */
+function ia_oracion_es_plazo_art52(string $oracion, string $textoCompleto): bool
+{
+    if (!preg_match_all('/\b(\d{1,3})\s*\*{0,2}\s*d[ií]as\b/iu', $oracion, $m)) return false;
+    foreach ($m[1] as $n) { if ((int)$n !== 30) return false; }
+    if (preg_match('/\bquedan?\b|\bquedar[aá]n?\b|venci|vencido|ya\s+pas|se\s+(te\s+)?pas[oó]|ya\s+no\s+(puedes|aplica|procede|se\s+puede)/iu', $oracion)) return false;
+    return preg_match('/Art\.?\s*52|art[ií]culo\s+52|rescisi|rescind|separar(te|se)?|separ[aá]rte/iu', $oracion . ' ' . $textoCompleto) === 1;
 }
 
 /**

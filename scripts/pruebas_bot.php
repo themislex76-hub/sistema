@@ -1113,5 +1113,18 @@ foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
     caso("10-dic: $cte trae las reglas del 10-dic", strpos(constant($cte), 'Reglas del 10-dic-2026') !== false && strpos(preg_replace('/\s+/u', ' ', constant($cte)), 'lunes 16-nov') !== false);
 }
 
+// (10-dic-2026, OK del Lic. "si") plazo de 30 días del Art. 52 y mensajes rotos
+caso('10-dic: "estás dentro del plazo de 30 días (Art. 52)" ya NO se corta', !ia_texto_da_plazo_en_dias_sin_herramienta('Eso sí puede encuadrar en el Art. 51 fracción II LFT, y al haber pasado ayer mismo, estás dentro del plazo de 30 días (Art. 52 LFT) para separarte de tu trabajo con derecho a indemnización.'));
+caso('10-dic: "mientras no te den de alta el plazo de 30 días no corre" ya NO se corta', !ia_texto_da_plazo_en_dias_sin_herramienta('No darte de alta es causa de rescisión. Mientras no estés dada de alta, el plazo de 30 días para hacerlo NO corre.'));
+caso('10-dic: "te quedan 12 días para rescindir" SÍ se corta', ia_texto_da_plazo_en_dias_sin_herramienta('Para la rescisión te quedan 12 días, así que apúrate.'));
+caso('10-dic: "te quedarán 56 días para demandar" SÍ se corta', ia_texto_da_plazo_en_dias_sin_herramienta('te quedarán *56 días* para presentar tu demanda ante el Tribunal'));
+caso('10-dic: "el plazo de 30 días ya venció" SÍ se corta', ia_texto_da_plazo_en_dias_sin_herramienta('Para la rescisión, el plazo de 30 días del Art. 52 ya venció.'));
+caso('10-dic: "plazo de 15 días hábiles" (IMSS) SÍ se corta', ia_texto_da_plazo_en_dias_sin_herramienta('el plazo de 15 días hábiles corre desde que te entregaron el dictamen'));
+$v = ia_texto_quitar_oraciones('Entiendo, Verónica, con calma. Solo te comento: tienes 2 opciones y te conviene hablar con el Lic. Rubén. Te quedan 12 días. ¿Te aparto el lunes 7 a las 4:00 pm?', '/quedan\s+\d+\s+d/u');
+caso('10-dic: "Lic." ya no parte la oración (caso Verónica 5-dic)', strpos($v, 'con el Lic. Rubén.') !== false && strpos($v, 'calma. Rubén') === false && strpos($v, 'quedan 12') === false);
+$v2 = ia_texto_quitar_oraciones("Tu estimado:\n- Aguinaldo: \$5,000.\n- Vacaciones: \$2,000.\n\nTe quedan 20 días para demandar. ¿Te aparto un horario?", '/quedan\s+\d+\s+d/u');
+caso('10-dic: al cortar una oración se conservan los saltos de línea', strpos($v2, "Tu estimado:\n- Aguinaldo") !== false && strpos($v2, "\$2,000.\n\n¿Te aparto") !== false && strpos($v2, 'quedan 20') === false);
+caso('10-dic: sin nada que cortar el texto queda idéntico', ia_texto_quitar_oraciones("Hola.\n\nAdiós.", '/zzz/u') === "Hola.\n\nAdiós.");
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
