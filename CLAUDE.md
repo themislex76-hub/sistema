@@ -355,6 +355,8 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Push de imagen/documento con bot pausado (10-dic, PARA DESPUÉS, decisión del Lic.):** el texto de un prospecto pausado (pagó) ya manda push
+  "Nuevo mensaje de..." al Admin; una imagen o documento NO (`procesar_media_entrante()` en whatsapp_procesar.php sale sin avisar). Caso 5214431304490.
 - **Clave de elector (10-dic, pedido del Lic.):** el campo `numero_ine` (misma columna) ahora es "Clave de elector (INE)"; la IA de datos solo
   acepta la clave de 18 caracteres del renglón CLAVE DE ELECTOR (nunca CIC, OCR, folio ni CURP; `clave_elector` en datos_ia_helpers.php).
   Zip: datos_ia_helpers.php, app.js v=196, index.html, sw.js v121. SUBIDO 10-dic.
