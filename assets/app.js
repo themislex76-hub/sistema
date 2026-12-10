@@ -351,7 +351,7 @@ const EDITABLE_FIELDS = [
   // (6-dic-2026, decisión del Lic.) Datos iniciales que se le piden al cliente (migración 085).
   // La IA los llena sola desde la demanda, el texto del cliente, INE, CURP e IMSS.
   {key:'domicilio_actor', label:'Domicilio particular del trabajador', type:'textarea'},
-  {key:'numero_ine', label:'Número de INE'},
+  {key:'numero_ine', label:'Clave de elector (INE)'},
   {key:'estado_civil', label:'Estado civil'},
   {key:'firmo_renuncia', label:'¿Firmó renuncia?', type:'select', options:['Sí','No']},
   {key:'relato_hechos', label:'Relatoría de los hechos del despido (lo que contó el cliente)', type:'textarea'},

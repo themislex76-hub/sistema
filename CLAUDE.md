@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=195` SUBIDO 7-dic, `style.css?v=17`, `sw.js ela-shell-v120`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=196` ENTREGADO 10-dic, `style.css?v=17`, `sw.js ela-shell-v121`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -355,6 +355,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Clave de elector (10-dic, pedido del Lic.):** el campo `numero_ine` (misma columna) ahora es "Clave de elector (INE)"; la IA de datos solo
+  acepta la clave de 18 caracteres del renglón CLAVE DE ELECTOR (nunca CIC, OCR, folio ni CURP; `clave_elector` en datos_ia_helpers.php).
+  Zip: datos_ia_helpers.php, app.js v=196, index.html, sw.js v121.
 - **Revisión del bot del 7 y 8-dic (9-dic, OK del Lic. "si aplicalo"):** candados `[corrige_sin_recalcular]` (corrige salario/dato y no se recalcula),
   `[llamada_sin_pago]` ("mañana te llama el Lic." sin cita pagada) y `IA_RX_ANUNCIO_EXTRA` ("dame un momento... en mi siguiente mensaje te doy").
   **Criterios del Lic. (9-dic, LFT + SCJN):** A) falta de pago repetida (51-V): los 30 días del Art. 52 desde el ÚLTIMO pago no recibido

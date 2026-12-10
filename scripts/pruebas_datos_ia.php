@@ -28,6 +28,8 @@ $check('monto con $ y comas', datos_ia_normalizar_valor('salario_mensual', '$12,
 $check('monto cero no', datos_ia_normalizar_valor('salario_mensual', '0') === null);
 $check('CURP válida', datos_ia_normalizar_valor('curp', 'pelj800101hdfrpn09') === 'PELJ800101HDFRPN09');
 $check('CURP inválida no', datos_ia_normalizar_valor('curp', 'ABC123') === null);
+$check('Clave de elector válida', datos_ia_normalizar_valor('numero_ine', 'gmvl mr80070501m100') === 'GMVLMR80070501M100');
+$check('CIC/OCR/CURP no son clave de elector', datos_ia_normalizar_valor('numero_ine', '1234567890123') === null && datos_ia_normalizar_valor('numero_ine', 'GOPJ800705HDFMRN09') === null);
 $check('NSS 11 dígitos', datos_ia_normalizar_valor('nss', '1234-56-7890-1') === '12345678901');
 $check('NSS corto no', datos_ia_normalizar_valor('nss', '12345') === null);
 $check('hora 9:00 -> 09:00:00', datos_ia_normalizar_valor('hora_entrada', '9:00') === '09:00:00');

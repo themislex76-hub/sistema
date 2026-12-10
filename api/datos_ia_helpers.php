@@ -52,7 +52,7 @@ const DATOS_IA_CAMPOS = [
     'telefono'           => ['label' => 'Teléfono', 'tipo' => 'texto', 'max' => 80, 'grupo' => 'hechos', 'pregunta' => false],
     'correo'             => ['label' => 'Email', 'tipo' => 'correo', 'max' => 190, 'grupo' => 'hechos', 'pregunta' => false],
     'curp'               => ['label' => 'CURP', 'tipo' => 'curp', 'grupo' => 'oficial', 'pregunta' => true],
-    'numero_ine'         => ['label' => 'Número de INE', 'tipo' => 'texto', 'max' => 40, 'grupo' => 'oficial', 'pregunta' => true],
+    'numero_ine'         => ['label' => 'Clave de elector (de la credencial del INE)', 'tipo' => 'clave_elector', 'max' => 18, 'grupo' => 'oficial', 'pregunta' => true],
     'domicilio_actor'    => ['label' => 'Domicilio particular del trabajador', 'tipo' => 'largo', 'max' => 2000, 'grupo' => 'oficial', 'pregunta' => false],
     'estado_civil'       => ['label' => 'Estado civil', 'tipo' => 'texto', 'max' => 40, 'grupo' => 'hechos', 'pregunta' => true],
     'firmo_renuncia'     => ['label' => '¿Firmó renuncia?', 'tipo' => 'sino', 'grupo' => 'hechos', 'pregunta' => true],
@@ -220,6 +220,12 @@ function datos_ia_normalizar_valor(string $campo, $valor, array $tribunales = []
         case 'curp':
             $c = strtoupper(preg_replace('/\s+/', '', $v));
             return preg_match('/^[A-Z]{4}\d{6}[HMX][A-Z]{5}[A-Z0-9]\d$/', $c) ? $c : null;
+        case 'clave_elector':
+            // (10-dic-2026, pedido del Lic.) Clave de elector de la credencial del INE: 18 caracteres
+            // (6 letras, 6 dígitos de fecha de nacimiento, 2 de la entidad, H/M y 3 de homoclave).
+            // No el CIC, el OCR, el folio ni el número de emisión.
+            $c = strtoupper(preg_replace('/\s+/', '', $v));
+            return preg_match('/^[A-Z]{6}\d{8}[HM][A-Z0-9]{3}$/', $c) ? $c : null;
         case 'nss':
             $c = preg_replace('/\D+/', '', $v);
             return strlen($c) === 11 ? $c : null;
@@ -340,7 +346,8 @@ function datos_ia_prompt(array $expediente, array $tribunales, string $nombreArc
         . "\n8. exp: el número de expediente judicial del Tribunal, SOLO número y año (ej. 123/2026, sin letras ni terminaciones como -I o -1), no un folio del Centro de Conciliación."
         . "\n9. dias_laborados: en texto (ej. \"lunes a sábado\"); dias_laborados_num: cuántos días son por semana."
         . "\n10. firmo_renuncia: solo si el documento dice expresamente si firmó o no una renuncia."
-        . "\n11. Para CADA dato pon en \"cita\" el fragmento literal del documento de donde sale (máximo 200 caracteres)."
+        . "\n11. numero_ine: es la CLAVE DE ELECTOR de la credencial del INE (renglón \"CLAVE DE ELECTOR\", 18 caracteres: 6 letras, 8 dígitos, H o M y 3 caracteres, ej. GMVLMR80070501M100). Solo de la credencial del INE o si el cliente la escribe. NUNCA el CIC, el OCR, el folio, el número de emisión, la sección ni la CURP."
+        . "\n12. Para CADA dato pon en \"cita\" el fragmento literal del documento de donde sale (máximo 200 caracteres)."
         . "\n\nORIGEN del documento (uno): \"nuestra_parte\" (escrito del despacho o de la parte que representamos, como "
         . 'nuestra demanda), "cliente" (datos, mensajes, capturas o relato que manda el cliente), "oficial" (INE, CURP, '
         . 'constancia o reporte del IMSS), "autoridad" (acuerdo, constancia del Centro de Conciliación o del Tribunal), '
