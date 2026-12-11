@@ -1126,5 +1126,25 @@ $v2 = ia_texto_quitar_oraciones("Tu estimado:\n- Aguinaldo: \$5,000.\n- Vacacion
 caso('10-dic: al cortar una oración se conservan los saltos de línea', strpos($v2, "Tu estimado:\n- Aguinaldo") !== false && strpos($v2, "\$2,000.\n\n¿Te aparto") !== false && strpos($v2, 'quedan 20') === false);
 caso('10-dic: sin nada que cortar el texto queda idéntico', ia_texto_quitar_oraciones("Hola.\n\nAdiós.", '/zzz/u') === "Hola.\n\nAdiós.");
 
+
+// (11-dic-2026, revisión del 9-dic, OK del Lic. "hay que arreglarlo ahorita")
+caso('11-dic: precio $299 de la asesoría se detecta', ia_texto_precio_asesoria_viejo('La asesoría telefónica con el Lic. Rubén cuesta $299.'));
+caso('11-dic: "antes $399, ahora $499" no se detecta', !ia_texto_precio_asesoria_viejo('La asesoría antes costaba $399; subió en octubre y ahora es $499.'));
+caso('11-dic: curso de $299 no se detecta', !ia_texto_precio_asesoria_viejo('Cada curso cuesta $299.'));
+$tDesp = 'Esto te correspondería: 3 meses de indemnización $30,000, prima $5,000. Total estimado: $40,000.';
+caso('11-dic: sigue trabajando + total de despido se detecta', ia_cliente_sigue_trabajando(['sigo trabajando ahí pero me quieren correr']) && ia_texto_total_despido_sin_condicional($tDesp));
+caso('11-dic: con "si te llegaran a despedir" no se detecta', !ia_texto_total_despido_sin_condicional('Si te llegaran a despedir sin causa, esto te correspondería: ' . $tDesp));
+caso('11-dic: ya lo despidieron no cuenta como "sigue trabajando"', !ia_cliente_sigue_trabajando(['sigo trabajando en otro lado', 'ayer me despidieron']));
+caso('11-dic: salario diario dicho se lee', abs(ia_cliente_salario_diario_dicho(['gano 400 diarios']) - 400) < 0.01);
+$m = [['role'=>'user','content'=>'gano 400 diarios']];
+caso('11-dic: salario distinto en la calculadora se detecta', (ia_candado_conversacion_11dic($m, 'Tu total es $10,000.', [], ['_salario_pasado'=>500])['clave'] ?? '') === 'salario_distinto');
+caso('11-dic: salario igual no se detecta', ia_candado_conversacion_11dic($m, 'Tu total es $10,000.', [], ['_salario_pasado'=>400]) === null);
+$mc = [['role'=>'user','content'=>'hola, me interesan los cursos para aprender a litigar']];
+caso('11-dic: pide cursos y se le dan horarios se detecta', (ia_candado_conversacion_11dic($mc, 'Tengo estos horarios: lunes 11 am. ¿Te aparto uno?', [], null)['clave'] ?? '') === 'curso_pedido_asesoria');
+caso('11-dic: pide cursos y se le ofrecen cursos no se detecta', ia_candado_conversacion_11dic($mc, 'Cada curso cuesta $299 y te regalo los otros 2. ¿Cuál quieres?', [], null) === null);
+foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
+    caso("11-dic: $cte trae las reglas del 11-dic", strpos(constant($cte), 'Reglas del 11-dic-2026') !== false);
+}
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

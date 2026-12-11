@@ -676,6 +676,13 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   - Rescisión con los 20 días por año: cuando des el total, di UNA vez "esto aplica si se acredita la causa ante
     el Tribunal; la estrategia la define el Lic. Rubén". Nunca digas que la defensa de la empresa "no tiene base"
     o que "le quita credibilidad": eso lo valora el Tribunal con las pruebas.
+· Reglas del 11-dic-2026 (OK del Lic. Rubén):
+  - La asesoría cuesta SIEMPRE $499. $299 es el precio de cada CURSO, nunca de la asesoría.
+  - Si sigue trabajando (no lo han despedido), el total con indemnización solo va como hipótesis: "si te llegaran
+    a despedir sin causa, esto te correspondería". Primero lo que sí le toca hoy (ej. su aguinaldo).
+  - Pasa a la calculadora el salario diario que dijo la persona; si lo cambias (semanal entre 7, etc.), dile por qué.
+    Si las fechas no cuadran con los años que te dijo, pregúntale cuál es la correcta antes de dar el total.
+  - Si pide cursos o material para aprender a litigar, ofrécele los cursos (promoción), no horarios de asesoría.
 · Reglas del 7-dic-2026 (decisiones del Lic. Rubén, revisión del 5 y 6-dic):
   - Le dejaron de pagar una parte de su salario (el pago del sábado, un día, un bono fijo que siempre le
     pagaban): es no recibir el salario en la fecha o lugar convenidos o acostumbrados, Art. 51 fracc. V (no la
@@ -2585,6 +2592,13 @@ exacta. Síguelos al pie de la letra:
   - Rescisión con los 20 días por año: cuando des el total, di UNA vez "esto aplica si se acredita la causa ante
     el Tribunal; la estrategia la define el Lic. Rubén". Nunca digas que la defensa de la empresa "no tiene base"
     o que "le quita credibilidad": eso lo valora el Tribunal con las pruebas.
+· Reglas del 11-dic-2026 (OK del Lic. Rubén):
+  - La asesoría cuesta SIEMPRE $499. $299 es el precio de cada CURSO, nunca de la asesoría.
+  - Si sigue trabajando (no lo han despedido), el total con indemnización solo va como hipótesis: "si te llegaran
+    a despedir sin causa, esto te correspondería". Primero lo que sí le toca hoy (ej. su aguinaldo).
+  - Pasa a la calculadora el salario diario que dijo la persona; si lo cambias (semanal entre 7, etc.), dile por qué.
+    Si las fechas no cuadran con los años que te dijo, pregúntale cuál es la correcta antes de dar el total.
+  - Si pide cursos o material para aprender a litigar, ofrécele los cursos (promoción), no horarios de asesoría.
 · Reglas del 7-dic-2026 (decisiones del Lic. Rubén, revisión del 5 y 6-dic):
   - Le dejaron de pagar una parte de su salario (el pago del sábado, un día, un bono fijo que siempre le
     pagaban): es no recibir el salario en la fecha o lugar convenidos o acostumbrados, Art. 51 fracc. V (no la
@@ -4075,6 +4089,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $yaInsistio3dic = false;
     $yaInsistio4dic = false;
     $yaInsistio9dic = false;
+    $yaInsistio11dic = false;
     // Revisión del 18-nov-2026: tocar si esta respuesta llamó de verdad
     // calcular_plazo_demanda/calcular_plazo_prestaciones o
     // buscar_jurisprudencia -- se usan más abajo para recortar cifras de
@@ -4338,6 +4353,18 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     continue;
                 }
             }
+            // (11-dic-2026, revisión del 9-dic, OK del Lic. "hay que arreglarlo ahorita")
+            if (!$yaInsistio11dic && $ronda < $maxRondas - 1 && function_exists('ia_candado_conversacion_11dic')) {
+                $problema11dic = ia_candado_conversacion_11dic($mensajes, $textoRonda, $herramientasTurno, $calcTurno);
+                if ($problema11dic !== null) {
+                    $yaInsistio11dic = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [" . $problema11dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema11dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
             // No llamó ninguna herramienta — $textoRonda es la respuesta final.
             break;
         }
@@ -4485,6 +4512,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     $contenido = json_encode($calc, JSON_UNESCAPED_UNICODE);
                     $usoCalculoLiquidacion = true;
                     $calcTurno = $calc;
+                    $calcTurno['_salario_pasado'] = $salarioReportado; // (11-dic) para candado salario_distinto
                     // Se registra el cálculo (aunque la persona nunca llegue a
                     // decir "sí, quiero agendar") — es la señal más confiable
                     // de que tiene un caso real y mostró interés, y se usa
@@ -5809,6 +5837,84 @@ function ia_candado_conversacion_9dic(PDO $pdo, string $telefono, array $mensaje
         if (!$stmt->fetchColumn()) {
             return ['clave' => 'llamada_sin_pago', 'instruccion' => 'le dijiste que el Lic. Rubén le va a llamar tal día y hora, pero esa asesoría NO está pagada (no hay cita confirmada). No lo des por hecho: dile que el horario queda confirmado y el Lic. le llama en cuanto se refleje su pago, y recuérdale el link y el monto. Si quiere pagar otro día, usa programar_recordatorio_pago.'];
         }
+    }
+    return null;
+}
+
+/** (11-dic-2026, caso 3144) Cotiza la asesoría con un precio viejo ($299/$399) en vez de $499. */
+function ia_texto_precio_asesoria_viejo(string $texto): bool
+{
+    $texto = preg_replace('/\b(Lic|Licda|Mtro|Mtra|Dr|Sr|Sra)\./u', '$1', $texto);
+    foreach (preg_split('/(?<=[.!?\n])\s+/u', $texto) as $or) {
+        if (preg_match('/\$\s?(299|399)(?![\d,])/u', $or) && preg_match('/asesor|llamada|consulta|cita/iu', $or)
+            && !preg_match('/curso|499|antes|anterior|subi[oó]|ya\s+no\s+(es|cuesta)/iu', $or)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** (11-dic-2026, casos 3250/3239/3152) El cliente dijo que sigue trabajando o que aún no lo corren. */
+function ia_cliente_sigue_trabajando(array $textosCliente): bool
+{
+    $todo = implode("\n", $textosCliente);
+    if (!preg_match('/\b(sigo|sigue|seguimos)\s+(trabajando|laborando|ah[ií]|en\s+(el|mi)\s+trabajo)|\b(a[uú]n|todav[ií]a)\s+(trabajo|sigo|estoy\s+trabajando|laboro)|no\s+me\s+han\s+(corrido|despedido|dado\s+de\s+baja|liquidado)|me\s+van\s+a\s+(correr|despedir|liquidar|dar\s+de\s+baja)|(quieren|piensan)\s+(correrme|despedirme|liquidarme)/iu', $todo)) {
+        return false;
+    }
+    return !preg_match('/me\s+(corrieron|despidieron|dieron\s+de\s+baja|liquidaron)|ya\s+no\s+trabajo|fue\s+mi\s+[uú]ltimo\s+d[ií]a/iu', $todo);
+}
+
+/** true si el texto da un total con indemnización de despido sin ponerlo como "si te llegan a despedir". */
+function ia_texto_total_despido_sin_condicional(string $texto): bool
+{
+    if (!preg_match('/\$\s?\d/u', $texto) || !preg_match('/total/iu', $texto)) return false;
+    if (!preg_match('/\b(3|tres)\s+meses|\b90\s+d[ií]as|indemnizaci/iu', $texto)) return false;
+    if (preg_match('/rescisi|rescind/iu', $texto)) return false;
+    return !preg_match('/\bsi\s+(te|le|lo|la|los|nos)\s+(llegan?\s+a\s+|llegaran\s+a\s+|llegara\s+a\s+)?(corr|desp[ie]d|separ|dan\s+de\s+baja|liquid)|en\s+caso\s+de\s+que\s+(te|le|lo|la)\s+(corr|desp[ie]d|separ)|si\s+(llegaran|llegan|llega)\s+a\s+(correr|despedir)|hipot[eé]tic|si\s+eso\s+(pasa|llega\s+a\s+pasar|ocurre)|cuando\s+(te|le)\s+(corran|despidan)|si\s+(el\s+despido|te\s+despiden|te\s+corren)|si\s+se\s+concreta/iu', $texto);
+}
+
+/** Último salario DIARIO que dijo el cliente (0 si no dijo uno diario). */
+function ia_cliente_salario_diario_dicho(array $textosCliente): float
+{
+    $ultimo = 0.0;
+    foreach ($textosCliente as $t) {
+        if (preg_match_all('/(?:(?:sueldo|salario|pago)\s+(?:diario|por\s+d[ií]a)\s+(?:es\s+|son\s+|de\s+|era\s+)*\$?\s?(\d{2,5}(?:\.\d{1,2})?))|(?:\$?\s?(\d{2,5}(?:\.\d{1,2})?)\s*(?:pesos\s*)?(?:diarios?|al\s+d[ií]a|por\s+d[ií]a|el\s+d[ií]a))/iu', $t, $m, PREG_SET_ORDER)) {
+            $par = end($m);
+            $v = (float)(($par[1] ?? '') !== '' ? $par[1] : ($par[2] ?? 0));
+            if ($v >= 50) $ultimo = $v;
+        }
+    }
+    return $ultimo;
+}
+
+/**
+ * (11-dic-2026, revisión del 9-dic, OK del Lic.) Candados:
+ *  - precio_asesoria_viejo: cotizó la asesoría en $299/$399 (3144; los cursos sí cuestan $299).
+ *  - despido_a_quien_sigue: total con indemnización de despido a quien sigue trabajando, sin "si te llegan a despedir" (3250, 3239, 3152).
+ *  - salario_distinto: pasó a la calculadora un salario diario distinto del que dijo el cliente (3255: dijo $400 y calculó con $500).
+ *  - curso_pedido_asesoria: pidió curso/libros para aprender a litigar y le ofreció horarios de asesoría (3162).
+ */
+function ia_candado_conversacion_11dic(array $mensajes, string $texto, array $herramientasTurno, ?array $calcTurno): ?array
+{
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
+    if (ia_texto_precio_asesoria_viejo($texto)) {
+        return ['clave' => 'precio_asesoria_viejo', 'instruccion' => 'escribiste un precio equivocado para la asesoría. La asesoría telefónica de 1 hora con el Lic. Rubén Buerhend cuesta $499 (los $299 son el precio de cada CURSO, no de la asesoría). Corrige y usa solo $499 para la asesoría.'];
+    }
+    if (ia_cliente_sigue_trabajando($cliente) && ia_texto_total_despido_sin_condicional($texto)) {
+        return ['clave' => 'despido_a_quien_sigue', 'instruccion' => 'la persona sigue trabajando (no la han despedido) y le diste el total con la indemnización de despido como si ya le correspondiera. Mientras no la despidan no hay indemnización que cobrar. Si preguntó por su aguinaldo o finiquito, dale eso primero. Si das el escenario de despido, preséntalo claramente como hipotético: "si te llegaran a despedir sin causa justificada, esto es lo que te correspondería", y dile que no firme nada ni renuncie sin consultarlo. Luego ofrece la asesoría.'];
+    }
+    if (is_array($calcTurno) && isset($calcTurno['_salario_pasado'])) {
+        $dicho = ia_cliente_salario_diario_dicho($cliente);
+        $pasado = (float)$calcTurno['_salario_pasado'];
+        if ($dicho > 0 && $pasado > 0 && abs($dicho - $pasado) > 1 && empty($calcTurno['aviso_salario_minimo'])) {
+            return ['clave' => 'salario_distinto', 'instruccion' => 'la persona dijo que gana $' . number_format($dicho, 2) . ' diarios y pasaste a la calculadora $' . number_format($pasado, 2) . '. Si fue un error, vuelve a llamar calcular_estimado_liquidacion con $' . number_format($dicho, 2) . ' y da ese resultado. Si hubo una razón (ej. convertiste su pago semanal o mensual, o ella misma corrigió el dato), dilo claramente en el mensaje: "tomé $X diarios porque ...".'];
+        }
+    }
+    if (preg_match('/\bcursos?\b|\blibros?\b|aprend\w*\s+(a\s+)?litig|estudiante\s+de\s+derecho|\bpasante\b|diplomado/iu', $ultimo)
+        && preg_match('/horario|te\s+aparto|le\s+aparto|agendar/iu', $texto)
+        && !preg_match('/\bcursos?\b/iu', $texto)) {
+        return ['clave' => 'curso_pedido_asesoria', 'instruccion' => 'la persona preguntó por cursos o material para aprender (no por un problema de su trabajo) y le ofreciste horarios de asesoría. Ofrécele los cursos: cada uno cuesta $299 y con la promoción compra 1 y se le regalan los otros 2 (Nuevo Procedimiento Laboral, Amparo en materia del trabajo y Actas Administrativas); pregúntale cuál quiere para mandarle el link de pago con confirmar_compra_curso. Solo si además tiene un problema laboral propio, menciona la asesoría al final.'];
     }
     return null;
 }
