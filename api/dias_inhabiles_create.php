@@ -13,7 +13,7 @@ $ambito = (string)($in['ambito'] ?? 'todos');
 
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) fail('Fecha inválida.', 400);
 if ($descripcion === '') fail('Falta la descripción.', 400);
-if (!in_array($ambito, ['federal', 'cdmx', 'edomex', 'todos'], true)) fail('Ámbito no válido.', 400);
+if (!in_array($ambito, ['federal', 'cdmx', 'edomex', 'todos', 'asesorias'], true)) fail('Ámbito no válido.', 400);
 
 $pdo = db();
 $stmt = $pdo->prepare(

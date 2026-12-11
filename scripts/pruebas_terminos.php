@@ -13,10 +13,10 @@ $pdo->exec("CREATE TABLE expedientes (id INTEGER PRIMARY KEY, exp TEXT, actor TE
   amparo_instancias TEXT, amparo_tribunal TEXT, amparo_expediente TEXT)");
 $pdo->exec("CREATE TABLE expediente_etapas (expediente_id INT, etapa_key TEXT, fecha TEXT, fecha_programada TEXT, hora TEXT)");
 $pdo->exec("CREATE TABLE expediente_pendientes (id INTEGER PRIMARY KEY, expediente_id INT, descripcion TEXT, fecha_inicio TEXT, dias INT, tipo TEXT, cumplido INT, ia_revisado_en TEXT, orden INT)");
-$pdo->exec("CREATE TABLE dias_inhabiles (fecha TEXT)");
+$pdo->exec("CREATE TABLE dias_inhabiles (fecha TEXT, ambito TEXT DEFAULT 'federal')");
 $pdo->exec("INSERT INTO usuarios VALUES (1,'Rubén','administrador',1),(2,'Abogada','abogado',1),(3,'Otro','abogado',1)");
 // 25-dic-2026 inhábil
-$pdo->exec("INSERT INTO dias_inhabiles VALUES ('2026-12-25')");
+$pdo->exec("INSERT INTO dias_inhabiles (fecha, ambito) VALUES ('2026-12-25','federal'), ('2026-12-24','asesorias')");
 
 $exp = function (int $id, string $rep, int $abog, string $status = '', int $concl = 0) use ($pdo) {
     $pdo->prepare("INSERT INTO expedientes (id, exp, actor, demandado, status, concluido_manual, representamos, abogado_id) VALUES (?,?,?,?,?,?,?,?)")
@@ -208,6 +208,11 @@ $check('amparo viejo se muestra como renglón 1 (amparo directo)', count($ins13)
 $norm = amparo_instancias_normalizar(array_fill(0, 7, ['tipo' => 'queja', 'expediente' => 'Q']));
 $check('máximo 5 instancias', count($norm) === 5);
 $check('renglón vacío se quita y tipo inválido queda vacío', amparo_instancias_normalizar([[], ['tipo' => 'xx', 'expediente' => 'A']]) === [['tipo' => '', 'organo' => '', 'expediente' => 'A', 'fecha_notif' => '', 'fecha_presentacion' => '', 'presentado' => false]]);
+
+// (11-dic-2026) ámbito 'asesorias' solo bloquea la agenda: nunca cuenta para plazos.
+$inh = terminos_dias_inhabiles($pdo);
+$check('día "Solo asesorías" (24-dic) no cuenta para plazos', !isset($inh['2026-12-24']) && !in_array('2026-12-24', $inh, true));
+$check('día federal (25-dic) sí cuenta para plazos', isset($inh['2026-12-25']) || in_array('2026-12-25', $inh, true));
 
 echo $fallas ? "\n❌ $fallas falla(s).\n" : "\n✅ Todas las pruebas de términos pasan.\n";
 exit($fallas ? 1 : 0);

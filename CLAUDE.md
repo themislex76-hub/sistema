@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=197` SUBIDO 11-dic, `style.css?v=17`, `sw.js ela-shell-v122`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=198` ENTREGADO 11-dic, `style.css?v=17`, `sw.js ela-shell-v123`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -34,7 +34,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   080 (`categoria` 'promocion' en expediente_documentos) corrida 30-nov.
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
-  `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. Siguiente libre: 087.**
+  `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. 087 (`dias_inhabiles.ambito` + 'asesorias') ENTREGADA 11-dic. Siguiente libre: 088.**
 - Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (553 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
@@ -356,6 +356,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Días "Solo asesorías" (11-dic, OK del Lic.):** en Días inhábiles, ámbito `asesorias` = cierra la agenda del bot (citas_helpers ya bloquea TODO día de la lista) pero NO cuenta para plazos (`terminos_helpers.php` y `DIAS_INHABILES_SET` de app.js lo ignoran). Usar para 24/31-dic y similares. Migración 087 + zip: terminos_helpers, dias_inhabiles_create, app.js v=198, index, sw v123. ENTREGADO 11-dic, ¿SUBIDO?
 - **Ventas por día (11-dic, pedido del Lic., diseño aprobado en maqueta):** panel arriba de "Ingresos por periodo" (solo admin): 5 cuadros (vendido, promedio/día, mejor día, apartaron→pagaron %, hoy), gráfica con UNA barra por producto en pesos (asesorías azul, documentos naranja, cursos verde; número vendido encima si ≤16 días; detalle al pasar el mouse) y tabla por día con Apartaron, Pagaron y % en color (verde ≥30%, amarillo 20-29, rojo <20). Botones 7 días / este mes / mes anterior / personalizado (máx. 92 días). 🎥 = día en `tiktok_lives`. `api/ventas_por_dia.php` (nuevo) + `ventasPorDiaHTML()`/`vpdBind()` en app.js. Zip: ventas_por_dia.php, app.js v=197, index.html, sw.js v122. SUBIDO 11-dic (el Lic.: "ya quedó"). Ideas para agregar (sin OK): nuevos que escribieron por día y pagos por cada 100 nuevos.
 - **Revisión del bot del 9-dic, 2a parte (11-dic, OK del Lic. "hay que arreglarlo ahorita"):** `ia_candado_conversacion_11dic()`: `[precio_asesoria_viejo]` ($299/$399 para la asesoría), `[despido_a_quien_sigue]` (sigue trabajando y se le da el total con 3 meses sin "si te llegaran a despedir"), `[salario_distinto]` (calculadora con salario diario distinto al que dijo, sin explicar), `[curso_pedido_asesoria]` (pide cursos y se le dan horarios). Prompt 2 versiones "Reglas del 11-dic". Pruebas 566/566. NO hecho: fechas/antigüedad contradictorias (3251, riesgo de falsos), escape de horas extra 3224 (sin texto para reproducir), aguinaldo para quien trabaja 2-3 días/semana (criterio del Lic. pendiente). Zip `api/ia_helpers.php` SUBIDO 10-dic 19:56 (noche del live). Revisar ~13-dic esas etiquetas.
 - **Candado de plazos (10-dic, OK del Lic. "si"):** `[plazo_dias_sin_herramienta_recortado]` cortaba frases CORRECTAS del plazo de 30 días del Art. 52 (154 casos, casi todos rescisión) -> ya no corta "30 días" de rescisión salvo "te quedan N días" o "ya venció" (`ia_oracion_es_plazo_art52()`); `ia_texto_quitar_oraciones()` ya no parte en "Lic./Mtro./Ing./Dr." (caso "con calma. Rubén.") y conserva los saltos de línea. Pruebas 553/553. Zip `api/ia_helpers.php` SUBIDO 10-dic. Esa etiqueta debe bajar mucho desde el 11-dic.

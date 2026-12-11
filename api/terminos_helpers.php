@@ -56,7 +56,7 @@ const TERMINOS_AUDIENCIAS = [
 function terminos_dias_inhabiles(PDO $pdo): array
 {
     $set = [];
-    foreach ($pdo->query('SELECT fecha FROM dias_inhabiles')->fetchAll(PDO::FETCH_COLUMN) as $f) {
+    foreach ($pdo->query("SELECT fecha FROM dias_inhabiles WHERE ambito <> 'asesorias'")->fetchAll(PDO::FETCH_COLUMN) as $f) {
         $set[substr((string)$f, 0, 10)] = true;
     }
     return $set;

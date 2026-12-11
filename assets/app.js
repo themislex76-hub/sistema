@@ -2702,6 +2702,7 @@ const AMBITO_INHABIL_LABEL = {
   cdmx: 'Tribunales locales — CDMX',
   edomex: 'Tribunales locales — Estado de México',
   todos: 'Todos los ámbitos',
+  asesorias: 'Solo asesorías (no cuenta para plazos)',
 };
 
 let DOCUMENTOS_ACTIVOS = []; // documentos del expediente actualmente abierto en el modal
@@ -3617,7 +3618,8 @@ async function loadDiasInhabiles(){
   try{
     const d = await api('GET', 'dias_inhabiles_list.php');
     DIAS_INHABILES = d.dias;
-    DIAS_INHABILES_SET = new Set(d.dias.map(x=>x.fecha));
+    // (11-dic-2026) 'asesorias' = solo bloquea la agenda del bot; nunca cuenta para plazos.
+    DIAS_INHABILES_SET = new Set(d.dias.filter(x=>x.ambito!=='asesorias').map(x=>x.fecha));
   }catch(e){ DIAS_INHABILES = []; DIAS_INHABILES_SET = new Set(); }
 }
 
@@ -8477,7 +8479,7 @@ function diasInhabilesHTML(){
       <td><button class="btn secondary" data-delete-diainhabil="${d.id}" style="padding:5px 10px; font-size:11px;">Quitar</button></td>
     </tr>`).join("");
   return `
-  <div class="notice" style="margin-bottom:18px;">Este calendario se suma a sábados y domingos en <strong>todos</strong> los cómputos automáticos de plazos del sistema (etapas del expediente, amparo, y la pestaña "Pendientes"). Ya viene precargado con los descansos obligatorios de ley (Art. 74 LFT) para 2026 y 2027. Los recesos propios de cada tribunal (Semana Santa, fin de año, "puentes" locales) <strong>no vienen incluidos</strong> porque varían por tribunal y año — agrégalos aquí en cuanto los confirmes con el calendario oficial de cada uno. Ante un vencimiento crítico, verifica siempre con el tribunal.</div>
+  <div class="notice" style="margin-bottom:18px;">Este calendario se suma a sábados y domingos en <strong>todos</strong> los cómputos automáticos de plazos del sistema (etapas del expediente, amparo, y la pestaña "Pendientes"). Ya viene precargado con los descansos obligatorios de ley (Art. 74 LFT) para 2026 y 2027. Los recesos propios de cada tribunal (Semana Santa, fin de año, "puentes" locales) <strong>no vienen incluidos</strong> porque varían por tribunal y año — agrégalos aquí en cuanto los confirmes con el calendario oficial de cada uno. Ante un vencimiento crítico, verifica siempre con el tribunal.<br><br><strong>Asesorías:</strong> ningún día de esta lista se puede agendar. Para cerrar la agenda un día en que los tribunales sí trabajan (ej. 24 o 31 de diciembre), usa el ámbito <strong>"Solo asesorías"</strong>: así no se mueven los plazos.</div>
   <div class="panel"><div class="panel-body" style="padding:18px 24px;">
     <div style="font-family:var(--serif); font-weight:700; font-size:15px; color:var(--ink); margin-bottom:10px;">Agregar día inhábil</div>
     <form id="addDiaInhabilForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
@@ -8489,6 +8491,7 @@ function diasInhabilesHTML(){
           <option value="federal">Federal (Art. 74 LFT)</option>
           <option value="cdmx">Tribunales locales — CDMX</option>
           <option value="edomex">Tribunales locales — Estado de México</option>
+          <option value="asesorias">Solo asesorías (no cuenta para plazos)</option>
         </select>
       </div>
       <button type="submit" class="btn">Agregar</button>
