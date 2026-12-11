@@ -302,6 +302,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   de tareas: CDMX boletín 6:00, Buzón CDMX 6:00, Federal 6:40, Edomex correo 9:30, Jurisprudencia
   lunes 7:00. `schtasks` necesita PowerShell como administrador, un comando a la vez; para cambiar una
   tarea, borrar (`/delete /f`) y recrear sin `/ru`.
+- **Ventanas ocultas (11-dic, pedido del Lic.):** `robots/oculto.vbs` arranca el .bat sin ventana y `robots/ocultar_ventanas_robots.ps1` (PowerShell admin, una vez) cambia la accion de las tareas que corren `ROBOTS\...\run_diario.bat|mantener_sesion.bat` a `wscript oculto.vbs <bat>`; respaldo en `respaldo_tareas_robots.json`, `-Deshacer` regresa todo. No toca entrar/ver.bat ni Multidespacho. ENTREGADO 11-dic, ¿corrido? (no se pudo probar PowerShell aqui).
 - Llave compartida `ROBOT_API_KEY` en `api/robot_credentials.php` (solo en el servidor).
 - Todos reportan heartbeat a `api/robot_heartbeat.php`; panel "Robots de monitoreo" y push si se atrasan.
 - Federal: 2 sesiones por cuenta (laboral y amparo), lee todas las páginas de Vista Global, 5 reintentos
