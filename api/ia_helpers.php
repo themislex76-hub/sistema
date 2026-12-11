@@ -3470,7 +3470,7 @@ const IA_TOOLS = [
     ],
     [
         'name' => 'ofrecer_horarios_asesoria',
-        'description' => 'Consulta horarios reales y disponibles para agendar la asesoría telefónica de pago, cruzando la agenda real de los abogados del despacho (hasta 12 días adelante). Llama esta herramienta cuando la persona confirme que quiere agendar la asesoría (normalmente junto con registrar_interes_asesoria_paga, en el mismo mensaje), o si pregunta directamente qué días/horas hay disponibles. Sin fecha_preferida te regresa horarios repartidos en varios días distintos. Si la persona pide un día concreto ("el jueves", "el lunes", "la próxima semana", "mañana") o dice que los horarios que le diste no le acomodan, vuelve a llamarla CON fecha_preferida para darle los de ese día -- nunca le digas que solo hay los que ya le diste sin buscar primero. Nunca inventes ni prometas un horario sin usar esta herramienta.',
+        'description' => 'Consulta horarios reales y disponibles para agendar la asesoría telefónica de pago, cruzando la agenda real de los abogados del despacho (hasta 12 días adelante). Llama esta herramienta cuando la persona confirme que quiere agendar la asesoría (normalmente junto con registrar_interes_asesoria_paga, en el mismo mensaje), o si pregunta directamente qué días/horas hay disponibles. Sin fecha_preferida te regresa los horarios MÁS CERCANOS (hoy/mañana primero); ofrécele primero los más próximos. Si la persona pide un día concreto ("el jueves", "el lunes", "la próxima semana", "mañana") o dice que los horarios que le diste no le acomodan, vuelve a llamarla CON fecha_preferida para darle los de ese día -- nunca le digas que solo hay los que ya le diste sin buscar primero. Nunca inventes ni prometas un horario sin usar esta herramienta.',
         'input_schema' => [
             'type' => 'object',
             'properties' => [
@@ -6518,8 +6518,11 @@ function ia_resultado_ofrecer_horarios(PDO $pdo, string $telefono, ?array $lead,
 }
 
 /**
- * Elige qué horarios ofrecer (máx. 5). Sin fecha preferida: repartidos,
- * máximo 2 por día, para cubrir al menos 3 días distintos. Con fecha
+ * Elige qué horarios ofrecer (máx. 5). Sin fecha preferida: los MÁS CERCANOS,
+ * máximo 3 por día (11-dic-2026, decisión del Lic. "lo mejor para vender":
+ * quien aparta para 2+ días después paga 12% vs ~30% hoy/mañana; antes eran
+ * máx. 2 por día en 3+ días, del 27-nov). Si no puede ese día, pide otro y se
+ * busca con fecha_preferida. Con fecha
  * preferida: los de ese día (o del siguiente día con lugar).
  */
 function ia_horarios_para_ofrecer(array $todos, string $fechaPreferida = ''): array
@@ -6538,7 +6541,7 @@ function ia_horarios_para_ofrecer(array $todos, string $fechaPreferida = ''): ar
     $porDia = [];
     $elegidos = [];
     foreach ($todos as $h) {
-        if (($porDia[$h['fecha']] ?? 0) >= 2) continue;
+        if (($porDia[$h['fecha']] ?? 0) >= 3) continue;
         $porDia[$h['fecha']] = ($porDia[$h['fecha']] ?? 0) + 1;
         $elegidos[] = $h;
         if (count($elegidos) >= 5) break;

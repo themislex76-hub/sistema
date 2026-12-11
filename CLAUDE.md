@@ -155,7 +155,7 @@ solo)**. Avisos inyectados en resultados de herramientas: vacaciones anteriores,
 conciliación, zona frontera, salario mínimo. Mensajes al bot que empiezan con
 "[Aviso interno del sistema" son del sistema: obedecer y nunca mencionarlos al cliente.
 
-**Horarios:** `ia_horarios_para_ofrecer()` reparte (máx. 2 por día, 3+ días) y `ofrecer_horarios_asesoria`
+**Horarios:** `ia_horarios_para_ofrecer()` da los 5 MÁS CERCANOS, máx. 3 por día (11-dic, Lic.: "lo mejor para vender"; antes máx. 2 por día en 3+ días; apartar a 2+ días paga 12% vs ~30%; medir pagan/apartan en Ventas por día, era 24% del 1 al 10-dic; zip ia_helpers ENTREGADO 11-dic, ¿SUBIDO?) y `ofrecer_horarios_asesoria`
 acepta `fecha_preferida` cuando la persona pide un día.
 
 **Seguimientos automáticos:** `cron_seguimiento_calculadora.php` (2 recordatorios en 24 h, con monto),

@@ -530,8 +530,12 @@ foreach (['2026-11-27' => ['12:00','13:00','14:00','15:00','16:00'], '2026-11-30
 }
 $of = ia_horarios_para_ofrecer($hs);
 $dias = array_unique(array_column($of, 'fecha'));
-caso('sin día pedido: 5 horarios en al menos 3 días distintos, máx. 2 por día',
-    count($of) === 5 && count($dias) >= 3 && max(array_count_values(array_column($of, 'fecha'))) <= 2);
+caso('sin día pedido (11-dic): los 5 más cercanos, máx. 3 por día (3 del 27-nov + 2 del 30-nov)',
+    count($of) === 5 && max(array_count_values(array_column($of, 'fecha'))) <= 3
+    && array_column($of, 'fecha') === ['2026-11-27','2026-11-27','2026-11-27','2026-11-30','2026-11-30']
+    && $of[0]['hora_inicio'] === '12:00' && $of[3]['hora_inicio'] === '11:00');
+$pocos = ia_horarios_para_ofrecer(array_values(array_filter($hs, fn($h) => !($h['fecha'] === '2026-11-27' && $h['hora_inicio'] !== '16:00'))));
+caso('de noche (solo queda 1 hoy): 1 de hoy + 3 del siguiente día + 1 del otro', array_column($pocos, 'fecha') === ['2026-11-27','2026-11-30','2026-11-30','2026-11-30','2026-12-01']);
 $jue = ia_horarios_para_ofrecer($hs, '2026-12-03');
 caso('pide el jueves 3-dic: solo horarios de ese día', count($jue) === 3 && array_unique(array_column($jue, 'fecha')) === ['2026-12-03']);
 $sab = ia_horarios_para_ofrecer($hs, '2026-11-28');
