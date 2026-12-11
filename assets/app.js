@@ -5090,6 +5090,152 @@ function asuntosPagoSinReportarHTML(){
   `;
 }
 
+// (11-dic-2026, pedido del Lic.) "Ventas por día" arriba de Ingresos por periodo:
+// asesorías $499, documentos $49 y cursos pagados por día (una barra por producto),
+// cuántos apartaron horario y qué % pagó. Solo Administrador. Datos: api/ventas_por_dia.php.
+let VPD = {rango:'mes', desde:'', hasta:'', data:null, cargando:false, error:null, clave:''};
+function vpdFechaLocal(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function vpdRango(){
+  const hoy = new Date();
+  if(VPD.rango==='7'){ const d = new Date(hoy); d.setDate(d.getDate()-6); return {desde:vpdFechaLocal(d), hasta:vpdFechaLocal(hoy)}; }
+  if(VPD.rango==='anterior'){ const a = new Date(hoy.getFullYear(), hoy.getMonth()-1, 1), b = new Date(hoy.getFullYear(), hoy.getMonth(), 0); return {desde:vpdFechaLocal(a), hasta:vpdFechaLocal(b)}; }
+  if(VPD.rango==='personalizado' && VPD.desde && VPD.hasta) return {desde:VPD.desde, hasta:VPD.hasta};
+  return {desde:vpdFechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), hasta:vpdFechaLocal(hoy)};
+}
+async function vpdCargar(){
+  const r = vpdRango(), clave = r.desde+'|'+r.hasta;
+  if(VPD.cargando || (VPD.clave===clave && VPD.data)) return;
+  VPD.cargando = true; VPD.error = null; VPD.clave = clave;
+  try{ VPD.data = await api('GET', 'ventas_por_dia.php?desde='+encodeURIComponent(r.desde)+'&hasta='+encodeURIComponent(r.hasta)); }
+  catch(e){ VPD.data = null; VPD.error = (e && e.message) || 'No se pudo cargar.'; }
+  VPD.cargando = false;
+  if(VIEW==='ingresos') renderViewBody();
+}
+const VPD_DIAS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const VPD_MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const VPD_COL = ['#257de0','#f47230','#00b894'], VPD_NOM = ['Asesorías','Documentos','Cursos'], VPD_KEY = ['asesorias','documentos','cursos'];
+function vpdPesos(n){ return '$' + Math.round(n||0).toLocaleString('es-MX'); }
+function vpdDia(f, conMes){ const d = new Date(f+'T12:00:00'); return VPD_DIAS[d.getDay()]+' '+d.getDate()+(conMes?' '+VPD_MESES[d.getMonth()]:''); }
+function vpdPct(p, a){
+  if(!a) return '<span class="vpd-pct">—</span>';
+  const v = p/a, c = v>=.3 ? 'ok' : (v>=.2 ? 'mid' : 'bajo');
+  return `<span class="vpd-pct ${c}">${Math.round(v*100)}%</span>`;
+}
+function ventasPorDiaHTML(){
+  const r = vpdRango();
+  if(!VPD.data || VPD.clave !== r.desde+'|'+r.hasta) setTimeout(vpdCargar, 0);
+  const chips = [['7','Últimos 7 días'],['mes','Este mes'],['anterior','Mes anterior'],['personalizado','Personalizado']];
+  const css = `<style>
+  .vpd-tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:16px 18px}
+  .vpd-tile{border:1px solid var(--border);border-radius:12px;padding:11px 13px;background:linear-gradient(180deg,#fff,#fbf9f4)}
+  .vpd-tile .l{font-size:11px;color:var(--gray);text-transform:uppercase;letter-spacing:.04em}
+  .vpd-tile .v{font-family:var(--serif);font-size:24px;margin-top:3px}
+  .vpd-tile .d{font-size:12px;color:var(--gray);margin-top:2px}
+  .vpd-tile.hero{background:var(--ink);color:#fff;border-color:var(--ink)} .vpd-tile.hero .l,.vpd-tile.hero .d{color:var(--brass-light)}
+  .vpd-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;padding:0 18px 4px}
+  .vpd-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .vpd-chart{position:relative;padding:2px 18px 6px} .vpd-chart svg text{font-family:var(--sans);font-size:11px;fill:var(--gray)}
+  .vpd-tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;opacity:0;white-space:nowrap;z-index:5}
+  .vpd-tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+  .vpd-table td.n,.vpd-table th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .vpd-table td:first-child{white-space:nowrap} .vpd-table tr.hoy td{background:#fdf8ec;font-weight:600} .vpd-table tr.cero td{color:#b0b5bf}
+  .vpd-table tr.tot td{background:var(--parchment);font-weight:700}
+  .vpd-cnt{color:var(--gray);font-size:11.5px;margin-right:3px}
+  .vpd-bar{display:inline-block;height:8px;border-radius:4px;background:var(--brass);opacity:.75;vertical-align:middle;margin-left:8px}
+  .vpd-pct{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:600;margin-left:4px}
+  .vpd-pct.ok{background:var(--green-bg);color:var(--green)} .vpd-pct.mid{background:var(--amber-bg);color:#8a5a12} .vpd-pct.bajo{background:var(--red-bg);color:var(--red)}
+  .vpd-scroll{overflow-x:auto}
+  @media (max-width:900px){ .vpd-tiles{grid-template-columns:repeat(2,1fr)} .vpd-chart{overflow-x:auto} .vpd-chart svg{min-width:680px} .vpd-table{min-width:640px} }
+  </style>`;
+  const head = `<div class="panel-head" style="flex-wrap:wrap;gap:10px;">
+      <div><h3>📈 Ventas por día</h3><div style="color:var(--gray);font-size:12px;margin-top:2px;">Asesorías, documentos y cursos pagados · ${vpdDia(r.desde,true)} al ${vpdDia(r.hasta,true)}</div></div>
+      <div class="filters" style="margin:0;">${chips.map(([v,l])=>`<div class="chip vpd-chip ${VPD.rango===v?'active':''}" data-vpd="${v}">${l}</div>`).join('')}</div>
+    </div>
+    ${VPD.rango==='personalizado' ? `<div style="display:flex;gap:10px;align-items:end;padding:10px 18px 0;">
+      <div class="field" style="margin:0;"><label>Desde</label><input type="date" id="vpdDesde" value="${VPD.desde||r.desde}"></div>
+      <div class="field" style="margin:0;"><label>Hasta</label><input type="date" id="vpdHasta" value="${VPD.hasta||r.hasta}"></div>
+      <button class="btn" id="vpdAplicar">Aplicar</button><span style="color:var(--gray);font-size:11.5px;">Máximo 3 meses.</span></div>` : ''}`;
+  if(!VPD.data || VPD.clave !== r.desde+'|'+r.hasta){
+    return `${css}<div class="panel">${head}<div class="panel-body"><div class="empty">${VPD.error ? 'No se pudo cargar: '+escapeHTML(VPD.error) : 'Cargando ventas…'}</div></div></div>`;
+  }
+  const hoyF = VPD.data.hoy;
+  const rows = (VPD.data.dias||[]).map(d=>{
+    const q = VPD_KEY.map(k=>d[k].n), m = VPD_KEY.map(k=>d[k].total);
+    return {f:d.fecha, live:d.live, ap:d.apartaron, q, m, t:m[0]+m[1]+m[2]};
+  });
+  const n = rows.length || 1;
+  const tot = rows.reduce((s,x)=>s+x.t,0), totQ = [0,1,2].map(k=>rows.reduce((s,x)=>s+x.q[k],0)), totM = [0,1,2].map(k=>rows.reduce((s,x)=>s+x.m[k],0));
+  const AP = rows.reduce((s,x)=>s+x.ap,0), PG = totQ[0];
+  const maxT = Math.max(0, ...rows.map(x=>x.t)), best = rows.find(x=>x.t===maxT && maxT>0);
+  const hoyR = rows.find(x=>x.f===hoyF), prom = tot/n;
+  const tiles = `<div class="vpd-tiles">
+    <div class="vpd-tile hero"><div class="l">Vendido en el periodo</div><div class="v">${vpdPesos(tot)}</div><div class="d">${totQ[0]} asesorías · ${totQ[1]} doc. · ${totQ[2]} cursos</div></div>
+    <div class="vpd-tile"><div class="l">Promedio por día</div><div class="v">${vpdPesos(prom)}</div><div class="d">${rows.length} día${rows.length===1?'':'s'}</div></div>
+    <div class="vpd-tile"><div class="l">Mejor día</div><div class="v">${best?vpdPesos(best.t):'—'}</div><div class="d">${best?vpdDia(best.f,true)+(best.live?' · 🎥 live':''):'sin ventas'}</div></div>
+    <div class="vpd-tile"><div class="l">Apartaron → pagaron</div><div class="v">${AP?Math.round(PG/AP*100)+'%':'—'}</div><div class="d">${AP} apartaron · ${PG} pagaron</div></div>
+    <div class="vpd-tile"><div class="l">Hoy</div><div class="v">${hoyR?vpdPesos(hoyR.t):'—'}</div><div class="d">${hoyR ? (hoyR.t>=prom?'<span style="color:var(--green)">▲</span> arriba del promedio':'<span style="color:var(--red)">▼</span> abajo del promedio') : 'fuera del periodo'}</div></div>
+  </div>`;
+  // gráfica: una barra por producto, en pesos
+  const W = 940, H = 240, L = 54, B = 26, T = 16, bw = (W-L-10)/n;
+  const mx = Math.max(1, ...rows.flatMap(x=>x.m)), paso = mx>4000 ? 1000 : 500, yTop = Math.ceil(mx/paso)*paso;
+  const y = v => H-B-(v/yTop)*(H-B-T);
+  const cada = n>45 ? 7 : (n>16 ? 2 : 1); // cuántas etiquetas de día se muestran
+  const hoyIdx = rows.findIndex(x=>x.f===hoyF);
+  let s = `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventas por día">`;
+  for(let g=0; g<=yTop; g+=paso) s += `<line x1="${L}" x2="${W-10}" y1="${y(g)}" y2="${y(g)}" stroke="#efe9dc"/><text x="${L-8}" y="${y(g)+4}" text-anchor="end">${vpdPesos(g)}</text>`;
+  rows.forEach((x,i)=>{
+    const bwi = Math.max(2, bw*.22), gap = n>16 ? 1 : 2, x0 = L+i*bw+(bw-3*bwi-2*gap)/2;
+    if(i%2) s += `<rect x="${L+i*bw}" y="${T}" width="${bw}" height="${H-B-T}" fill="#faf7f0"/>`;
+    x.m.forEach((m,k)=>{
+      if(!m) return;
+      const bx = x0+k*(bwi+gap), yy = y(m), r4 = Math.min(4, bwi/2, (H-B-yy)/2);
+      s += `<path d="M${bx},${H-B} V${yy+r4} q0,-${r4} ${r4},-${r4} H${bx+bwi-r4} q${r4},0 ${r4},${r4} V${H-B}Z" fill="${VPD_COL[k]}"/>`;
+      if(n<=16) s += `<text x="${bx+bwi/2}" y="${yy-5}" text-anchor="middle" style="fill:var(--ink);font-size:10.5px;font-weight:600">${x.q[k]}</text>`;
+    });
+    if(x.f===hoyF || (i%cada===0 && (hoyIdx<0 || Math.abs(i-hoyIdx)>=cada || cada===1))) s += `<text x="${L+i*bw+bw/2}" y="${H-8}" text-anchor="middle"${x.f===hoyF?' style="fill:var(--ink);font-weight:700"':''}>${vpdDia(x.f,false)}${x.live?' 🎥':''}</text>`;
+    s += `<rect class="vpd-hit" data-i="${i}" x="${L+i*bw}" y="${T}" width="${bw}" height="${H-B-T}" fill="transparent"/>`;
+  });
+  s += '</svg>';
+  const cell = (q,m) => q ? `<span class="vpd-cnt">${q} ·</span>${vpdPesos(m)}` : '—';
+  const filas = [...rows].reverse().map(x=>`<tr class="${x.f===hoyF?'hoy':''}${x.t||x.ap?'':' cero'}">
+      <td>${vpdDia(x.f,true)}${x.f===hoyF?' (hoy)':''}${x.live?' 🎥':''}</td>
+      ${[0,1,2].map(k=>`<td class="n">${cell(x.q[k],x.m[k])}</td>`).join('')}
+      <td class="n">${x.ap||'—'}</td><td class="n">${x.q[0]} ${vpdPct(x.q[0],x.ap)}</td>
+      <td class="n"><strong>${vpdPesos(x.t)}</strong><span class="vpd-bar" style="width:${maxT?Math.round(x.t/maxT*70):0}px"></span></td></tr>`).join('');
+  window.VPD_ROWS = rows;
+  return `${css}<div class="panel">${head}
+    ${tiles}
+    <div class="vpd-legend">${[0,1,2].map(k=>`<span><i style="background:${VPD_COL[k]}"></i>${VPD_NOM[k]}${k===0?' $499':(k===1?' $49':' $299')}</span>`).join('')}<span>🎥 día de live</span>
+      <span style="color:var(--gray)">${n<=16?'El número arriba de cada barra es cuántas se vendieron; ':''}pasa el mouse por un día para ver los pesos.</span></div>
+    <div class="vpd-chart" id="vpdChart">${s}<div class="vpd-tip" id="vpdTip"></div></div>
+    <div class="panel-body vpd-scroll" style="padding:0;"><table class="vpd-table"><thead><tr><th>Día</th><th class="n">Asesorías</th><th class="n">Documentos</th><th class="n">Cursos</th><th class="n">Apartaron</th><th class="n">Pagaron</th><th class="n">Total del día</th></tr></thead>
+    <tbody>${filas}<tr class="tot"><td>Total</td>${[0,1,2].map(k=>`<td class="n">${cell(totQ[k],totM[k])}</td>`).join('')}<td class="n">${AP}</td><td class="n">${PG} ${vpdPct(PG,AP)}</td><td class="n">${vpdPesos(tot)}</td></tr></tbody></table>
+    <div style="padding:8px 14px 12px;color:var(--gray);font-size:11.5px;">"Pagaron" = asesorías pagadas ese día; el % es contra los que apartaron ese mismo día (verde 30% o más, amarillo 20-29%, rojo menos de 20%). 🎥 = día con live capturado en el Embudo.</div></div>
+  </div>`;
+}
+function vpdBind(){
+  document.querySelectorAll('.vpd-chip').forEach(el=>el.addEventListener('click', ()=>{
+    VPD.rango = el.dataset.vpd; VPD.data = null; renderViewBody();
+  }));
+  const ap = document.getElementById('vpdAplicar');
+  if(ap) ap.addEventListener('click', ()=>{
+    VPD.desde = document.getElementById('vpdDesde').value; VPD.hasta = document.getElementById('vpdHasta').value;
+    VPD.data = null; renderViewBody();
+  });
+  const ch = document.getElementById('vpdChart'), tip = document.getElementById('vpdTip');
+  if(ch && tip) ch.querySelectorAll('.vpd-hit').forEach(h=>{
+    const mostrar = e=>{
+      const x = (window.VPD_ROWS||[])[h.dataset.i]; if(!x) return;
+      const b = ch.getBoundingClientRect(), cx = (e.touches?e.touches[0].clientX:e.clientX), cy = (e.touches?e.touches[0].clientY:e.clientY);
+      tip.innerHTML = `<b>${vpdDia(x.f,true)}${x.live?' · 🎥 live':''}</b><br>` + [0,1,2].map(k=>`<i style="background:${VPD_COL[k]}"></i>${VPD_NOM[k]}: ${x.q[k]} · ${vpdPesos(x.m[k])}`).join('<br>') + `<br>Apartaron: ${x.ap}<br><b>Total ${vpdPesos(x.t)}</b>`;
+      let left = cx-b.left+14; if(left > b.width-200) left = cx-b.left-200;
+      tip.style.left = left+'px'; tip.style.top = Math.max(0, cy-b.top-30)+'px'; tip.style.opacity = 1;
+    };
+    h.addEventListener('mousemove', mostrar); h.addEventListener('touchstart', mostrar, {passive:true});
+    h.addEventListener('mouseleave', ()=>{ tip.style.opacity = 0; });
+  });
+}
+
 function ingresosHTML(){
   const rango = rangoPeriodo(INGRESOS_PERIODO);
   const isAdmin = CURRENT_USER.role === 'Administrador';
@@ -5117,6 +5263,7 @@ function ingresosHTML(){
   ];
 
   return `
+  ${isAdmin ? ventasPorDiaHTML() : ''}
   <div class="filters" style="margin-bottom:16px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
     <div class="filters" style="margin:0;">
       ${chips.map(([v,label])=>`<div class="chip ${INGRESOS_PERIODO===v?'active':''}" data-periodo="${v}">${label}</div>`).join("")}
@@ -8787,6 +8934,7 @@ function bindViewBody(){
       }
     });
   }
+  if(VIEW==='ingresos' && typeof vpdBind==='function') vpdBind();
   const aplicarPeriodoBtn = document.getElementById('aplicarPeriodoBtn');
   if(aplicarPeriodoBtn){
     aplicarPeriodoBtn.addEventListener('click', ()=>{
