@@ -116,6 +116,8 @@ $stmt->execute([
     ':uid' => $user['id'],
 ]);
 $nuevoId = (int)$pdo->lastInsertId(); // antes del UPDATE (que deja lastInsertId en 0)
+// Desde "Nuevo con IA" / "Llenar datos con IA": misma nota que datos_ia_registrar_documento().
+if (!empty($_POST['para_ia'])) log_historial($pdo, $expedienteId, $user, 'documento', null, 'Subido para leer con IA: ' . $nombreOriginal);
 
 // Igual que documentos_upload.php: avisa al Informe Ejecutivo que hay algo nuevo que leer.
 $pdo->prepare('UPDATE expedientes SET actualizado_en = NOW() WHERE id = :id')->execute([':id' => $expedienteId]);

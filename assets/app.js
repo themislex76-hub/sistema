@@ -3109,12 +3109,21 @@ function abrirDatosIA(expedienteId){
     btnIniciar.disabled = true;
     btnCerrar.disabled = true;
     progreso.innerHTML = 'Subiendo documentos <span class="loading-dots"><span></span><span></span><span></span></span>';
+    // (12-dic-2026) DonWeb corta subidas de más de ~2 MB (y varios archivos juntos las pasan fácil): aquí solo
+    // va el texto y se crea el expediente; cada archivo se manda después, uno por uno y en pedazos de 1 MB,
+    // con subirDocumento(). Los de más de 20 MB se avisan antes.
+    const muyPesados = demandas.concat(archivos).filter(f=> f.size > DOC_MAX_BYTES);
+    if(muyPesados.length){
+      progreso.innerHTML = '<span style="color:var(--red);">Pesan más de 20 MB (redúcelos con "Comprimir PDF" o divídelos): ' + muyPesados.map(f=> escapeHTML(f.name) + ' (' + docPesoMB(f.size) + ')').join(', ') + '</span>';
+      btnIniciar.disabled = false; btnCerrar.disabled = false;
+      return;
+    }
+    const grandes = demandas.map(f=> ({f, cat:'demanda'})).concat(archivos.map(f=> ({f, cat:'datos_cliente'})));
     const fd = new FormData();
     if(expedienteId) fd.append('id', String(expedienteId));
     if(selSocio) fd.append('abogado_id', selSocio.value);
-    demandas.forEach(f=> fd.append('demanda[]', f));
-    archivos.forEach(f=> fd.append('archivos[]', f));
     if(texto) fd.append('texto', texto);
+    fd.append('grandes', String(grandes.length));
     const headers = {};
     if(CSRF_TOKEN) headers['X-CSRF-Token'] = CSRF_TOKEN;
     let subida;
@@ -3129,6 +3138,21 @@ function abrirDatosIA(expedienteId){
       return;
     }
     if(!expedienteId) creadoId = subida.id;
+    subida.documentos = subida.documentos || [];
+    subida.errores = subida.errores || [];
+    for(let k = 0; k < grandes.length; k++){
+      const g = grandes[k];
+      const etiqueta = 'Subiendo ' + (k + 1) + ' de ' + grandes.length + ': ' + escapeHTML(g.f.name);
+      progreso.innerHTML = etiqueta + ' <span class="loading-dots"><span></span><span></span><span></span></span>';
+      try{
+        const r = await subirDocumento(subida.id, g.f, g.cat, pct=>{
+          progreso.innerHTML = etiqueta + ' (' + pct + '%)';
+        }, true);
+        if(r && r.id) subida.documentos.push({id: r.id, nombre: g.f.name});
+      }catch(err){
+        subida.errores.push('"' + g.f.name + '": ' + err.message);
+      }
+    }
     const lineas = [];
     (subida.errores || []).forEach(e=> lineas.push(`<div style="color:var(--red);">✗ ${escapeHTML(e)}</div>`));
     let llenados = [], preguntas = 0, pendientes = 0;
@@ -3200,11 +3224,11 @@ async function docEnviarFormulario(url, fd){
   return json.data;
 }
 
-async function subirDocumento(expedienteId, file, categoria, onProgreso){
+async function subirDocumento(expedienteId, file, categoria, onProgreso, paraIA){
   if(file.size > DOC_MAX_BYTES){
     throw new Error('"' + file.name + '" pesa ' + docPesoMB(file.size) + '; el máximo es 20 MB. Redúcelo con "Comprimir PDF" o divídelo en partes.');
   }
-  if(file.size <= DOC_PEDAZO_BYTES){
+  if(file.size <= DOC_PEDAZO_BYTES && !paraIA){
     const fd = new FormData();
     fd.append('expediente_id', String(expedienteId));
     fd.append('categoria', categoria);
@@ -3230,6 +3254,7 @@ async function subirDocumento(expedienteId, file, categoria, onProgreso){
       fd.append('total', String(total));
       fd.append('nombre', file.name);
       fd.append('tamano_total', String(file.size));
+      if(paraIA) fd.append('para_ia', '1');
       fd.append('pedazo', pedazo, 'pedazo.bin');
       try{
         resultado = await docEnviarFormulario('documentos_upload_pedazo.php', fd);

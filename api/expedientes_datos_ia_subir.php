@@ -33,7 +33,10 @@ foreach (['demanda' => 'demanda', 'archivos' => 'datos_cliente'] as $campo => $c
     }
 }
 if (count($archivos) > 30) fail('Son demasiados archivos de una vez (máximo 30).', 400);
-if (!$archivos && $texto === '') fail('Sube la demanda, algún documento o pega los datos del cliente.', 400);
+// (12-dic-2026) Los archivos de más de 1 MB ya no vienen aquí: la pantalla los manda después en pedazos
+// (documentos_upload_pedazo.php, porque DonWeb corta subidas de más de ~2 MB); 'grandes' dice cuántos vienen.
+$grandes = (int)($_POST['grandes'] ?? 0);
+if (!$archivos && $texto === '' && $grandes <= 0) fail('Sube la demanda, algún documento o pega los datos del cliente.', 400);
 if (mb_strlen($texto) > 60000) fail('El texto es demasiado largo (máximo 60,000 caracteres).', 400);
 
 if ($id > 0) {
