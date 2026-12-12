@@ -356,6 +356,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Calculadora y vacaciones prescritas (12-dic, caso Arely 5217731322305, SIN OK):** `max_vacaciones_anteriores_no_prescritas_lft()` solo topa el TOTAL de días, no revisa de qué año son: aceptó 6 días del 1er año (aniversario 19-03-2025, prescritos 19-09-2026, baja 30-11-2026). El Lic. decidió mandarle el documento CON los 6 días (la empresa contaba su año desde el alta IMSS de agosto). Propuesto: que la calculadora pregunte/considere el año de los días pendientes.
 - **Subida de documentos (12-dic, OK del Lic. "en pedazos"):** DonWeb corta con "408 Request Timeout" toda subida de más de ~2 MB (también
   desde datos móviles; PHP ya está en 64M con `.user.ini` en la raíz de /sistema/, SUBIDO). Arreglo: archivos >1 MB se mandan en pedazos de 1 MB
   a `api/documentos_upload_pedazo.php` (los junta al llegar el último, verifica tamaño, limpia restos de +1 día); `subirDocumento()` revisa el
