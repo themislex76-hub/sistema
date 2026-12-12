@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=199` ENTREGADO 12-dic, `style.css?v=17`, `sw.js ela-shell-v124`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=199` SUBIDO 12-dic, `style.css?v=17`, `sw.js ela-shell-v124`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -360,7 +360,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   desde datos móviles; PHP ya está en 64M con `.user.ini` en la raíz de /sistema/, SUBIDO). Arreglo: archivos >1 MB se mandan en pedazos de 1 MB
   a `api/documentos_upload_pedazo.php` (los junta al llegar el último, verifica tamaño, limpia restos de +1 día); `subirDocumento()` revisa el
   tope de 20 MB antes de subir, muestra %, reintenta cada pedazo 3 veces, y el botón Subir sigue con los demás si uno falla. Probado con servidor
-  local (0.5 a 19 MB, idénticos byte a byte). Zip: documentos_upload_pedazo.php, app.js v=199, index.html, sw.js v124. ENTREGADO 12-dic, ¿subido?
+  local (0.5 a 19 MB, idénticos byte a byte). Zip: documentos_upload_pedazo.php, app.js v=199, index.html, sw.js v124. SUBIDO 12-dic y FUNCIONA (el Lic.: "ya están subiendo").
   Falta: "Nuevo con IA" (`expedientes_datos_ia_subir.php`) y los robots (`documentos_subir_robot.php`, JSON base64) siguen en una sola petición:
   revisar con SQL si dejaron de entrar PDF >2 MB. Borrar `api/debug_limites_subida.php` del servidor cuando quede resuelto.
 - **Días "Solo asesorías" (11-dic, OK del Lic.):** en Días inhábiles, ámbito `asesorias` = cierra la agenda del bot (citas_helpers ya bloquea TODO día de la lista) pero NO cuenta para plazos (`terminos_helpers.php` y `DIAS_INHABILES_SET` de app.js lo ignoran). Usar para 24/31-dic y similares (24 y 31-dic-2026 YA cargados 11-dic). Migración 087 CORRIDA 11-dic + zip: terminos_helpers, dias_inhabiles_create, app.js v=198, index, sw v123. SUBIDO 11-dic.
