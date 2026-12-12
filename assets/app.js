@@ -3171,25 +3171,78 @@ function abrirDatosIA(expedienteId){
   });
 }
 
-async function subirDocumento(expedienteId, file, categoria){
-  const fd = new FormData();
-  fd.append('expediente_id', String(expedienteId));
-  fd.append('categoria', categoria);
-  fd.append('archivo', file);
+// (12-dic-2026) El servidor de DonWeb corta con "408 Request Timeout" las subidas de más de ~2 MB,
+// así que los archivos de más de 1 MB se mandan en pedazos de 1 MB (api/documentos_upload_pedazo.php)
+// y el servidor los junta. Los chicos siguen por documentos_upload.php como siempre.
+const DOC_MAX_BYTES = 20 * 1024 * 1024;
+const DOC_PEDAZO_BYTES = 1024 * 1024;
+
+function docPesoMB(bytes){ return (bytes / 1048576).toFixed(1) + ' MB'; }
+
+async function docEnviarFormulario(url, fd){
   const opts = {method:'POST', body: fd, credentials:'same-origin', headers:{}};
   if(CSRF_TOKEN) opts.headers['X-CSRF-Token'] = CSRF_TOKEN;
-  let res, json;
+  let res;
   try{
-    res = await fetch(API_BASE + 'documentos_upload.php', opts);
-    json = await res.json();
+    res = await fetch(API_BASE + url, opts);
   }catch(e){
     throw new Error('No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.');
   }
-  if(!json || json.ok !== true){
-    const msg = (json && json.error) ? json.error : ('Error del servidor ('+res.status+').');
-    throw new Error(msg);
+  let json = null;
+  try{ json = await res.json(); }catch(e){ json = null; }
+  if(!json){
+    if(res.status === 408 || res.status === 413 || res.status === 504){
+      throw new Error('El servidor cortó la subida (error ' + res.status + '). Intenta de nuevo.');
+    }
+    throw new Error('El servidor respondió con un error (' + res.status + '). Intenta de nuevo.');
   }
+  if(json.ok !== true) throw new Error(json.error || ('Error del servidor (' + res.status + ').'));
   return json.data;
+}
+
+async function subirDocumento(expedienteId, file, categoria, onProgreso){
+  if(file.size > DOC_MAX_BYTES){
+    throw new Error('"' + file.name + '" pesa ' + docPesoMB(file.size) + '; el máximo es 20 MB. Redúcelo con "Comprimir PDF" o divídelo en partes.');
+  }
+  if(file.size <= DOC_PEDAZO_BYTES){
+    const fd = new FormData();
+    fd.append('expediente_id', String(expedienteId));
+    fd.append('categoria', categoria);
+    fd.append('archivo', file);
+    const r = await docEnviarFormulario('documentos_upload.php', fd);
+    if(onProgreso) onProgreso(100);
+    return r;
+  }
+  const total = Math.ceil(file.size / DOC_PEDAZO_BYTES);
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const subidaId = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  let resultado = null;
+  for(let i = 0; i < total; i++){
+    const pedazo = file.slice(i * DOC_PEDAZO_BYTES, Math.min(file.size, (i + 1) * DOC_PEDAZO_BYTES));
+    let intento = 0;
+    for(;;){
+      const fd = new FormData();
+      fd.append('expediente_id', String(expedienteId));
+      fd.append('categoria', categoria);
+      fd.append('subida_id', subidaId);
+      fd.append('indice', String(i));
+      fd.append('total', String(total));
+      fd.append('nombre', file.name);
+      fd.append('tamano_total', String(file.size));
+      fd.append('pedazo', pedazo, 'pedazo.bin');
+      try{
+        resultado = await docEnviarFormulario('documentos_upload_pedazo.php', fd);
+        break;
+      }catch(err){
+        intento++;
+        if(intento >= 3) throw err;
+        await new Promise(r => setTimeout(r, 2000 * intento));
+      }
+    }
+    if(onProgreso) onProgreso(Math.round((i + 1) * 100 / total));
+  }
+  return resultado;
 }
 
 // ---------------------------------------------------------------
@@ -10537,18 +10590,33 @@ function bindModalTabEvents(){
       const otros = files.filter(f => !esImagen(f));
 
       // PDF/Word/Excel se suben tal cual, sin recorte.
+      // (12-dic-2026) Si un archivo falla (p. ej. pesa más de 20 MB), se siguen subiendo los demás
+      // y al final se dice cuáles no se subieron y por qué.
       if(otros.length){
         subirDocumentoBtn.disabled = true;
-        if(status) status.textContent = 'Subiendo...';
-        try{
-          for(const f of otros) await subirDocumento(ACTIVE_CASE.id, f, categoria);
-          await loadDocumentos(ACTIVE_CASE.id);
-        }catch(err){
-          if(status) status.textContent = 'Error: ' + err.message;
-          subirDocumentoBtn.disabled = false;
+        const fallidos = [];
+        let subidos = 0;
+        for(let k = 0; k < otros.length; k++){
+          const f = otros[k];
+          const cuenta = otros.length > 1 ? (k + 1) + ' de ' + otros.length + ': ' : '';
+          if(status) status.textContent = 'Subiendo ' + cuenta + f.name + '...';
+          try{
+            await subirDocumento(ACTIVE_CASE.id, f, categoria, pct=>{
+              if(status) status.textContent = 'Subiendo ' + cuenta + f.name + ' (' + pct + '%)';
+            });
+            subidos++;
+          }catch(err){
+            fallidos.push(err.message.indexOf(f.name) >= 0 ? err.message : ('"' + f.name + '": ' + err.message));
+          }
+        }
+        if(subidos) await loadDocumentos(ACTIVE_CASE.id);
+        subirDocumentoBtn.disabled = false;
+        if(fallidos.length){
+          if(subidos) renderModal();
+          const st = document.getElementById('documentoStatus');
+          if(st) st.textContent = (subidos ? ('Se subieron ' + subidos + '. ') : '') + 'No se subieron: ' + fallidos.join(' | ');
           return;
         }
-        subirDocumentoBtn.disabled = false;
       }
       // Las imágenes pasan primero por el visor de recorte (con giro),
       // para poder ajustarlas a las orillas del documento antes de
