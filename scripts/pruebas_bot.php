@@ -1171,7 +1171,7 @@ foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
 // con turno, la fecha va como aviso después del mensaje del cliente y el inicio de la plática
 // es IDÉNTICO entre un mensaje y el siguiente (si no, el caché no sirve).
 require_once $base . '/api/whatsapp_procesar.php';
-caso('cache 13-dic: el interruptor sale apagado', IA_CACHE_PLATICA_ACTIVO === false);
+caso('cache 13-dic: el interruptor está prendido (decisión del Lic. 13-dic)', IA_CACHE_PLATICA_ACTIVO === true);
 $mT1 = [['role'=>'user','content'=>[['type'=>'text','text'=>'Me despidieron']]], ['role'=>'assistant','content'=>[['type'=>'text','text'=>'¿Cuánto ganabas?']]], ['role'=>'user','content'=>[['type'=>'text','text'=>'3000 a la semana']]]];
 [$sysA, $msA] = ia_payload_mensajes($mT1, null);
 caso('cache 13-dic: sin turno, fecha en el 2o bloque de system (como antes)', count($sysA) === 2 && strpos($sysA[1]['text'], 'Fecha y hora actual real') === 0);
@@ -1198,7 +1198,9 @@ caso('cache 13-dic: en la 2a ronda la fecha sigue en el mensaje del cliente', st
 caso('cache 13-dic: el arreglo original no se modifica', $mT1[2]['content'] === [['type'=>'text','text'=>'3000 a la semana']]);
 // El turno solo vale para el mismo arreglo (otros usos de ia_llamar_claude quedan como antes).
 $GLOBALS['ia_turno_cache'] = ['idx'=>2, 'firma'=>md5(json_encode($mT1[2], JSON_UNESCAPED_UNICODE)), 'fecha'=>'x'];
-caso('cache 13-dic: con interruptor apagado nunca se usa el turno', ia_turno_cache_vigente($mT1) === null);
+caso('cache 13-dic: con interruptor prendido el turno del mismo arreglo sí se usa', is_array(ia_turno_cache_vigente($mT1)));
+$mOtro = $mT1; $mOtro[2] = ['role'=>'user','content'=>[['type'=>'text','text'=>'otra cosa']]];
+caso('cache 13-dic: el turno no se usa con otro arreglo (otras llamadas a la IA)', ia_turno_cache_vigente($mOtro) === null);
 $GLOBALS['ia_turno_cache'] = null;
 // Ventana de la plática: nunca menos de 20 mensajes y el inicio cambia solo cada 10.
 $okVentana = true; $inicioPrevio = 0; $cambios = 0;

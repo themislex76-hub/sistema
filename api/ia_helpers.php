@@ -46,7 +46,8 @@ const IA_MODELO_BOT_RESPALDO = 'claude-sonnet-5';
 // mensaje del cliente que se contesta (ia_payload_mensajes) y la ventana de
 // la plática se recorre de 10 en 10 (whatsapp_historial_para_ia). La IA recibe
 // la misma información. false = exactamente como antes (regresar aquí).
-const IA_CACHE_PLATICA_ACTIVO = false;
+// PRENDIDO 13-dic por decisión del Lic. (prueba de 20 pláticas: 25% más barato, ventas parejas).
+const IA_CACHE_PLATICA_ACTIVO = true;
 
 // Respuesta de emergencia cuando la IA no pudo contestar (sin credenciales,
 // sin saldo, la API caída, etc.) — una sola constante para poder detectar
