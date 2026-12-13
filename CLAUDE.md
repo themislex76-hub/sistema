@@ -176,7 +176,7 @@ Gasto real de la revisión: fila `revision` en debug_ver_cache_stats.php desde e
 (A) `IA_CACHE_PLATICA_ACTIVO` (ia_helpers.php): la fecha va como "[Aviso interno del sistema...]" después del mensaje del cliente, con punto de caché antes
 (`ia_payload_mensajes()`, `ia_turno_cache_iniciar()`); (B) `whatsapp_historial_para_ia()` (whatsapp_procesar.php): ventana de 20 a 29 mensajes, se recorre de 10 en 10;
 (C) `debug_ver_cache_stats.php` cobra la escritura de 5 min a $2.5/M (antes todo a $4/M: el "bot" salía inflado) y el log trae `cc_1h`/`cc_5m`.
-Interruptor en **false** (bot igual que antes). Prueba en vivo: `api/debug_comparar_cache.php` (20 pláticas reales, como hoy vs nuevo, costo y alertas; ~USD 1-2).
+Interruptor en **false** (bot igual que antes). Zip de 4 archivos SUBIDO 13-dic. Prueba en vivo (falta que el Lic. la corra y mande el resumen): `api/debug_comparar_cache.php` (20 pláticas reales, como hoy vs nuevo, costo y alertas; ~USD 1-2).
 Pruebas 598/598 (con el interruptor prendido solo fallan los 2 casos que exigen apagado). Ahorro estimado 15-25% del bot. Prender SOLO si la prueba sale bien,
 un lunes-miércoles por la mañana (nunca noche de live) y vigilar 3 días ventas (apartan→pagan) y revisión diaria; regresar = false.
 
