@@ -1167,5 +1167,50 @@ foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
     caso("13-dic: $cte dice que el horario NO está confirmado hasta pagar", strpos(constant($cte), 'todavía NO está confirmado') !== false);
 }
 
+// (13-dic-2026) Caché de la plática: con el interruptor apagado todo queda igual que antes;
+// con turno, la fecha va como aviso después del mensaje del cliente y el inicio de la plática
+// es IDÉNTICO entre un mensaje y el siguiente (si no, el caché no sirve).
+require_once $base . '/api/whatsapp_procesar.php';
+caso('cache 13-dic: el interruptor sale apagado', IA_CACHE_PLATICA_ACTIVO === false);
+$mT1 = [['role'=>'user','content'=>[['type'=>'text','text'=>'Me despidieron']]], ['role'=>'assistant','content'=>[['type'=>'text','text'=>'¿Cuánto ganabas?']]], ['role'=>'user','content'=>[['type'=>'text','text'=>'3000 a la semana']]]];
+[$sysA, $msA] = ia_payload_mensajes($mT1, null);
+caso('cache 13-dic: sin turno, fecha en el 2o bloque de system (como antes)', count($sysA) === 2 && strpos($sysA[1]['text'], 'Fecha y hora actual real') === 0);
+caso('cache 13-dic: sin turno, caché solo en el último mensaje (como antes)', $msA === ia_con_cache_en_ultimo_mensaje($mT1));
+$t1 = ['idx'=>2, 'firma'=>'', 'fecha'=>'Fecha y hora actual real ahora mismo: lunes 14 de diciembre de 2026, 10:00'];
+[$sysB, $msB] = ia_payload_mensajes($mT1, $t1);
+caso('cache 13-dic: con turno, system solo trae las instrucciones', count($sysB) === 1 && $sysB[0]['text'] === IA_SYSTEM_PROMPT);
+$ultBl = end($msB[2]['content']);
+caso('cache 13-dic: la fecha va como aviso interno al final del mensaje del cliente', strpos($ultBl['text'], '[Aviso interno del sistema, no es del cliente y no lo menciones] Fecha y hora actual real') === 0 && !isset($ultBl['cache_control']));
+caso('cache 13-dic: punto de caché justo antes de la fecha', ($msB[2]['content'][0]['cache_control']['type'] ?? '') === 'ephemeral');
+caso('cache 13-dic: el texto del cliente no cambia', $msB[2]['content'][0]['text'] === '3000 a la semana');
+$puntos = substr_count(json_encode([$sysB, $msB]), 'cache_control');
+caso('cache 13-dic: máximo 4 puntos de caché (API)', $puntos <= 4);
+// Siguiente mensaje del cliente: lo que quedó en caché (hasta el punto) debe ser idéntico al inicio del nuevo.
+$mT2 = array_merge($mT1, [['role'=>'assistant','content'=>[['type'=>'text','text'=>'Te calculo...']]], ['role'=>'user','content'=>[['type'=>'text','text'=>'Entré en 2020']]]]);
+[$sysC, $msC] = ia_payload_mensajes($mT2, ['idx'=>4, 'firma'=>'', 'fecha'=>'Fecha y hora actual real ahora mismo: lunes 14 de diciembre de 2026, 10:03']);
+$prefijo1 = [$msB[0], $msB[1], ['role'=>'user','content'=>[['type'=>'text','text'=>'3000 a la semana']]]];
+$prefijo2 = [$msC[0], $msC[1], $msC[2]];
+caso('cache 13-dic: el inicio de la plática es idéntico en el siguiente mensaje', json_encode($prefijo1) === json_encode($prefijo2) && $sysB === $sysC);
+// Dentro del mismo turno (herramientas / candados): la fecha se queda en el mensaje del cliente.
+$mRonda = array_merge($mT1, [['role'=>'assistant','content'=>[['type'=>'tool_use','id'=>'x','name'=>'calcular_estimado_liquidacion','input'=>[]]]], ['role'=>'user','content'=>[['type'=>'tool_result','tool_use_id'=>'x','content'=>'ok']]]]);
+[, $msR] = ia_payload_mensajes($mRonda, $t1);
+caso('cache 13-dic: en la 2a ronda la fecha sigue en el mensaje del cliente', strpos(end($msR[2]['content'])['text'], '[Aviso interno') === 0 && isset(end($msR[4]['content'])['cache_control']));
+caso('cache 13-dic: el arreglo original no se modifica', $mT1[2]['content'] === [['type'=>'text','text'=>'3000 a la semana']]);
+// El turno solo vale para el mismo arreglo (otros usos de ia_llamar_claude quedan como antes).
+$GLOBALS['ia_turno_cache'] = ['idx'=>2, 'firma'=>md5(json_encode($mT1[2], JSON_UNESCAPED_UNICODE)), 'fecha'=>'x'];
+caso('cache 13-dic: con interruptor apagado nunca se usa el turno', ia_turno_cache_vigente($mT1) === null);
+$GLOBALS['ia_turno_cache'] = null;
+// Ventana de la plática: nunca menos de 20 mensajes y el inicio cambia solo cada 10.
+$okVentana = true; $inicioPrevio = 0; $cambios = 0;
+for ($n = 1; $n <= 200; $n++) {
+    $ini = whatsapp_ventana_inicio($n);
+    $ve = $n - $ini;
+    if ($ve < min(20, $n) || $ve > 29 || $ini < 0) $okVentana = false;
+    if ($ini !== $inicioPrevio) { $cambios++; if ($ini - $inicioPrevio !== 10) $okVentana = false; }
+    $inicioPrevio = $ini;
+}
+caso('cache 13-dic: ventana de 20 a 29 mensajes, se recorre de 10 en 10', $okVentana && $cambios === 18);
+caso('cache 13-dic: texto de la fecha igual al de siempre', strpos(ia_texto_fecha_para_ia(new DateTimeImmutable('2026-12-13 21:05')), 'Fecha y hora actual real ahora mismo: domingo 13 de diciembre de 2026, 21:05 (hora de Ciudad de México). Mañana es lunes 14.') === 0);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

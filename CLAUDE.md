@@ -171,6 +171,14 @@ enfocarnos a vender más")**: se sigue revisando TODO; el ahorro (~$1,500-2,000 
 fila `revision` sale mucho más cara de ~USD 4-7/día. (Si algún día se hace: 40 AL AZAR, cambiar ORDER BY por RAND().)
 Gasto real de la revisión: fila `revision` en debug_ver_cache_stats.php desde el 5-dic.
 **Gasto IA por parte (13-dic, medido):** 1-13 dic bot ~USD 403 + revisión ~22 = ~94% de la consola (USD 454); sistema de expedientes solo ~USD 27 (~6%), aunque bajaron expedientes completos. El bot sube por NÚMERO de llamadas (500-1,300/día en nov -> 1,300-2,650 en dic: horario 7-24, sin límite de 30, lives), no por costo por llamada (~USD 0.02). Revisión ~USD 2.50/día (~$1,300/mes); tope 40 x 5 vueltas = 200/noche (llegó al tope 5, 10 y 11-dic): **el Lic. decidió dejarlo así (13-dic)**. Pendiente sin OK: 13-dic salió USD 19.69 con 108 llamadas (raro) y bajar las instrucciones fijas (~64K tokens por llamada).
+**Caché de la plática (13-dic, OK del Lic. "haz a, b y c y pruébala antes"; prioridad: NO arriesgar ventas):** la plática nunca se reutilizaba entre mensajes
+(cache_read siempre = 64,014, solo instrucciones) porque la fecha/hora iba en el system ENTRE instrucciones y plática y la ventana de 20 se recorría de 1 en 1.
+(A) `IA_CACHE_PLATICA_ACTIVO` (ia_helpers.php): la fecha va como "[Aviso interno del sistema...]" después del mensaje del cliente, con punto de caché antes
+(`ia_payload_mensajes()`, `ia_turno_cache_iniciar()`); (B) `whatsapp_historial_para_ia()` (whatsapp_procesar.php): ventana de 20 a 29 mensajes, se recorre de 10 en 10;
+(C) `debug_ver_cache_stats.php` cobra la escritura de 5 min a $2.5/M (antes todo a $4/M: el "bot" salía inflado) y el log trae `cc_1h`/`cc_5m`.
+Interruptor en **false** (bot igual que antes). Prueba en vivo: `api/debug_comparar_cache.php` (20 pláticas reales, como hoy vs nuevo, costo y alertas; ~USD 1-2).
+Pruebas 598/598 (con el interruptor prendido solo fallan los 2 casos que exigen apagado). Ahorro estimado 15-25% del bot. Prender SOLO si la prueba sale bien,
+un lunes-miércoles por la mañana (nunca noche de live) y vigilar 3 días ventas (apartan→pagan) y revisión diaria; regresar = false.
 
 **Ventas 15 días (análisis 1-dic):** apartan/vieron $499 subió de 3-6% (16-26 nov) a 9% (27-28) y 17-23% (29-30) con las reglas de
 cierre; los pagos siguen ~2/día (12 y 13 por semana) y solo pagan ~3 de cada 10 que apartan (antes 5). Errores legales por cada 100

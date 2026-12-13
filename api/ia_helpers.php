@@ -38,6 +38,16 @@ const IA_MODELO_BOT_ESFUERZO = null;
 // seguridad), se reintenta una vez con el modelo anterior sin razonamiento.
 const IA_MODELO_BOT_RESPALDO = 'claude-sonnet-5';
 
+// (13-dic-2026, OK del Lic.) Caché de la plática entre un mensaje y otro.
+// Antes la fecha/hora iba en el system ENTRE las instrucciones y la plática y
+// cambia cada minuto: rompía el caché de toda la plática y cada respuesta
+// volvía a cobrarla completa (cache_read siempre = solo las instrucciones).
+// Con true: la fecha va como "[Aviso interno del sistema...]" pegada al
+// mensaje del cliente que se contesta (ia_payload_mensajes) y la ventana de
+// la plática se recorre de 10 en 10 (whatsapp_historial_para_ia). La IA recibe
+// la misma información. false = exactamente como antes (regresar aquí).
+const IA_CACHE_PLATICA_ACTIVO = false;
+
 // Respuesta de emergencia cuando la IA no pudo contestar (sin credenciales,
 // sin saldo, la API caída, etc.) — una sola constante para poder detectar
 // después, desde "Conversaciones (WhatsApp)", qué conversaciones se
@@ -3830,11 +3840,11 @@ const IA_TOOLS = [
 // de CITAS_ANTICIPACION_MINIMA_HORAS de anticipación, pero igual conviene
 // que la IA tenga la fecha real a la mano, así que además se revalida en
 // ia_resultado_confirmar_horario().
-function ia_fecha_actual_es(): string
+function ia_fecha_actual_es(?DateTimeImmutable $ahora = null): string
 {
     $dias = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
     $meses = [1 => 'enero', 2 => 'febrero', 3 => 'marzo', 4 => 'abril', 5 => 'mayo', 6 => 'junio', 7 => 'julio', 8 => 'agosto', 9 => 'septiembre', 10 => 'octubre', 11 => 'noviembre', 12 => 'diciembre'];
-    $ahora = new DateTimeImmutable();
+    $ahora = $ahora ?? new DateTimeImmutable();
     return $dias[(int)$ahora->format('N')] . ' ' . (int)$ahora->format('j') . ' de ' . $meses[(int)$ahora->format('n')]
         . ' de ' . $ahora->format('Y') . ', ' . $ahora->format('H:i') . ' (hora de Ciudad de México)';
 }
@@ -3867,6 +3877,75 @@ function ia_con_cache_en_ultimo_mensaje(array $mensajes): array
 }
 
 /**
+ * Texto de fecha/hora que recibe el bot (mismo texto de siempre).
+ */
+function ia_texto_fecha_para_ia(?DateTimeImmutable $ahora = null): string
+{
+    $ahora = $ahora ?? new DateTimeImmutable();
+    $manana = $ahora->modify('+1 day');
+    $diasSem = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
+    $fechaTexto = "Fecha y hora actual real ahora mismo: " . ia_fecha_actual_es($ahora)
+        . ". Mañana es " . $diasSem[(int)$manana->format('N')] . ' ' . (int)$manana->format('j')
+        . ". Úsala siempre como referencia de \"hoy\" — nunca la calcules ni la asumas de otra forma, y nunca inventes ni redondees una fecha por tu cuenta."
+        . " Si saludas (buenos días/tardes/noches), básalo SIEMPRE en esta hora actual real, nunca en lo que haya"
+        . " dicho el cliente antes en la conversación — pudo haber pasado tiempo (incluso horas) desde su último mensaje.";
+    return $fechaTexto;
+}
+
+/**
+ * (13-dic-2026) Datos del turno para el caché de la plática: qué mensaje es el del
+ * cliente que se contesta (índice + firma) y la fecha fija de todo el turno.
+ * Solo vale si el arreglo que llega a ia_llamar_claude es de ese mismo turno.
+ */
+function ia_turno_cache_iniciar(array $mensajes): void
+{
+    $GLOBALS['ia_turno_cache'] = null;
+    if (!IA_CACHE_PLATICA_ACTIVO || !$mensajes) return;
+    $idx = array_key_last($mensajes);
+    if (($mensajes[$idx]['role'] ?? '') !== 'user') return;
+    $GLOBALS['ia_turno_cache'] = [
+        'idx' => $idx,
+        'firma' => md5(json_encode($mensajes[$idx], JSON_UNESCAPED_UNICODE)),
+        'fecha' => ia_texto_fecha_para_ia(),
+    ];
+}
+
+function ia_turno_cache_vigente(array $mensajes): ?array
+{
+    $t = $GLOBALS['ia_turno_cache'] ?? null;
+    if (!IA_CACHE_PLATICA_ACTIVO || !is_array($t)) return null;
+    $idx = $t['idx'];
+    if (!isset($mensajes[$idx]) || ($mensajes[$idx]['role'] ?? '') !== 'user') return null;
+    if (md5(json_encode($mensajes[$idx], JSON_UNESCAPED_UNICODE)) !== $t['firma']) return null;
+    return $t;
+}
+
+/**
+ * Arma system + messages para la API. Sin $turno (o con el interruptor apagado)
+ * queda EXACTAMENTE como antes: fecha en un 2o bloque de system y caché en el
+ * último mensaje. Con $turno: la fecha va como aviso interno DESPUÉS del mensaje
+ * del cliente, con un punto de caché justo antes de ella (así el siguiente
+ * mensaje del cliente reutiliza toda la plática) y otro en el último mensaje.
+ */
+function ia_payload_mensajes(array $mensajes, ?array $turno): array
+{
+    $sistema = ['type' => 'text', 'text' => IA_SYSTEM_PROMPT, 'cache_control' => ['type' => 'ephemeral', 'ttl' => '1h']];
+    if ($turno === null) {
+        return [[$sistema, ['type' => 'text', 'text' => ia_texto_fecha_para_ia()]], ia_con_cache_en_ultimo_mensaje($mensajes)];
+    }
+    $idx = $turno['idx'];
+    $contenido = $mensajes[$idx]['content'];
+    $bloques = is_string($contenido) ? [['type' => 'text', 'text' => $contenido]] : $contenido;
+    $bloques[array_key_last($bloques)]['cache_control'] = ['type' => 'ephemeral'];
+    $bloques[] = ['type' => 'text', 'text' => '[Aviso interno del sistema, no es del cliente y no lo menciones] ' . $turno['fecha']];
+    $mensajes[$idx]['content'] = $bloques;
+    if (array_key_last($mensajes) !== $idx) {
+        $mensajes = ia_con_cache_en_ultimo_mensaje($mensajes);
+    }
+    return [[$sistema], $mensajes];
+}
+
+/**
  * Llama a la API de mensajes de Claude con el historial de mensajes dado.
  * Devuelve el arreglo decodificado de la respuesta, o null si falló.
  */
@@ -3892,12 +3971,8 @@ function ia_llamar_claude(array $mensajes, ?string $modelo = null): ?array
     // bloque anterior. Antes estaba pegada al mismo bloque cacheado, lo que
     // rompía el caché en cada llamada (el texto cambia cada minuto, no una
     // vez al día como decía este comentario originalmente).
-    $diasSem = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'];
-    $fechaTexto = "Fecha y hora actual real ahora mismo: " . ia_fecha_actual_es()
-        . ". Mañana es " . $diasSem[(int)(new DateTimeImmutable('+1 day'))->format('N')] . ' ' . (int)(new DateTimeImmutable('+1 day'))->format('j')
-        . ". Úsala siempre como referencia de \"hoy\" — nunca la calcules ni la asumas de otra forma, y nunca inventes ni redondees una fecha por tu cuenta."
-        . " Si saludas (buenos días/tardes/noches), básalo SIEMPRE en esta hora actual real, nunca en lo que haya"
-        . " dicho el cliente antes en la conversación — pudo haber pasado tiempo (incluso horas) desde su último mensaje.";
+    $turno = ia_turno_cache_vigente($mensajes);
+    [$systemBloques, $mensajesPayload] = ia_payload_mensajes($mensajes, $turno);
     $payload = [
         'model' => $modelo,
         // Con 1500 se descubrió que el modelo a veces gasta TODO el límite
@@ -3917,12 +3992,9 @@ function ia_llamar_claude(array $mensajes, ?string $modelo = null): ?array
         // que lleguen idénticos. ia_extraer_respuesta solo lee 'text' y
         // 'tool_use', así que el razonamiento nunca se le manda al cliente.
         'max_tokens' => 8000,
-        'system' => [
-            ['type' => 'text', 'text' => IA_SYSTEM_PROMPT, 'cache_control' => ['type' => 'ephemeral', 'ttl' => '1h']],
-            ['type' => 'text', 'text' => $fechaTexto],
-        ],
+        'system' => $systemBloques,
         'tools' => IA_TOOLS,
-        'messages' => ia_con_cache_en_ultimo_mensaje($mensajes),
+        'messages' => $mensajesPayload,
     ];
     if ($modelo === IA_MODELO_BOT && IA_MODELO_BOT_ESFUERZO !== null) {
         $payload['thinking'] = ['type' => 'adaptive'];
@@ -4008,7 +4080,9 @@ function ia_llamar_claude(array $mensajes, ?string $modelo = null): ?array
             . " | cache_read=" . (int)($uso['cache_read_input_tokens'] ?? 0)
             . " | cache_creation=" . (int)($uso['cache_creation_input_tokens'] ?? 0)
             . " | input=" . (int)($uso['input_tokens'] ?? 0)
-            . " | output=" . (int)($uso['output_tokens'] ?? 0) . "\n", FILE_APPEND);
+            . " | output=" . (int)($uso['output_tokens'] ?? 0)
+            . " | cc_1h=" . (int)($uso['cache_creation']['ephemeral_1h_input_tokens'] ?? 0)
+            . " | cc_5m=" . (int)($uso['cache_creation']['ephemeral_5m_input_tokens'] ?? 0) . "\n", FILE_APPEND);
     }
 
     return $data;
@@ -4069,6 +4143,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     // "segunda llamada", con un tope de rondas por seguridad.
     $herramientasConSeguimiento = ['calcular_sdi_con_variable', 'calcular_estimado_liquidacion', 'calcular_plazo_demanda', 'calcular_plazo_prestaciones', 'calcular_salarios_caidos', 'calcular_horas_extra', 'programar_recordatorio_pago', 'ofrecer_horarios_asesoria', 'confirmar_horario_asesoria', 'confirmar_compra_curso', 'consultar_cita_pago', 'confirmar_compra_documento_calculo', 'consultar_compra_documento_calculo'];
     $mensajesActuales = $mensajes;
+    ia_turno_cache_iniciar($mensajes);
     $lead = null;
     $texto = '';
     // (4-dic-2026, OK del Lic.) 5 rondas: los candados también gastan rondas y con 4 a veces se acababan

@@ -66,12 +66,22 @@ function ia_cache_stats_por_dia(array $lineas): string
     ];
     $dias = [];
     foreach ($lineas as $l) {
-        if (!preg_match('/^(\d{4}-\d{2}-\d{2})T.*?model=([\w.-]*)(?: \| area=(\w+))? \| cache_read=(\d+) \| cache_creation=(\d+) \| input=(\d+) \| output=(\d+)/', $l, $m)) continue;
-        [$_, $dia, $modelo, $area, $cr, $cc, $in, $out] = $m;
+        if (!preg_match('/^(\d{4}-\d{2}-\d{2})T.*?model=([\w.-]*)(?: \| area=(\w+))? \| cache_read=(\d+) \| cache_creation=(\d+) \| input=(\d+) \| output=(\d+)(?: \| cc_1h=(\d+) \| cc_5m=(\d+))?/', $l, $m)) continue;
+        [$dia, $modelo, $area, $cr, $cc, $in, $out] = array_slice($m, 1, 7);
         $area = $area !== '' ? $area : 'bot';
         $p = $precios[$modelo] ?? $precios['claude-sonnet-5'];
-        if ($area === 'revision') $p[3] = 2.5; // caché de 5 min (1.25x), no de 1 h
-        $usd = ($in * $p[0] + $out * $p[1] + $cr * $p[2] + $cc * $p[3]) / 1e6;
+        // (13-dic-2026) Escribir al caché cuesta distinto según cuánto dura: 1 h = 2x
+        // ($4/M, las instrucciones del bot) y 5 min = 1.25x ($2.5/M, la plática y la
+        // revisión). Antes todo el bot se contaba a $4/M y salía inflado. Las líneas
+        // nuevas traen cc_1h/cc_5m; en las viejas se estima: si no se leyó nada del
+        // caché se escribieron las instrucciones (1 h), si no, fue la plática (5 min).
+        if (isset($m[8]) && $m[8] !== '') {
+            $costoEscritura = (int)$m[8] * $p[3] + (int)$m[9] * 2.5;
+        } else {
+            $precioEscritura = ($area === 'revision' || (int)$cr > 0) ? 2.5 : $p[3];
+            $costoEscritura = (int)$cc * $precioEscritura;
+        }
+        $usd = ($in * $p[0] + $out * $p[1] + $cr * $p[2] + $costoEscritura) / 1e6;
         $k = "$dia|$area";
         $dias[$k] = $dias[$k] ?? ['dia' => $dia, 'area' => $area, 'n' => 0, 'tok' => 0, 'usd' => 0.0];
         $dias[$k]['n']++;

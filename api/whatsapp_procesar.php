@@ -323,6 +323,36 @@ function ia_bloques_desde_fila(array $fila): array
     return $bloques;
 }
 
+// Cuántos mensajes de la plática recibe la IA. Antes: siempre los últimos 20,
+// así que en pláticas largas la ventana se recorría UNO por mensaje y la plática
+// nunca se reutilizaba en caché. (13-dic-2026, OK del Lic.) Con
+// IA_CACHE_PLATICA_ACTIVO la ventana se recorre de 10 en 10: la IA ve entre 20 y
+// 29 mensajes (nunca menos que antes) y el inicio no cambia durante 10 mensajes.
+function whatsapp_ventana_inicio(int $total): int
+{
+    if ($total <= 20) return 0;
+    return ($total - 20) - (($total - 20) % 10);
+}
+
+// Historial para la IA, del más viejo al más nuevo. $hastaId: solo hasta ese id y
+// $ventanaEstable: forzar la ventana nueva (las dos, para la página de prueba).
+function whatsapp_historial_para_ia(PDO $pdo, string $telefono, string $columnas, ?int $hastaId = null, ?bool $ventanaEstable = null): array
+{
+    $filtroId = $hastaId !== null ? ' AND id <= ' . (int)$hastaId : '';
+    $limite = 20;
+    $ventanaEstable = $ventanaEstable ?? (defined('IA_CACHE_PLATICA_ACTIVO') && IA_CACHE_PLATICA_ACTIVO);
+    if ($ventanaEstable) {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM whatsapp_conversaciones WHERE telefono = :t' . $filtroId);
+        $st->execute([':t' => $telefono]);
+        $total = (int)$st->fetchColumn();
+        $limite = max(1, $total - whatsapp_ventana_inicio($total));
+    }
+    $stmt = $pdo->prepare('SELECT ' . $columnas . ' FROM whatsapp_conversaciones WHERE telefono = :t' . $filtroId
+        . ' ORDER BY id DESC LIMIT ' . $limite);
+    $stmt->execute([':t' => $telefono]);
+    return array_reverse($stmt->fetchAll());
+}
+
 // Convierte el historial de whatsapp_conversaciones (una fila por mensaje)
 // al arreglo que espera la API de Claude, fusionando mensajes CONSECUTIVOS
 // del mismo rol en un solo turno. Hace falta porque la API de Anthropic
@@ -738,9 +768,7 @@ function ia_generar_y_responder(PDO $pdo, string $telefono, string $messageId, ?
     }
     $tiempoInicio = microtime(true);
 
-    $stmt = $pdo->prepare('SELECT direccion, texto, media_ruta, media_mime FROM whatsapp_conversaciones WHERE telefono = :t ORDER BY id DESC LIMIT 20');
-    $stmt->execute([':t' => $telefono]);
-    $historial = array_reverse($stmt->fetchAll());
+    $historial = whatsapp_historial_para_ia($pdo, $telefono, 'direccion, texto, media_ruta, media_mime');
 
     $mensajesIA = ia_mensajes_desde_historial($historial);
     if (!$mensajesIA || end($mensajesIA)['role'] !== 'user') {
@@ -881,9 +909,7 @@ function reanudar_conversacion_fuera_horario(PDO $pdo, string $telefono): array
         return ['ok' => false, 'motivo' => 'Número bloqueado: no se le contesta automático.'];
     }
 
-    $stmt = $pdo->prepare('SELECT direccion, texto, creado_en, media_ruta, media_mime FROM whatsapp_conversaciones WHERE telefono = :t ORDER BY id DESC LIMIT 20');
-    $stmt->execute([':t' => $telefono]);
-    $historial = array_reverse($stmt->fetchAll());
+    $historial = whatsapp_historial_para_ia($pdo, $telefono, 'direccion, texto, creado_en, media_ruta, media_mime');
     if (!$historial) {
         return ['ok' => false, 'motivo' => 'No hay mensajes para este número.'];
     }
@@ -974,9 +1000,7 @@ function reintentar_conversacion_fallida(PDO $pdo, string $telefono): array
         return ['ok' => false, 'motivo' => 'Un humano ya está atendiendo esta conversación.'];
     }
 
-    $stmt = $pdo->prepare('SELECT direccion, texto, media_ruta, media_mime FROM whatsapp_conversaciones WHERE telefono = :t ORDER BY id DESC LIMIT 20');
-    $stmt->execute([':t' => $telefono]);
-    $historial = array_reverse($stmt->fetchAll());
+    $historial = whatsapp_historial_para_ia($pdo, $telefono, 'direccion, texto, media_ruta, media_mime');
     if (!$historial) {
         return ['ok' => false, 'motivo' => 'No hay mensajes para este número.'];
     }
