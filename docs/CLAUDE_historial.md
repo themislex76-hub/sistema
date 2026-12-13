@@ -5122,3 +5122,19 @@ salario registrado, fecha de alta y patrón. Cada documento se lee en su propia 
   ocupados; el Lic. decidió esperar y medir (~17-dic).
 - Permisos de socios revisados: "déjalo así". Llave de Google compartida cerrada (`google_sync_compartido.php`), probada en vivo
   (71 eventos, 13 quitados). Sigue abierto: `_una_vez_*.php` y `cron_*.php` sin sesión.
+
+## Gasto, márgenes y caché de la plática (13 dic 2026, conversación "awesome-gates")
+- Consola Claude 1-13 dic: USD 454 (~USD 35/día); estimado del mes USD 1,000-1,200 (límite USD 1,500, recarga automática).
+- Ventas 1-13 dic (panel Ventas por día): $41,940 = 59 asesorías + 40 cursos (~$11,960) + 11 documentos ($539); apartaron→pagaron 23%.
+  Proyección dic: $84K-$100K. Tabla del Lic. (Hosting $166, WhatsApp $1,502 al 13-dic, comisión MP ~5.3%, IVA 16/116, ISR RESICO 1.1-2%):
+  neto proyectado ~$46K-$59K (55-59%); oct neto $38,090 (mejor mes previo).
+- Reparto de IA (debug_ver_cache_stats.php ya corregido): bot ~USD 356 + revisión ~22 + pruebas ~3 (~84%); sistema de expedientes ~USD 73 (~16%).
+  El bot sube por NÚMERO de llamadas (horario 7-24, sin límite de 30, lives), no por costo por llamada. Regla propuesta: IA <= 20 de cada 100 pesos que entran.
+- Revisión diaria: ~USD 2.50/día; tope 200/noche (llega al tope en días de live). El Lic. decidió dejarlo así.
+- Caché de la plática (A fecha al final como aviso interno, B ventana 20-29 de 10 en 10, C precio real de escritura 5 min):
+  prueba de 20 pláticas = 25% más barato, 0 alertas, ventas parejas (2-3 peor, 3 mejor). Prendido 13-dic por decisión del Lic.
+  (le expliqué que esperar al 21-dic daba medición limpia; prefirió ya). Confirmado en vivo 17:16-17:26 (cache_read 67-69K, escritura 10-40).
+  Costo raro del domingo 13-dic (~USD 0.10/llamada): poco tráfico -> la caché de 1 h de las instrucciones (64K) vence y se reescribe (~USD 0.26).
+- Caso Hilda 5219931043975 (RH, cursos; 9 y 13-dic): solo puede entrar "de noche", "en celular y computadora no carga nada"; a los demás les funciona.
+  Hipótesis: red de su oficina bloquea netlify.app (de día en el trabajo) o versión vieja guardada en el navegador. Se le dio al Lic. mensaje con prueba
+  (incógnito y luego datos móviles). El bot le prometió 2 veces "el equipo técnico te contactará"; conversación pausada. Sin respuesta de ella aún.
