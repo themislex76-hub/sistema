@@ -170,6 +170,7 @@ Panel en Equipo; lista JSON en `api/bot_revisiones_list.php` (el usuario la pega
 enfocarnos a vender más")**: se sigue revisando TODO; el ahorro (~$1,500-2,000 MXN/mes) no compensa el riesgo. Solo reproponer si la
 fila `revision` sale mucho más cara de ~USD 4-7/día. (Si algún día se hace: 40 AL AZAR, cambiar ORDER BY por RAND().)
 Gasto real de la revisión: fila `revision` en debug_ver_cache_stats.php desde el 5-dic.
+**Gasto IA por parte (13-dic, medido):** 1-13 dic bot ~USD 403 + revisión ~22 = ~94% de la consola (USD 454); sistema de expedientes solo ~USD 27 (~6%), aunque bajaron expedientes completos. El bot sube por NÚMERO de llamadas (500-1,300/día en nov -> 1,300-2,650 en dic: horario 7-24, sin límite de 30, lives), no por costo por llamada (~USD 0.02). Revisión ~USD 2.50/día (~$1,300/mes); tope 40 x 5 vueltas = 200/noche (llegó al tope 5, 10 y 11-dic): **el Lic. decidió dejarlo así (13-dic)**. Pendiente sin OK: 13-dic salió USD 19.69 con 108 llamadas (raro) y bajar las instrucciones fijas (~64K tokens por llamada).
 
 **Ventas 15 días (análisis 1-dic):** apartan/vieron $499 subió de 3-6% (16-26 nov) a 9% (27-28) y 17-23% (29-30) con las reglas de
 cierre; los pagos siguen ~2/día (12 y 13 por semana) y solo pagan ~3 de cada 10 que apartan (antes 5). Errores legales por cada 100
