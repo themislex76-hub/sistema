@@ -5108,3 +5108,17 @@ salario registrado, fecha de alta y patrón. Cada documento se lee en su propia 
   de asistencia), contratación por horas (Art. 83: nunca menos que una jornada diaria; 2 h = mínimo del día $315.04 en 2026; 39-F discontinuo;
   IMSS obligatorio), CONAMED (no se pudo leer el reglamento vigente; la SCJN en ADR 4865/2015 aplicó 2 años y dijo que la queja interrumpe la
   prescripción; pendiente: lugar de atención y estado).
+
+
+## 12/13-dic-2026 — rama claude/fervent-goodall-gz1ira
+- Subida de documentos: DonWeb corta con "408 Request Timeout" toda subida de más de ~2 MB (también con datos móviles). `.user.ini`
+  (64M) no bastó. Arreglo: subida en pedazos de 1 MB (`documentos_upload_pedazo.php`), también en "Nuevo con IA". Los robots no se
+  afectan (SQL de documentos por día: siguieron entrando PDF >2 MB). SUBIDO y funcionando.
+- Arely (5217731322305): documento de $49 corregido a $15,802.69 (con 6 días de vacaciones del 1er año, decisión del Lic.). La
+  calculadora no revisa de qué año son las vacaciones pendientes (propuesto, sin OK).
+- Mercado Pago "pide INE / cuenta": 1 venta perdida del 1 al 12-dic; el Lic. dijo NO a cambios. Transferencias siguen apagadas.
+- Apartan y no pagan: rescate 9 am (141 rescatados, 2 pagaron) APAGADO; recordatorio `[acuse_sin_pago]` y "todavía NO está confirmado"
+  en el link. SUBIDO 13-dic. Cita para 2+ días después: pagan 1.8 de 10 vs 3 de 10 en el mismo día/siguiente. Agenda: ~5 de 7 horarios
+  ocupados; el Lic. decidió esperar y medir (~17-dic).
+- Permisos de socios revisados: "déjalo así". Llave de Google compartida cerrada (`google_sync_compartido.php`), probada en vivo
+  (71 eventos, 13 quitados). Sigue abierto: `_una_vez_*.php` y `cron_*.php` sin sesión.
