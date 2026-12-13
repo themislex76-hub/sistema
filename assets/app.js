@@ -2781,6 +2781,42 @@ async function googlePushEvent(base, headers, id, body){
   return res.ok;
 }
 
+// Sincronización con la cuenta compartida hecha por el servidor (13-dic-2026).
+// Manda los eventos en tandas de 20 para no pasar el tiempo de espera del hosting.
+async function sincronizarGoogleCompartido(onProgress){
+  const entries = buildAgendaEntries().filter(e => GOOGLE_TIPOS_SINCRONIZABLES.includes(e.tipo));
+  const eventos = entries.map(e => {
+    const conHora = e.tipo==='audiencia' && e.hora;
+    return {
+      expediente_id: e.k.id,
+      tipo: e.tipo,
+      idx: e.actionIdx!=null ? e.actionIdx : 0,
+      fecha: e.fecha,
+      hora: conHora ? String(e.hora).slice(0,5) : '',
+      summary: `[${AGENDA_TIPO[e.tipo].label}] ${e.k.actor} vs ${truncate(e.k.demandado,40)}`,
+      description: e.label,
+    };
+  });
+  const citas = CITAS.filter(c => c.estado === 'confirmada').map(c => c.id);
+  const items = eventos.map(ev => ({ev})).concat(citas.map(id => ({cita:id})));
+  const total = items.length;
+  let hechos = 0, fallos = 0;
+  for(let i = 0; i < items.length || i === 0; i += 20){
+    const tanda = items.slice(i, i+20);
+    const r = await api('POST', 'google_sync_compartido.php', {
+      accion: 'subir', inicio: i === 0,
+      eventos: tanda.filter(x=>x.ev).map(x=>x.ev),
+      citas: tanda.filter(x=>x.cita!=null).map(x=>x.cita),
+    });
+    fallos += r.fallos;
+    hechos += tanda.length;
+    if(onProgress) onProgress(Math.min(hechos,total), total);
+    if(!items.length) break;
+  }
+  const fin = await api('POST', 'google_sync_compartido.php', {accion:'finalizar'});
+  return {sincronizados: total, borrados: fin.borrados, fallos};
+}
+
 async function sincronizarGoogleCalendar(onProgress){
   // Primero intenta la cuenta de Google COMPARTIDA (la que ya se conectó
   // desde "Equipo" para vigilar los sub-calendarios de audiencias) -- así
@@ -2791,23 +2827,19 @@ async function sincronizarGoogleCalendar(onProgress){
   // Si no hay ninguna cuenta compartida configurada todavía, cae de
   // regreso a la cuenta PROPIA de quien tenga la sesión abierta (el
   // comportamiento de siempre, útil si nadie ha configurado Equipo aún).
-  let accessToken, tokenCompartido = false;
-  try{
-    const tokC = await api('GET', 'google_access_token_compartido.php');
-    accessToken = tokC.access_token;
-    tokenCompartido = true;
-  }catch(e){
-    const tok = await api('GET', 'google_access_token.php');
-    accessToken = tok.access_token;
-  }
-  let mapaAbogados = {};
-  if(tokenCompartido){
-    try{ const m = await api('GET', 'google_calendarios_mapeo_por_abogado.php'); mapaAbogados = m.mapa; }catch(e){}
-  }
-  const calendarIdPara = (kase)=>{
-    if(!tokenCompartido) return 'primary';
-    return mapaAbogados[kase.abogado_id] || mapaAbogados[kase.abogado_id_2] || 'primary';
-  };
+  // 13-dic-2026 (pedido del Lic.): con cuenta compartida, la llave de Google
+  // ya NO llega al navegador. El servidor (google_sync_compartido.php) revisa
+  // que cada expediente sea de quien sincroniza, elige el calendario del
+  // abogado asignado y manda los eventos. Sin cuenta compartida configurada,
+  // sigue el camino de siempre con la cuenta PROPIA de quien tenga la sesión.
+  let compartido = false;
+  try{ const g = await api('GET', 'google_sync_compartido.php'); compartido = !!(g && g.compartido); }catch(e){}
+  if(compartido) return sincronizarGoogleCompartido(onProgress);
+  const tok = await api('GET', 'google_access_token.php');
+  const accessToken = tok.access_token;
+  const tokenCompartido = false;
+  const mapaAbogados = {};
+  const calendarIdPara = ()=> 'primary';
 
   const entries = buildAgendaEntries().filter(e => GOOGLE_TIPOS_SINCRONIZABLES.includes(e.tipo));
   // Las asesorías de pago ya confirmadas (pagadas) también se agendan solas
