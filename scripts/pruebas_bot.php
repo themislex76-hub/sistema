@@ -1150,5 +1150,22 @@ foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
     caso("11-dic: $cte trae las reglas del 11-dic", strpos(constant($cte), 'Reglas del 11-dic-2026') !== false);
 }
 
+// (13-dic-2026) "sí lic, está bien" al link sin pagar
+foreach (['Si lic está bien', 'Si en eso quedamos', 'Ok muchas gracias', 'Muchas gracias por atender y muchísimas bendiciones 🤝🙌', 'Vale! Mil gracias', 'ok', 'Gracias 🙏'] as $acu) {
+    caso("13-dic: \"$acu\" es solo acuse", ia_mensaje_es_solo_acuse($acu));
+}
+foreach (['Mañana comparto el comprobante de pago', 'Si ya no alcancé, ¿se puede el miércoles?', 'Ok pero cuánto dura la llamada', 'Estoy esperando que me depositen', 'Tengo una duda yo soy de Ecatepec'] as $noAcu) {
+    caso("13-dic: \"$noAcu\" NO es solo acuse", !ia_mensaje_es_solo_acuse($noAcu));
+}
+$pdoFalso = new PDO('sqlite::memory:');
+$mSinLink = [['role'=>'assistant','content'=>'Tengo estos horarios: lunes 11 am.'], ['role'=>'user','content'=>'Si lic está bien']];
+caso('13-dic: sin link en el último mensaje del bot no se detecta', ia_candado_conversacion_13dic($pdoFalso, '521', $mSinLink, 'Perfecto, aquí estoy.') === null);
+$mLink = [['role'=>'assistant','content'=>'Listo, te aparté el lunes. Págalo aquí: https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=1'], ['role'=>'user','content'=>'Si lic está bien']];
+caso('13-dic: si el bot ya recuerda el pago no se detecta', ia_candado_conversacion_13dic($pdoFalso, '521', $mLink, 'Recuerda que se confirma cuando pagas en el link.') === null);
+caso('13-dic: sin apartado vigente (base sin citas) no se detecta', ia_candado_conversacion_13dic($pdoFalso, '521', $mLink, 'Perfecto, nos vemos el lunes.') === null);
+foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
+    caso("13-dic: $cte dice que el horario NO está confirmado hasta pagar", strpos(constant($cte), 'todavía NO está confirmado') !== false);
+}
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

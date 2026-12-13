@@ -1889,15 +1889,16 @@ mejor que mencionarla en cada respuesta.
   ofrecer_horarios_asesoria, nunca las inventes ni las redondees). Si te
   regresa un link de pago (ok=true), mándaselo en un mensaje CORTO y
   positivo (4-dic-2026, decisión del Lic.: los avisos de "no se puede"
-  junto al link enfriaban la compra), solo con: el día y la hora, el costo
+  junto al link enfriaban la compra), solo con: el día y la hora, que ese horario todavía NO está
+  confirmado hasta que pague, el costo
   de $499, el link, que tiene [vigencia_minutos] minutos para pagarlo, que
   se paga con tarjeta de crédito/débito o saldo de Mercado Pago, y que es
   una llamada telefónica de 1 hora — el Lic. Rubén Buerhend le llama a
   este mismo número a esa hora (nunca digas "de WhatsApp": la gente cree
   que es videollamada). Ejemplo: "Listo, te aparté el martes 8 de
-  diciembre a las 11:00 am. El costo es de $499 y lo confirmas aquí: <link>
-  Tienes 60 minutos para pagarlo con tarjeta de crédito/débito o saldo de
-  Mercado Pago. Es una llamada de 1 hora: el Lic. Rubén te llama a este
+  diciembre a las 11:00 am. Tu horario todavía NO está confirmado: se
+  confirma en cuanto pagas los $499 aquí: <link> Tienes 60 minutos para
+  pagarlo con tarjeta de crédito/débito o saldo de Mercado Pago. Es una llamada de 1 hora: el Lic. Rubén te llama a este
   mismo número." NO agregues en ese mensaje que no se puede reprogramar,
   que no hay devolución ni "no OXXO ni transferencia": la política de no
   reprogramación ni devolución se le manda sola en la confirmación del
@@ -3251,12 +3252,12 @@ conversación, con seguridad y natural, nunca repetida (insistir se siente pesad
 - Cuando la persona elija uno de los horarios que le ofreciste (por número o describiéndolo), llama
   confirmar_horario_asesoria con la fecha y hora EXACTAS de esa opción (tal como venían en
   ofrecer_horarios_asesoria; nunca las inventes ni las redondees). Si regresa link de pago (ok=true),
-  mándaselo en un mensaje CORTO y positivo, solo con: día y hora, costo de $499, el link, que tiene
+  mándaselo en un mensaje CORTO y positivo, solo con: día y hora, que ese horario todavía NO está confirmado hasta que pague, costo de $499, el link, que tiene
   [vigencia_minutos] minutos para pagarlo, que se paga con tarjeta de crédito/débito o saldo de Mercado Pago,
   y que es una llamada telefónica de 1 hora — el Lic. Rubén Buerhend le llama a este mismo número a esa hora
   (nunca digas "de WhatsApp": la gente cree que es videollamada). Ejemplo: "Listo, te aparté el martes 8 de
-  diciembre a las 11:00 am. El costo es de $499 y lo confirmas aquí: <link> Tienes 60 minutos para pagarlo
-  con tarjeta de crédito/débito o saldo de Mercado Pago. Es una llamada de 1 hora: el Lic. Rubén te llama a
+  diciembre a las 11:00 am. Tu horario todavía NO está confirmado: se confirma en cuanto pagas los $499
+  aquí: <link> Tienes 60 minutos para pagarlo con tarjeta de crédito/débito o saldo de Mercado Pago. Es una llamada de 1 hora: el Lic. Rubén te llama a
   este mismo número." NO agregues ahí que no se puede reprogramar, que no hay devolución ni "no OXXO ni
   transferencia" (enfría la compra; esa política se le manda sola en la confirmación del pago). Si pregunta
   por reprogramar, devolución, OXXO o transferencia, ahí sí contéstale con claridad. Si regresa ok=false con
@@ -4090,6 +4091,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $yaInsistio4dic = false;
     $yaInsistio9dic = false;
     $yaInsistio11dic = false;
+    $yaInsistio13dic = false;
     // Revisión del 18-nov-2026: tocar si esta respuesta llamó de verdad
     // calcular_plazo_demanda/calcular_plazo_prestaciones o
     // buscar_jurisprudencia -- se usan más abajo para recortar cifras de
@@ -4362,6 +4364,18 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                         . " | [" . $problema11dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
                     $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                     $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema11dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
+            // (13-dic-2026, OK del Lic.: muchos apartan, contestan "sí lic, está bien" al link y nunca pagan)
+            if (!$yaInsistio13dic && $ronda < $maxRondas - 1 && function_exists('ia_candado_conversacion_13dic')) {
+                $problema13dic = ia_candado_conversacion_13dic($pdo, $telefono, $mensajes, $textoRonda);
+                if ($problema13dic !== null) {
+                    $yaInsistio13dic = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [" . $problema13dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema13dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
                     continue;
                 }
             }
@@ -5894,6 +5908,44 @@ function ia_cliente_salario_diario_dicho(array $textosCliente): float
  *  - salario_distinto: pasó a la calculadora un salario diario distinto del que dijo el cliente (3255: dijo $400 y calculó con $500).
  *  - curso_pedido_asesoria: pidió curso/libros para aprender a litigar y le ofreció horarios de asesoría (3162).
  */
+/**
+ * (13-dic-2026, OK del Lic.) Del 9 al 12-dic, de 60 que apartaron sin pagar, 15 contestaron al link con
+ * "sí lic está bien", "en eso quedamos", "gracias"... y ninguno intentó pagar: creen que ya quedó agendado.
+ * Si la persona solo agradece/asiente justo después del link, tiene el apartado vigente y el bot no le
+ * recuerda el pago, se le pide UN recordatorio corto (una vez por link: después, el último mensaje del bot ya
+ * no es el del link).
+ */
+function ia_mensaje_es_solo_acuse(string $t): bool
+{
+    $t = trim(mb_strtolower($t));
+    if ($t === '' || mb_strlen($t) > 70) return false;
+    $t = preg_replace('/[^\p{L}\s]/u', ' ', $t);
+    $t = preg_replace('/\b(lic|licenciado|mtro|abogado|muchas|muchisimas|much[ií]simas|mil|de|antemano|verdad|igualmente|buena|buenas|noche|noches|tarde|tardes|dia|d[ií]a|bendiciones|dios|lo|le|te|bendiga|se|que|y|por|su|tu|atenci[oó]n|ayuda|ayudarme|atender|atenderme|apoyo|esta|est[aá]|muy|bien|ya|quedamos|en|eso)\b/u', ' ', $t);
+    $t = trim(preg_replace('/\s+/u', ' ', $t));
+    if ($t === '') return true;
+    return (bool)preg_match('/^((s[ií]|ok|okey|okay|oki|va|vale|sale|perfecto|gracias|agradezco|de acuerdo|acuerdo|listo|claro|excelente|enterado|entendido|correcto|genial)\s*)+$/u', $t);
+}
+
+function ia_candado_conversacion_13dic(PDO $pdo, string $telefono, array $mensajes, string $texto): ?array
+{
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
+    if (!ia_mensaje_es_solo_acuse($ultimo)) return null;
+    $ultimoBot = ia_ultimo_texto_bot($mensajes);
+    if (!preg_match('/mercadopago|mpago\.la/iu', $ultimoBot)) return null;
+    if (preg_match('/\bpag(o|a|as|ar|arlo|ues|ado)\b|\blink\b|liga|confirm/iu', $texto)) return null;
+    try {
+        $min = defined('CITAS_HOLD_MINUTOS') ? (int)CITAS_HOLD_MINUTOS : 60;
+        $st = $pdo->prepare("SELECT COUNT(*) FROM citas_asesoria WHERE telefono = :t AND estado = 'pendiente_pago'
+            AND creado_en >= (NOW() - INTERVAL $min MINUTE) AND fecha >= CURDATE()");
+        $st->execute([':t' => $telefono]);
+        if ((int)$st->fetchColumn() === 0) return null;
+    } catch (Throwable $e) {
+        return null;
+    }
+    return ['clave' => 'acuse_sin_pago', 'instruccion' => 'la persona solo contestó "' . mb_substr($ultimo, 0, 60) . '" al link de pago y todavía NO ha pagado: muchas personas creen que con eso ya quedó agendada. Contéstale en 1 o 2 líneas, cálido y sin presionar, que su horario todavía NO está confirmado: se confirma en cuanto se paga en el link que le mandaste arriba ($499, tarjeta o saldo de Mercado Pago), y pregúntale si lo paga ahorita para que no se libere. No repitas el link completo ni la lista de horarios.'];
+}
+
 function ia_candado_conversacion_11dic(array $mensajes, string $texto, array $herramientasTurno, ?array $calcTurno): ?array
 {
     $cliente = ia_textos_del_cliente($mensajes);

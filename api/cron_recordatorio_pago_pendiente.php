@@ -295,7 +295,10 @@ echo "Recordatorios 'el día que tenga el dinero': $recEnviados enviado(s), $rec
 // ofrecen 2 horarios reales. Una vez por persona. No a quien ya pagó, volvió a apartar, está pausado, dijo
 // que no, tiene recordatorio de "el día que tenga el dinero" o está fuera de la ventana de 24 h.
 // ---------------------------------------------------------------------
-if ((int)date('G') === 9) {
+// (13-dic-2026, OK del Lic.) APAGADO: del 3 al 12-dic se rescató a 141 personas, contestaron 21 y pagaron 2.
+// Molesta a quien ya no contesta (calidad del número en Meta) y cambiaba la hora del apartado. Volver a prender = true.
+if (!defined('CITAS_RESCATE_9AM_ACTIVO')) define('CITAS_RESCATE_9AM_ACTIVO', false);
+if (CITAS_RESCATE_9AM_ACTIVO && (int)date('G') === 9) {
     require_once __DIR__ . '/ia_helpers.php';
     $stmtRes = $pdo->query(
         "SELECT * FROM citas_asesoria
