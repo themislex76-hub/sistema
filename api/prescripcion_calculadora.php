@@ -69,8 +69,12 @@ function calcular_plazo_demanda(string $fechaDespido, ?string $fechaSolicitudCon
             'dias_restantes' => null,
             'dias_restantes_al_reanudar' => $diasRestantesAlPausar,
             'fecha_limite' => null,
+            // (14-dic-2026, caso 3647, OK del Lic.) Si pidió la conciliación casi el mismo día del despido no le
+            // quedan "60 días": le quedan sus 2 meses completos (Art. 518). Decir "60 días" confunde.
             'nota' => 'El plazo está pausado mientras dura la conciliación. Al concluir (Constancia de No Conciliación), '
-                . 'le quedarán ' . max(0, $diasRestantesAlPausar) . ' día(s) para demandar.',
+                . ($diasRestantesAlPausar >= 59
+                    ? 'le quedarán sus 2 meses completos para demandar (Art. 518), contados desde el día siguiente a que le den la Constancia. Dilo así ("2 meses"), nunca como "60 días". Cuando tenga la fecha de la Constancia, vuelve a calcular para darle la fecha límite exacta.'
+                    : 'le quedarán ' . max(0, $diasRestantesAlPausar) . ' día(s) para demandar, contados desde el día siguiente a que le den la Constancia. Cuando tenga la fecha de la Constancia, vuelve a calcular para darle la fecha límite exacta.'),
         ];
     }
 

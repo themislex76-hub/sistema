@@ -28,6 +28,7 @@ function generar_pdf_calculo_liquidacion(array $calc, float $salarioDiario, stri
     $tipoTexto = match (true) {
         $modo === 'renuncia' => 'FINIQUITO POR RENUNCIA',
         $modo === 'rescision' => 'RESCISIÓN POR CAUSA IMPUTABLE AL PATRÓN',
+        $modo === 'incapacidad' => 'TERMINACIÓN POR INCAPACIDAD (ART. 54 LFT)',
         $calc['tipo_despido'] === 'injustificado' => 'DESPIDO INJUSTIFICADO',
         default => 'DESPIDO JUSTIFICADO',
     };
@@ -60,6 +61,9 @@ function generar_pdf_calculo_liquidacion(array $calc, float $salarioDiario, stri
     } elseif ($calc['indemnizacion_90_dias_monto'] > 0) {
         $indemnizacion[] = ['Indemnización constitucional (3 meses)', '90 días × SDI · Art. 48 LFT', $calc['indemnizacion_90_dias_monto']];
     }
+    if (($calc['indemnizacion_un_mes_art54_monto'] ?? 0) > 0) {
+        $indemnizacion[] = ['Un mes de salario', '30 días × SDI · Art. 54 LFT (los 12 días por año son la prima de antigüedad, Art. 162)', $calc['indemnizacion_un_mes_art54_monto']];
+    }
 
     $filaHtml = function (array $f) use ($money): string {
         $muted = $f[3] ?? false;
@@ -77,7 +81,7 @@ function generar_pdf_calculo_liquidacion(array $calc, float $salarioDiario, stri
         $lineasHtml .= '</table>';
     }
     if (!empty($indemnizacion)) {
-        $lineasHtml .= '<div class="grp-label">' . ($modo === 'rescision' ? 'Indemnización por rescisión (Art. 50 LFT)' : 'Indemnización por despido') . '</div><table class="lines">';
+        $lineasHtml .= '<div class="grp-label">' . ($modo === 'rescision' ? 'Indemnización por rescisión (Art. 50 LFT)' : ($modo === 'incapacidad' ? 'Pago por incapacidad (Art. 54 LFT)' : 'Indemnización por despido')) . '</div><table class="lines">';
         foreach ($indemnizacion as $f) $lineasHtml .= $filaHtml($f);
         $lineasHtml .= '</table>';
     }

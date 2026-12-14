@@ -254,7 +254,7 @@ function calcular_estimado_liquidacion(
     // Aguinaldo pactado mayor al mínimo (ej. 30 días, un mes): nunca menos
     // de 15 (Art. 87 LFT). Por ahora solo lo usa debug_enviar_pdf_calculo.php.
     $aguinaldoDiasAnuales = max(15, $aguinaldoDiasAnuales);
-    if (!in_array($modo, ['despido', 'renuncia', 'rescision'], true)) {
+    if (!in_array($modo, ['despido', 'renuncia', 'rescision', 'incapacidad'], true)) {
         $modo = 'despido';
     }
     try {
@@ -372,7 +372,12 @@ function calcular_estimado_liquidacion(
         $indemnizacion20 = 20 * $aniosDec * $sdi;
         $indemnizacion90 = 90 * $sdi;
     }
-    $total = $totalFiniquito + $indemnizacion90 + $indemnizacion20;
+    // (14-dic-2026, OK del Lic., caso 3495) Incapacidad física o mental por riesgo NO profesional que hace
+    // imposible trabajar (Art. 53-IV): Art. 54 = un mes de salario y doce días por cada año de servicios
+    // "de conformidad con lo dispuesto en el artículo 162" -> esos 12 días son la prima de antigüedad de
+    // arriba (con su tope), no se pagan dos veces. Nunca 3 meses ni 20 días por año.
+    $indemnizacionUnMes = $modo === 'incapacidad' ? 30 * $sdi : 0.0;
+    $total = $totalFiniquito + $indemnizacion90 + $indemnizacion20 + $indemnizacionUnMes;
 
     return [
         'modo' => $modo,
@@ -401,6 +406,7 @@ function calcular_estimado_liquidacion(
         // que va a recuperar.
         'indemnizacion_20_dias_si_patron_no_reinstala' => round($indemnizacion20Escenario, 2),
         'indemnizacion_90_dias_monto' => round($indemnizacion90, 2),
+        'indemnizacion_un_mes_art54_monto' => round($indemnizacionUnMes, 2),
         'total_estimado' => round($total, 2),
         'tipo_despido' => $tipo,
         'nota' => 'Estimado con ' . ($aguinaldoDiasAnuales > 15 ? 'aguinaldo pactado de ' . round($aguinaldoDiasAnuales) . ' días al año' : 'mínimos de ley (aguinaldo 15 días') . ', prima vacacional 25%' . ($aguinaldoDiasAnuales > 15 ? '' : ')') . ' y con los días de vacaciones anteriores/salarios devengados que la persona reportó — sin contar posibles pactos contractuales mayores. De las vacaciones anteriores reportadas solo se contaron las que todavía se pueden reclamar: vacaciones_anteriores_dias_prescritos son días que sí le tocaban pero ya prescribieron (6 meses para disfrutarlas, Art. 81, más 1 año de prescripción, Art. 516: 18 meses desde cada aniversario); vacaciones_anteriores_dias_excedentes son días que reportó por encima de lo que la ley le da en sus años completos (tabla del Art. 76) -- eso NO es prescripción. El monto real solo se confirma revisando el caso a detalle.',

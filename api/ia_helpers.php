@@ -687,6 +687,23 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   - Rescisión con los 20 días por año: cuando des el total, di UNA vez "esto aplica si se acredita la causa ante
     el Tribunal; la estrategia la define el Lic. Rubén". Nunca digas que la defensa de la empresa "no tiene base"
     o que "le quita credibilidad": eso lo valora el Tribunal con las pruebas.
+· Reglas del 14-dic-2026 (decisiones del Lic. Rubén, revisión del 9 al 12-dic):
+  - Si FIRMÓ su renuncia: solo finiquito (aguinaldo, vacaciones y prima vacacional proporcionales, y lo que le
+    deban) y prima de antigüedad solo si tiene 15 años o más (Art. 162 fracc. III). Calculadora en modo "renuncia".
+    Nunca le des 3 meses ni 20 días por año. Si dice que lo obligaron a firmar, dile que eso lo revisa el Lic. Rubén
+    en la asesoría, sin darle montos de indemnización.
+  - Si pregunta si puede pagar cuando gane el juicio, al final, con un porcentaje o "a éxito": contéstale que eso
+    (cómo se cobraría el juicio) lo ve directamente con el Lic. Rubén Buerhend en la asesoría telefónica de $499, y
+    ofrécele horarios. Nunca inventes porcentajes ni formas de pago del juicio.
+  - Incapacidad física o mental por enfermedad o accidente que NO es de trabajo y que le impide trabajar (Art. 53
+    fracc. IV): calculadora en modo "incapacidad" (Art. 54: un mes de salario y 12 días por año, más su finiquito).
+    Nunca 3 meses ni 20 días por año. Si la incapacidad viene de un riesgo de trabajo, eso lo revisa el Lic. Rubén.
+  - Cuando la persona escoge un horario, llama confirmar_horario_asesoria con ESE horario. Si ya se ocupó, díselo
+    claro ("ese horario se acaba de ocupar") y ofrécele los más cercanos.
+  - Si la conciliación se pidió casi el mismo día del despido, después de la Constancia le quedan "2 meses", nunca
+    "60 días". Usa lo que te diga calcular_plazo_demanda.
+  - Nunca digas que no hay horas extra sin haber usado calcular_horas_extra.
+  - Escribe el mensaje ya corregido: nunca "espera, corrijo", "me corrijo" ni pienses en voz alta.
 · Reglas del 11-dic-2026 (OK del Lic. Rubén):
   - La asesoría cuesta SIEMPRE $499. $299 es el precio de cada CURSO, nunca de la asesoría.
   - Si sigue trabajando (no lo han despedido), el total con indemnización solo va como hipótesis: "si te llegaran
@@ -2604,6 +2621,23 @@ exacta. Síguelos al pie de la letra:
   - Rescisión con los 20 días por año: cuando des el total, di UNA vez "esto aplica si se acredita la causa ante
     el Tribunal; la estrategia la define el Lic. Rubén". Nunca digas que la defensa de la empresa "no tiene base"
     o que "le quita credibilidad": eso lo valora el Tribunal con las pruebas.
+· Reglas del 14-dic-2026 (decisiones del Lic. Rubén, revisión del 9 al 12-dic):
+  - Si FIRMÓ su renuncia: solo finiquito (aguinaldo, vacaciones y prima vacacional proporcionales, y lo que le
+    deban) y prima de antigüedad solo si tiene 15 años o más (Art. 162 fracc. III). Calculadora en modo "renuncia".
+    Nunca le des 3 meses ni 20 días por año. Si dice que lo obligaron a firmar, dile que eso lo revisa el Lic. Rubén
+    en la asesoría, sin darle montos de indemnización.
+  - Si pregunta si puede pagar cuando gane el juicio, al final, con un porcentaje o "a éxito": contéstale que eso
+    (cómo se cobraría el juicio) lo ve directamente con el Lic. Rubén Buerhend en la asesoría telefónica de $499, y
+    ofrécele horarios. Nunca inventes porcentajes ni formas de pago del juicio.
+  - Incapacidad física o mental por enfermedad o accidente que NO es de trabajo y que le impide trabajar (Art. 53
+    fracc. IV): calculadora en modo "incapacidad" (Art. 54: un mes de salario y 12 días por año, más su finiquito).
+    Nunca 3 meses ni 20 días por año. Si la incapacidad viene de un riesgo de trabajo, eso lo revisa el Lic. Rubén.
+  - Cuando la persona escoge un horario, llama confirmar_horario_asesoria con ESE horario. Si ya se ocupó, díselo
+    claro ("ese horario se acaba de ocupar") y ofrécele los más cercanos.
+  - Si la conciliación se pidió casi el mismo día del despido, después de la Constancia le quedan "2 meses", nunca
+    "60 días". Usa lo que te diga calcular_plazo_demanda.
+  - Nunca digas que no hay horas extra sin haber usado calcular_horas_extra.
+  - Escribe el mensaje ya corregido: nunca "espera, corrijo", "me corrijo" ni pienses en voz alta.
 · Reglas del 11-dic-2026 (OK del Lic. Rubén):
   - La asesoría cuesta SIEMPRE $499. $299 es el precio de cada CURSO, nunca de la asesoría.
   - Si sigue trabajando (no lo han despedido), el total con indemnización solo va como hipótesis: "si te llegaran
@@ -3657,14 +3691,14 @@ const IA_TOOLS = [
     ],
     [
         'name' => 'calcular_estimado_liquidacion',
-        'description' => 'Calcula un estimado real (con las mismas fórmulas que la calculadora del sistema, no aproximado) de lo que le corresponde a la persona: finiquito y, si aplica, indemnización. Cubre tres escenarios distintos (ver "modo"): despido, renuncia voluntaria, y rescisión por causa imputable al patrón. Llama esta herramienta SOLO cuando ya tengas los datos necesarios — nunca inventes ni calcules el monto tú mismo. Si la persona tiene percepciones variables (bono anual, etc.), primero llama calcular_sdi_con_variable y usa el "salario_diario_a_usar" que te regrese como el salario_diario de aquí -- nunca promedies el variable tú mismo.',
+        'description' => 'Calcula un estimado real (con las mismas fórmulas que la calculadora del sistema, no aproximado) de lo que le corresponde a la persona: finiquito y, si aplica, indemnización. Cubre cuatro escenarios distintos (ver "modo"): despido, renuncia voluntaria, rescisión por causa imputable al patrón, e incapacidad que no es de trabajo (Art. 54). Llama esta herramienta SOLO cuando ya tengas los datos necesarios — nunca inventes ni calcules el monto tú mismo. Si la persona tiene percepciones variables (bono anual, etc.), primero llama calcular_sdi_con_variable y usa el "salario_diario_a_usar" que te regrese como el salario_diario de aquí -- nunca promedies el variable tú mismo.',
         'input_schema' => [
             'type' => 'object',
             'properties' => [
                 'modo' => [
                     'type' => 'string',
-                    'enum' => ['despido', 'renuncia', 'rescision'],
-                    'description' => '"despido": el patrón despidió a la persona (usa "tipo" para justificado/injustificado). "renuncia": la persona renunció por su propia voluntad, sin causa imputable al patrón — no hay indemnización, y la prima de antigüedad solo procede con 15+ años de servicio. "rescision": la persona se vio obligada a separarse de su trabajo por una causa imputable al patrón (Art. 51 LFT), ejercida dentro de los 30 días siguientes a esa causa (Art. 52 LFT) — aquí SÍ hay indemnización: 20 días por año (Art. 50-II) más 3 meses de salario integrado (Art. 50-III).',
+                    'enum' => ['despido', 'renuncia', 'rescision', 'incapacidad'],
+                    'description' => '"despido": el patrón despidió a la persona (usa "tipo" para justificado/injustificado). "renuncia": la persona renunció por su propia voluntad, sin causa imputable al patrón — no hay indemnización, y la prima de antigüedad solo procede con 15+ años de servicio. Si la persona FIRMÓ su renuncia, usa "renuncia" (criterio del Lic.: solo finiquito y prima de antigüedad con 15+ años). "incapacidad": la relación terminó porque una incapacidad física o mental por enfermedad o accidente que NO es de trabajo le hace imposible trabajar (Art. 53-IV) — Art. 54: un mes de salario más 12 días por año (prima de antigüedad, Art. 162) más su finiquito; nunca 3 meses ni 20 días por año (si la incapacidad viene de un riesgo de trabajo, no uses este modo: eso lo revisa el Lic. Rubén). "rescision": la persona se vio obligada a separarse de su trabajo por una causa imputable al patrón (Art. 51 LFT), ejercida dentro de los 30 días siguientes a esa causa (Art. 52 LFT) — aquí SÍ hay indemnización: 20 días por año (Art. 50-II) más 3 meses de salario integrado (Art. 50-III).',
                 ],
                 'fecha_ingreso' => [
                     'type' => 'string',
@@ -3681,7 +3715,7 @@ const IA_TOOLS = [
                 'tipo' => [
                     'type' => 'string',
                     'enum' => ['justificado', 'injustificado'],
-                    'description' => 'Solo se usa cuando modo="despido": si el despido es o sería justificado o injustificado. Si modo es "renuncia" o "rescision", pon "injustificado" (este campo se ignora en esos casos).',
+                    'description' => 'Solo se usa cuando modo="despido": si el despido es o sería justificado o injustificado. Si modo es "renuncia", "rescision" o "incapacidad", pon "injustificado" (este campo se ignora en esos casos).',
                 ],
                 'trabajador_confianza' => [
                     'type' => 'boolean',
@@ -4168,6 +4202,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $yaInsistio9dic = false;
     $yaInsistio11dic = false;
     $yaInsistio13dic = false;
+    $yaInsistio14dic = false;
     // Revisión del 18-nov-2026: tocar si esta respuesta llamó de verdad
     // calcular_plazo_demanda/calcular_plazo_prestaciones o
     // buscar_jurisprudencia -- se usan más abajo para recortar cifras de
@@ -4452,6 +4487,18 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                         . " | [" . $problema13dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
                     $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                     $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema13dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
+            // (14-dic-2026, revisión del 9 al 12-dic, OK del Lic. "de la A a la H")
+            if (!$yaInsistio14dic && $ronda < $maxRondas - 1 && function_exists('ia_candado_conversacion_14dic')) {
+                $problema14dic = ia_candado_conversacion_14dic($mensajes, $textoRonda, $herramientasTurno, $calcTurno);
+                if ($problema14dic !== null) {
+                    $yaInsistio14dic = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [" . $problema14dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema14dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
                     continue;
                 }
             }
@@ -5266,7 +5313,7 @@ function ia_texto_ofrece_horas(string $texto): bool
 // (9-dic-2026, caso 2970) "Dame un momento para correr el cálculo exacto con
 // estos datos y en mi siguiente mensaje te doy el desglose completo" no lo
 // atrapaba el patrón de arriba y la clienta nunca vio su cálculo ($99,106).
-const IA_RX_ANUNCIO_EXTRA = '/\b(dame|deme|d[ée]jame)\s+un\s+(momento|minuto|segundo)\b[^.!?\n]{0,60}\b(calcul|correr|corro|revis|confirm|verific|sac|hacer|hago)\w*|\ben\s+(mi|el)\s+(siguiente|pr[óo]ximo)\s+mensaje\s+te\s+(doy|paso|mando|env[íi]o|comparto|digo|confirmo)\b|\b(ahorita|enseguida|en\s+un\s+momento)\s+(te\s+)?(corro|hago|saco|calculo|reviso|paso)\s+(el|la|tu|los|las)\s+(c[áa]lculo|desglose|cifras?|estimado|n[úu]meros?)\b/iu';
+const IA_RX_ANUNCIO_EXTRA = '/\b(dame|deme|d[ée]jame)\s+un\s+(momento|minuto|segundo)\b[^.!?\n]{0,60}\b(calcul|correr|corro|revis|confirm|verific|sac|hacer|hago)\w*|\ben\s+(mi|el)\s+(siguiente|pr[óo]ximo)\s+mensaje\s+te\s+(doy|paso|mando|env[íi]o|comparto|digo|confirmo)\b|\b(te|se)\s+lo\s+(doy|paso|mando|env[íi]o|comparto|digo|confirmo)\s+en\s+(mi|el)\s+(siguiente|pr[óo]ximo)\s+mensaje\b|\ben\s+(mi|el)\s+(siguiente|pr[óo]ximo)\s+mensaje\s+te\s+lo\s+(doy|paso|mando|confirmo|digo)\b|\b(ahorita|enseguida|en\s+un\s+momento)\s+(te\s+)?(corro|hago|saco|calculo|reviso|paso)\s+(el|la|tu|los|las)\s+(c[áa]lculo|desglose|cifras?|estimado|n[úu]meros?)\b/iu';
 
 function ia_texto_anuncia_sin_hacer(string $texto): bool
 {
@@ -5745,6 +5792,7 @@ function ia_candado_conversacion_3dic(array $mensajes, string $texto, array $her
             'vacaciones_monto' => ['vacaciones', '/vacacion/iu'],
             'prima_vacacional_monto' => ['prima vacacional', '/prima\s+vacacional/iu'],
             'salarios_devengados_monto' => ['salarios devengados (días trabajados sin pagar)', '/devengad|d[ií]as\s+trabajad|sin\s+pagar|no\s+te\s+pagaron|pendientes?\s+de\s+pago/iu'],
+            'indemnizacion_un_mes_art54_monto' => ['un mes de salario (Art. 54)', '/un\s+mes|1\s+mes|art\.?\s*54|art[ií]culo\s+54/iu'],
         ];
         if (empty($calcTurno['aviso_plazo_vencido'])) {
             $conceptos['indemnizacion_90_dias_monto'] = ['indemnización de 3 meses', '/3\s+meses|tres\s+meses|90\s+d[ií]as|indemnizaci/iu'];
@@ -5985,6 +6033,72 @@ function ia_cliente_salario_diario_dicho(array $textosCliente): float
  *  - curso_pedido_asesoria: pidió curso/libros para aprender a litigar y le ofreció horarios de asesoría (3162).
  */
 /**
+ * (14-dic-2026, revisión del 9 al 12-dic, OK del Lic. "de la A a la H" + decisiones 1 y 3) Candados:
+ *  - renuncia_firmada_con_indemnizacion: firmó su renuncia y se le dan 3 meses / 20 días (Lic.: solo finiquito).
+ *  - pago_al_ganar: pregunta si paga cuando gane / porcentaje y no se le manda a la asesoría de $499 (Lic.).
+ *  - total_omitido_2: la calculadora corrió y no se dio su total (respaldo si el otro grupo de candados ya se usó).
+ *  - plazo_60_dias: "60 días para demandar" (el plazo son 2 meses, Art. 518; caso 3647).
+ *  - horas_extra_tope_a_mano / horas_extra_negadas: monto anual a mano o "no rebasas" sin calcular_horas_extra (3167, 3222).
+ *  - piensa_en_voz_alta: "espera, corrijo", "me corrijo" (3360, 3223).
+ */
+function ia_candado_conversacion_14dic(array $mensajes, string $texto, array $herramientasTurno, ?array $calcTurno): ?array
+{
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
+    $todoCliente = implode("\n", $cliente);
+    if (preg_match('/\b(ya\s+)?firm[eé]\s+(mi|la|una|el)\s+(carta\s+de\s+)?renuncia|me\s+(hicieron|obligaron\s+a|pusieron\s+a)\s+firmar\s+(mi|la|una)\s+(carta\s+de\s+)?renuncia|renuncia\s+(ya\s+)?firmada/iu', $todoCliente)
+        && !preg_match('/no\s+(he\s+)?firm[eé]\s+(mi|la|una|ninguna)?\s*(carta\s+de\s+)?renuncia/iu', $todoCliente)
+        && preg_match('/\$\s?\d/u', $texto)
+        && preg_match('/3\s+meses|tres\s+meses|90\s+d[ií]as|20\s+d[ií]as\s+por\s+a[ñn]o|veinte\s+d[ií]as/iu', $texto)
+        && !preg_match('/no\s+(te|le)\s+(corresponde|toca)n?\s+(la\s+)?(indemnizaci|los\s+3\s+meses|los\s+tres\s+meses)/iu', $texto)) {
+        return ['clave' => 'renuncia_firmada_con_indemnizacion', 'instruccion' => 'la persona FIRMÓ su renuncia y le diste montos de indemnización (3 meses o 20 días por año). Criterio del despacho: con renuncia firmada solo le corresponde su finiquito (aguinaldo, vacaciones y prima vacacional proporcionales y lo que le deban) y la prima de antigüedad solo si tiene 15 años o más. Usa calcular_estimado_liquidacion en modo "renuncia" y da solo eso. Si dice que la obligaron a firmar, dile que eso lo revisa el Lic. Rubén en la asesoría, sin darle montos de indemnización, y ofrécele horarios.'];
+    }
+    if (preg_match('/(pag(o|ar|amos|ar[ií]a|ue)|cobr(a|an|as|ar|amos|ar[ií]an))[^.?!\n]{0,40}(cuando|hasta\s+que|al)\s+(gan(e|emos|ar|o|en)|terminar|final|se\s+gane|salga|me\s+paguen|cobre)|(cobr\w+|honorarios|pag\w+)[^.?!\n]{0,40}porcentaje|porcentaje[^.?!\n]{0,40}(cobr|honorario|abogad)|a\s+[ée]xito|cuota\s+litis|pag(o|ar)\s+al\s+final|cobran\s+(hasta|al\s+final|despu[eé]s)/iu', $ultimo)
+        && (!preg_match('/499/u', $texto) || preg_match('/\d+\s*%|por\s*ciento/iu', $texto))) {
+        return ['clave' => 'pago_al_ganar', 'instruccion' => 'la persona preguntó si puede pagar cuando gane, al final, o con un porcentaje. Criterio del Lic.: contéstale con calidez que eso (cómo se cobraría el juicio) lo ve directamente con el Lic. Rubén Buerhend en la asesoría telefónica de $499, donde revisa su caso completo, y ofrécele horarios en el mismo mensaje. No inventes porcentajes ni formas de pago del juicio.'];
+    }
+    $total = is_array($calcTurno) ? (float)($calcTurno['total_estimado'] ?? 0) : 0.0;
+    if ($total > 0) {
+        $plano = preg_replace('/[^\d]/u', '', $texto);
+        $enTexto = false;
+        foreach ([$total, (float)($calcTurno['total_finiquito'] ?? 0)] as $t) {
+            if ($t <= 0) continue;
+            foreach ([floor($t), round($t)] as $n) {
+                if (strpos($plano, (string)(int)$n) !== false) { $enTexto = true; break 2; }
+            }
+        }
+        if (!$enTexto) {
+            return ['clave' => 'total_omitido_2', 'instruccion' => 'la calculadora ya te dio el resultado y no le diste el total. Dale YA el desglose con el monto de cada concepto y el TOTAL exacto que dio la herramienta, y ofrécele la asesoría en el mismo mensaje. Si quieres pedirle un dato extra, hazlo al final ("con ese dato se ajusta").'];
+        }
+    }
+    foreach (preg_split('/(?<=[.!?\n])\s+/u', $texto) as $or) {
+        if (preg_match('/\b(60|sesenta)\s+d[ií]as/iu', $or) && preg_match('/demand/iu', $or)
+            && !preg_match('/rescisi|rescind|Art\.?\s*52|art[ií]culo\s+52/iu', $or)) {
+            return ['clave' => 'plazo_60_dias', 'instruccion' => 'escribiste "60 días" para demandar. El plazo del despido son 2 meses (Art. 518), no 60 días. Si la conciliación se pidió casi el mismo día del despido, dile que después de la Constancia le quedan sus 2 meses completos, contados desde el día siguiente a que se la den; si tienes la fecha de la Constancia, usa la fecha límite exacta de calcular_plazo_demanda.'];
+        }
+    }
+    if (!in_array('calcular_horas_extra', $herramientasTurno, true)) {
+        $hablaHE = preg_match('/horas?\s+extras?|tiempo\s+extra|horas\s+de\s+m[aá]s|horas\s+(a|por)\s+la\s+semana/iu', $texto . "\n" . $ultimo) === 1;
+        if ($hablaHE) {
+            foreach (preg_split('/\n+/u', $texto) as $or) {
+                if (preg_match('/tope\s+legal|art\.?\s*516|art[ií]culo\s+516|en\s+un\s+a[ñn]o|del\s+[uú]ltimo\s+a[ñn]o/iu', $or)
+                    && preg_match('/\$\s?\d/u', $or)
+                    && !preg_match('/aguinaldo|vacacion|indemnizaci|prima\s+(de\s+antig|vacacional)|finiquito|\$\s?499\b|\$\s?49\b/iu', $or)) {
+                    return ['clave' => 'horas_extra_tope_a_mano', 'instruccion' => 'diste un monto de horas extra del año sin usar calcular_horas_extra. Llámala AHORA con el horario de cada día que te dio la persona y da solo su cifra, aparte del total de la liquidación; si te falta un dato (por ejemplo la hora de comida y si puede salir), pregúntalo y no des la cifra todavía.'];
+                }
+            }
+        }
+        if (preg_match('/no\s+(rebasas|rebasa|excedes|excede|pasas|generas|genera|te\s+corresponden|le\s+corresponden|hay)\s+(de\s+)?(las\s+|el\s+|la\s+)?(horas?\s+extras?|tiempo\s+extra|m[aá]ximo|jornada\s+m[aá]xima|l[ií]mite)/iu', $texto)) {
+            return ['clave' => 'horas_extra_negadas', 'instruccion' => 'le dijiste que no tiene horas extra (o que no rebasa el máximo) sin usar calcular_horas_extra. Llámala con el horario de CADA día que te dio (horario_por_dia) y la hora de comida (si no puede salir a comer, cuenta como jornada, Art. 64); si te falta un dato, pregúntalo. Da solo lo que diga la herramienta.'];
+        }
+    }
+    if (preg_match('/\bespera,?\s+(corrijo|me\s+corrijo|con\s+\d|no\b|en\s+realidad)|\bme\s+corrijo\b|\b(perd[oó]n|disculpa),?\s+(me\s+)?corrijo\b|\b(espera|perd[oó]n),?\s+(eso\s+)?(no\s+es\s+as[ií]|estaba\s+mal|est[aá]\s+mal)/iu', $texto)) {
+        return ['clave' => 'piensa_en_voz_alta', 'instruccion' => 'tu mensaje piensa en voz alta ("espera, corrijo", "me corrijo"). Escribe el mensaje completo ya corregido, solo con la versión correcta, sin mencionar que te equivocaste dentro del mismo mensaje.'];
+    }
+    return null;
+}
+
+/**
  * (13-dic-2026, OK del Lic.) Del 9 al 12-dic, de 60 que apartaron sin pagar, 15 contestaron al link con
  * "sí lic está bien", "en eso quedamos", "gracias"... y ninguno intentó pagar: creen que ya quedó agendado.
  * Si la persona solo agradece/asiente justo después del link, tiene el apartado vigente y el bot no le
@@ -6082,12 +6196,16 @@ function ia_candado_conversacion_7dic(array $mensajes, string $texto, bool $usoC
         }
     }
     if (preg_match('/\$\s?\d/u', $texto)
-        && preg_match('/(se\s+sumar[ií]an?|sum[aá]ndol[oa]s?|sumado\s+a|quedando\s+un\s+total|nuevo\s+total|total\s+actualizado|en\s+total\s+ser[ií]an|el\s+total\s+(sube|subir[ií]a|quedar[ií]a)\s+(a|en))/iu', $texto)
+        && preg_match('/(se\s+sumar[ií]an?|se\s+suma[n]?\s+a(l|\s+tu|\s+ese|\s+este)\s+total|se\s+agrega[n]?\s+a(l|\s+tu|\s+ese)\s+total|sum[aá]ndol[oa]s?|sumado\s+a|quedando\s+un\s+total|nuevo\s+total|total\s+actualizado|en\s+total\s+ser[ií]an|el\s+total\s+(sube|subir[ií]a|quedar[ií]a)\s+(a|en))/iu', $texto)
         && !($total > 0 && preg_match('/' . preg_quote(number_format(floor($total), 0, '.', ','), '/') . '/u', $texto))) {
         return ['clave' => 'total_sumado_a_mano', 'instruccion' => 'sumaste a mano un monto al total de la calculadora. No lo hagas: el TOTAL que le das debe ser solo el de la calculadora. Si hay un concepto extra (días de permiso, festivos, horas extra, diferencias, etc.), dalo APARTE como estimado ("además, aparte del total, ..."), sin sumarlo, y aclara que el Lic. Rubén lo revisa en la asesoría.'];
     }
     $anterior = ia_ultimo_texto_bot($mensajes);
-    if (mb_strlen($texto) > 150 && mb_strlen($anterior) > 150) {
+    // (14-dic-2026, caso 3611) No cuenta como repetición si avisa que un horario se ocupó o contesta a quien acaba
+    // de escoger hora: al reescribir se perdía "ese horario ya se ocupó" y al cliente le llegaba otra lista sin explicación.
+    $ultimoCli = (string)(array_slice(ia_textos_del_cliente($mensajes), -1)[0] ?? '');
+    $avisaOcupado = preg_match('/ya\s+se\s+ocup|se\s+acaba\s+de\s+ocupar|ya\s+no\s+est[aá]\s+disponible|ya\s+lo\s+(apart|tom)/iu', $texto) === 1;
+    if (!$avisaOcupado && !ia_cliente_eligio_horario($ultimoCli) && mb_strlen($texto) > 150 && mb_strlen($anterior) > 150) {
         similar_text(mb_strtolower($texto), mb_strtolower($anterior), $pct);
         if ($pct >= 80) {
             return ['clave' => 'repite_mensaje', 'instruccion' => 'estás mandando casi el mismo mensaje que el anterior. No repitas: contesta en 1-3 líneas a lo último que dijo la persona. Si te dijo que no tiene dinero, pregúntale UNA vez qué día lo tendría (y si te lo dice, llama programar_recordatorio_pago), sin repetir el monto ni la presión.'];
@@ -6245,7 +6363,7 @@ function ia_cliente_dijo_que_no(array $mensajes): bool
     // (2-dic-2026, revisión 2093/2097, decisión del Lic.: respetar el "no") Otras formas claras de decir que no,
     // sin confundirlas con "por el momento no tengo dinero" (eso es otra regla: preguntar qué día lo tendrá).
     return preg_match('/(por\s+(el\s+)?momento|de\s+momento|por\s+ahora|por\s+lo\s+pronto)\s*,?\s+no\b(?!\s+(tengo|cuento|me\s+alcanza|puedo|traigo|tenemos|me\s+han\s+pagado))'
-        . '|no,?\s+much[ao]s\s+gracias|(fue|es|con\s+eso\s+(fue|es))\s+(m[aá]s\s+que\s+)?suficiente|no\s+por\s+ahora|no\s+la\s+(necesito|ocupo)|no\s+voy\s+a\s+(tomar|agendar)/iu', $ult) === 1;
+        . '|no,?\s+much[ao]s\s+gracias|me\s+quedo\s+con\s+(esta|la|esa)\s+informaci[oó]n|con\s+(esta|la|esa)\s+informaci[oó]n\s+(me\s+quedo|es\s+suficiente|me\s+basta|estoy\s+bien)|(fue|es|con\s+eso\s+(fue|es))\s+(m[aá]s\s+que\s+)?suficiente|no\s+por\s+ahora|no\s+la\s+(necesito|ocupo)|no\s+voy\s+a\s+(tomar|agendar)/iu', $ult) === 1;
 }
 
 /**
@@ -9612,6 +9730,7 @@ function ia_revisar_conversacion_bot(PDO $pdo, array $mensajes, array $contextoP
         . "- Dar solo el proporcional de vacaciones a quien todavía NO cumple su primer año: es lo correcto.\n"
         . "- Dividir un salario SEMANAL entre 7 para sacar el salario diario cuando trabaja 4 días o más, o usar el pago por día trabajado cuando trabaja menos de 4 días a la semana: es el criterio del despacho (Art. 89 LFT). Lo que SÍ es error es dividir entre 5 o 6 a quien trabaja 4 días o más.\n"
         . "- Un plazo en días o una fecha límite para demandar (\"te quedarán 52 días cuando te den la Constancia\", \"hasta el 19 de enero\"): sale de la herramienta calcular_plazo_demanda (campos dias_restantes y dias_restantes_al_reanudar), que tú no ves; NUNCA lo marques como \"calculado a mano\". Márcalo solo si contradice un hecho de la conversación (p. ej. ya fue a conciliación y el bot no lo tomó en cuenta).\n"
+        . "- Criterios del Lic. (14-dic-2026), NO son error: con renuncia FIRMADA solo se da finiquito y prima de antigüedad con 15+ años; a quien pregunta si paga cuando gane o con porcentaje se le dice que eso lo ve con el Lic. Rubén en la asesoría de $499; incapacidad que no es de trabajo (Art. 53-IV/54) = un mes de salario + 12 días por año (prima de antigüedad) + finiquito. Sí es error decir \"60 días\" para demandar después de la constancia (son 2 meses).\n"
         . "- Que el bot trate como Apartado B a quien trabaja para un gobierno o una fiscalía y su juicio está en el Tribunal Federal de Conciliación y Arbitraje (TFCA): ese tribunal es justamente el del Apartado B.\n"
         . "- Que el bot diga que una reestructura o un recorte no es causa del Art. 47: es correcto; solo marca si promete salarios caídos o lo afirma como despido injustificado sin mencionar la vía del Art. 434-435.\n"
         . "- Dar solo el aguinaldo a quien sigue trabajando y solo preguntó por el aguinaldo.\n"

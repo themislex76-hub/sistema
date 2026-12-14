@@ -35,7 +35,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
   `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. 087 (`dias_inhabiles.ambito` + 'asesorias') CORRIDA 11-dic. Siguiente libre: 088.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (553 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (627 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -365,6 +365,16 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Revisión del bot del 9 al 12-dic (14-dic, OK del Lic. "de la A a la H"):** `ia_candado_conversacion_14dic()`: `[renuncia_firmada_con_indemnizacion]`,
+  `[pago_al_ganar]`, `[total_omitido_2]`, `[plazo_60_dias]`, `[horas_extra_tope_a_mano]`, `[horas_extra_negadas]`, `[piensa_en_voz_alta]`; `repite_mensaje`
+  ya no borra "ese horario ya se ocupó" (3611); "te lo confirmo en el siguiente mensaje" = anuncio sin hacer; "se suma al total" = suma a mano;
+  "me quedo con esta información" = no. Calculadora modo `incapacidad` (Art. 53-IV/54: un mes de SDI + prima de antigüedad 12 días/año con tope
+  + finiquito; también en el PDF $49). `calcular_plazo_demanda`: si la conciliación fue casi el día del despido dice "2 meses", no "60 días".
+  **Criterios del Lic. (14-dic):** renuncia FIRMADA = solo finiquito + prima de antigüedad con 15+ años; "¿pago cuando ganemos / porcentaje?" =
+  eso lo ve con el Lic. en la asesoría de $499. Prompt 2 versiones "Reglas del 14-dic" + revisor. Pruebas 627/627. Zip: ia_helpers,
+  liquidacion_calculadora, prescripcion_calculadora, pdf_calculo_liquidacion, cron_revisar_conversaciones_bot. ¿SUBIDO? Revisar ~17-dic esas etiquetas.
+  Pendiente: aguinaldo de quien trabaja 2-3 días/semana (el Lic. pidió jurisprudencia: el sitio de la SCJN bloquea consultas desde aquí;
+  SQL dado para buscar en `jurisprudencia_tesis`). Acta administrativa / "admite la falta" sin criterio (el Lic. solo decidió renuncia firmada).
 - **Caché de la plática y cursos de Hilda (13-dic):** vigilar ventas 14-16 dic (pedir SQL de ventas por día el lunes en la tarde; si baja pagan/apartan, `IA_CACHE_PLATICA_ACTIVO = false`). Hilda 5219931043975: solo entra a los cursos de noche; mensaje con prueba incógnito/datos móviles entregado al Lic.; esperar su respuesta (detalle en historial 13-dic).
 - **Permisos de socios (13-dic, revisado):** el servidor filtra todo por `abogado_id`/`abogado_id_2` (`guard_expediente_access`, `expediente_visible_where`); socio NO ve Prospectos/Conversaciones, bot, Embudo, Ingresos/Ventas por día, Equipo, Días inhábiles, Formato de demanda, historial ni expedientes ajenos; SÍ ve Cobros de convenios y Pagos de sus asuntos. **El Lic.: "déjalo así".** Riesgos encontrados SIN decidir: (1) llave de Google compartida: RESUELTO 13-dic (OK del Lic. "A"): `google_sync_compartido.php` manda los eventos desde el servidor (revisa que el expediente sea del socio, calendario según el mapa, borra solo lo que ese usuario sincronizó; ids sin usuario = sin repetidos Lic./socio) y `google_access_token_compartido.php` ya no da la llave (410). Solo el Lic. y la Lic. Lindsay tienen Google conectado. Zip: esos 2 + app.js v=201, index, sw v126 (+ los 2 PHP de pedazos por si v200 no se subió). SUBIDO 13-dic (con los 2 PHP de pedazos: "Nuevo con IA" ya está en el servidor). PROBADO 13-dic: Lic. "71 actualizados, 13 quitados", sin errores; el Lic. confirmó "ya está"; (2) `_una_vez_*.php` y `cron_*.php` se abren sin sesión (borrar los `_una_vez_` del servidor; proponer clave para crons).
 - **Agenda llena (13-dic, medido):** 1-16 dic se ocupan ~5 de 7 horarios/día; llenos 2, 10 y 14-dic (lunes se llenan primero). Propuesto abrir 6 pm / sábado / horario extra si el día siguiente se llena: **el Lic. decidió esperar y monitorear** (no reproponer salvo que la agenda se llene casi diario). Revisar con el SQL de horas ocupadas por fecha junto con la medición del ~17-dic.

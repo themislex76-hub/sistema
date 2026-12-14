@@ -1214,5 +1214,53 @@ for ($n = 1; $n <= 200; $n++) {
 caso('cache 13-dic: ventana de 20 a 29 mensajes, se recorre de 10 en 10', $okVentana && $cambios === 18);
 caso('cache 13-dic: texto de la fecha igual al de siempre', strpos(ia_texto_fecha_para_ia(new DateTimeImmutable('2026-12-13 21:05')), 'Fecha y hora actual real ahora mismo: domingo 13 de diciembre de 2026, 21:05 (hora de Ciudad de México). Mañana es lunes 14.') === 0);
 
+// (14-dic-2026) Revisión del 9 al 12-dic, OK del Lic. "de la A a la H" + decisiones 1 y 3
+$k = fn($m, $t, $h = [], $c = null) => (ia_candado_conversacion_14dic($m, $t, $h, $c)['clave'] ?? null);
+$mRen = [['role'=>'user','content'=>'ya firmé mi renuncia ayer, me pagaron poco']];
+caso('14-dic: renuncia firmada + 3 meses se detecta', $k($mRen, 'Te corresponden 3 meses de indemnización: $45,000.') === 'renuncia_firmada_con_indemnizacion');
+caso('14-dic: renuncia firmada + solo finiquito no se detecta', $k($mRen, 'Tu finiquito es de $8,500 (aguinaldo, vacaciones y prima vacacional).') === null);
+caso('14-dic: "no firmé la renuncia" no cuenta', $k([['role'=>'user','content'=>'no firmé ninguna renuncia, me corrieron']], 'Te corresponden 3 meses: $45,000.') === null);
+caso('14-dic: "me hicieron firmar la renuncia" + 90 días se detecta', $k([['role'=>'user','content'=>'me hicieron firmar mi renuncia']], 'Más 90 días de salario: $30,000.') === 'renuncia_firmada_con_indemnizacion');
+$mGan = [['role'=>'user','content'=>'¿y le puedo pagar cuando ganemos el juicio?']];
+caso('14-dic: "pagar cuando ganemos" sin $499 se detecta', $k($mGan, 'Aquí está tu link de pago.') === 'pago_al_ganar');
+caso('14-dic: "pagar cuando ganemos" con asesoría de $499 no se detecta', $k($mGan, 'Eso lo ves directo con el Lic. Rubén en la asesoría telefónica de $499. ¿Te paso horarios?') === null);
+caso('14-dic: inventa porcentaje se detecta', $k([['role'=>'user','content'=>'cuánto cobran de porcentaje?']], 'Se cobra el 30% al final; la asesoría es de $499.') === 'pago_al_ganar');
+caso('14-dic: "qué porcentaje de aguinaldo" no cuenta', $k([['role'=>'user','content'=>'qué porcentaje de aguinaldo me toca?']], 'Te tocan 15 días.') === null);
+$m0 = [['role'=>'user','content'=>'ok']];
+caso('14-dic: total de la calculadora omitido se detecta', $k($m0, 'Dime si tomaste tus vacaciones.', [], ['total_estimado'=>34829.31,'total_finiquito'=>5000]) === 'total_omitido_2');
+caso('14-dic: total de la calculadora presente no se detecta', $k($m0, 'Total estimado: $34,829.31', [], ['total_estimado'=>34829.31,'total_finiquito'=>5000]) === null);
+caso('14-dic: "te quedarán 60 días para presentar la demanda" se detecta (3647)', $k($m0, 'Cuando te den la constancia, te quedarán 60 días para presentar la demanda.') === 'plazo_60_dias');
+caso('14-dic: 2 meses no se detecta', $k($m0, 'Cuando te den la constancia, te quedarán tus 2 meses para presentar la demanda.') === null);
+$mHe = [['role'=>'user','content'=>'trabajo de 7 a 9 de lunes a sábado, cuánto me deben de horas extra']];
+caso('14-dic: monto anual de horas extra a mano se detecta (3167)', $k($mHe, 'En un año (tope legal, Art. 516), el estimado total ronda los $175,000.') === 'horas_extra_tope_a_mano');
+caso('14-dic: con calcular_horas_extra no se detecta', $k($mHe, 'En un año (tope legal, Art. 516), el estimado total ronda los $175,000.', ['calcular_horas_extra']) === null);
+caso('14-dic: "no rebasas el máximo" sin herramienta se detecta (3222)', $k($mHe, 'Con tu horario no rebasas el máximo legal de la jornada nocturna (42h/semana).') === 'horas_extra_negadas');
+caso('14-dic: "espera, corrijo" se detecta (3360)', $k($m0, 'Solo CDMX es alcaldías… espera, corrijo: también Ecatepec.') === 'piensa_en_voz_alta');
+caso('14-dic: "espera, con 6 años" se detecta (3223)', $k($m0, 'más la prima de antigüedad... espera, con 6 años aún no alcanzarías.') === 'piensa_en_voz_alta');
+caso('14-dic: "corrijo tu salario" normal no se detecta', $k($m0, 'Listo, ya corregí tu salario a $400 diarios.') === null);
+// A) aviso de horario ocupado no es "repetir"
+$lista = 'Tengo estos horarios disponibles con el Lic. Rubén Buerhend: martes 15 de diciembre 11:00 am, 1:00 pm, 3:00 pm, 4:00 pm y miércoles 16 11:00 am. ¿Cuál te acomoda?';
+$mRep = [['role'=>'assistant','content'=>$lista], ['role'=>'user','content'=>'Martes 15 de diciembre 3:00 pm']];
+caso('14-dic: avisar que el horario se ocupó no cuenta como repetir (3611)', (ia_candado_conversacion_7dic($mRep, 'Ese horario de las 3:00 pm ya se ocupó. ' . $lista, true, null)['clave'] ?? null) !== 'repite_mensaje');
+$mRep2 = [['role'=>'assistant','content'=>$lista], ['role'=>'user','content'=>'no tengo dinero ahorita']];
+caso('14-dic: repetir la misma lista sigue detectándose', (ia_candado_conversacion_7dic($mRep2, $lista, true, null)['clave'] ?? null) === 'repite_mensaje');
+// B/C/E
+caso('14-dic: "te lo confirmo en el siguiente mensaje" es anuncio sin hacer (3564)', ia_texto_anuncia_sin_hacer('Revisé tus datos y te lo confirmo en el siguiente mensaje.'));
+caso('14-dic: "se suma al total de $34,829.31" se detecta (3350)', (ia_candado_conversacion_7dic([['role'=>'user','content'=>'ok']], 'Además, $3,000 de festivos. Esto se suma al total de $34,829.31.', true, null)['clave'] ?? null) === 'total_sumado_a_mano');
+caso('14-dic: "me quedo con esta información, le agradezco" es un no (3374)', ia_cliente_dijo_que_no([['role'=>'user','content'=>'Por el momento me quedo con esta información, le agradezco']]));
+// G) Art. 54
+$pdoSm = new PDO('sqlite::memory:');
+$pdoSm->exec("CREATE TABLE configuracion (clave TEXT, valor TEXT)");
+$r54 = @calcular_estimado_liquidacion($pdoSm, '2020-01-01', '2025-12-01', 500, 'injustificado', 0, 0, 'incapacidad');
+caso('14-dic: calculadora modo incapacidad (Art. 54) da un mes y prima, sin 3 meses ni 20 días', is_array($r54) && $r54['modo'] === 'incapacidad' && $r54['indemnizacion_un_mes_art54_monto'] > 0 && $r54['indemnizacion_90_dias_monto'] == 0 && $r54['indemnizacion_20_dias_monto'] == 0 && $r54['prima_antiguedad_monto'] > 0 && abs($r54['total_estimado'] - ($r54['total_finiquito'] + $r54['indemnizacion_un_mes_art54_monto'])) < 0.05);
+// H) plazo
+$pz = calcular_plazo_demanda('2026-12-10', '2026-12-10', null, '2026-12-11');
+caso('14-dic: plazo pausado el mismo día dice "2 meses", no "60 días"', strpos($pz['nota'], '2 meses') !== false && strpos($pz['nota'], 'quedarán 60') === false);
+$pz2 = calcular_plazo_demanda('2026-10-01', '2026-11-20', null, '2026-12-11');
+caso('14-dic: plazo pausado a la mitad sigue dando días', preg_match('/\d+ día/', $pz2['nota']) === 1);
+foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
+    caso("14-dic: $cte trae las reglas del 14-dic", strpos(constant($cte), 'Reglas del 14-dic-2026') !== false);
+}
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
