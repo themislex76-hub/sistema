@@ -631,6 +631,7 @@ function mercadopago_buscar_pagos_aprobados(DateTimeInterface $desde, DateTimeIn
             }
             $pagos[] = [
                 'id' => (string)($p['id'] ?? ''),
+                'external_reference' => (string)($p['external_reference'] ?? ''),
                 'description' => (string)($p['description'] ?? ''),
                 'transaction_amount' => (float)($p['transaction_amount'] ?? 0),
                 'date_approved' => (string)($p['date_approved'] ?? ''),

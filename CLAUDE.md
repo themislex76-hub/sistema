@@ -365,6 +365,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Red de seguridad de pagos MP (14-dic, OK del Lic. "Sí hazla"; caso Adiv 5214421814100: pagó $499 aprobado [op. 195279348398] y el aviso de MP
+  nunca llegó; cita 1548 quedó expirada, otra persona tomó las 11:00 y se le confirmó a mano a la 1 pm):** `api/cron_verificar_pagos_mp.php` cada 10 min
+  busca en MP los pagos aprobados de los últimos 3 días (`mercadopago_buscar_pagos_aprobados`, ahora trae `external_reference`); si la cita/curso/documento
+  no está confirmado y NO tiene mp_payment_id (si lo tiene = lo cancelaron a mano después, no se revive), llama a `mercadopago_webhook.php` con ese pago
+  (misma confirmación, WhatsApp, prospecto, pausa y push; horario ocupado = le manda horarios). Push "⚠️ Pago recuperado" + log `[pago_recuperado]`.
+  A mano: `?solo_ver=1` (solo lista), `?dias=N` (máx 30). Zip: cron + mercadopago_helpers. ¿SUBIDO? ¿Cron */10 dado de alta en Ferozo?
 - **Plática natural (14-dic, OK del Lic. "si"; caso Oscar 5213326013668: "estuve platicando con un sistema"):** `ia_candado_platica_natural()` (ia_helpers.php): `[quien_eres_sin_contestar]` ("¿con quién tengo el gusto?" -> "Soy parte del equipo del Lic. Rubén Buerhend", frase del Lic.), `[dice_ser_el_lic]`, `[pregunta_ya_contestada]` ("¿me escribes como X o eres del despacho?" a media plática / nombre ya dado), `[trato_cambiado]` (usted<->tú), `[palabra_ingles]`; horarios sin contradecirse solo en prompt. Prompt 2 versiones "Reglas del 14-dic-2026, plática natural". **"¿Eres un robot?" se queda COMO ESTÁ (decisión del Lic.: no le gustaron "asistente", "sistema de atención" ni "tecnología"); no se agrega nada que diga que es persona.** Pruebas 653/653. Zip: ia_helpers + los 4 de la revisión del 9 al 12-dic. SUBIDO 14-dic (con eso la revisión del 9 al 12-dic también queda arriba). Revisar ~17-dic esas etiquetas.
 - **Etiqueta de asesoría (14-dic, decisión del Lic.):** "Asesoría $399" confundía (es tipo `asesoria_paga` = INTERÉS, no pago). Ahora
   `prospectoTipoBadge()` (app.js): pagó (`tiene_asesoria_confirmada`) = "✅ Asesoría pagada"; no pagó = sin etiqueta. Pestaña "Asesorías pagadas"
