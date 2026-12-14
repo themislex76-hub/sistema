@@ -17,6 +17,7 @@ require_once __DIR__ . '/whatsapp_helpers.php';
 //        &dias_vacaciones_anteriores=6&dias_salarios_devengados=0
 //        &modo=despido&nombre=Fulano&sdi=456.17&aguinaldo_dias=30
 // Primero muestra solo la vista previa; para mandarlo de verdad agrega &enviar=1.
+// O, para mandar tal cual un cálculo que ya dio el bot: ?calculo_id=N[&nombre=Fulano][&enviar=1]
 require_admin();
 header('Content-Type: text/plain; charset=utf-8');
 
@@ -35,6 +36,38 @@ $nombre = trim((string)($_GET['nombre'] ?? ''));
 // Aguinaldo pactado (días al año, ej. 30 = un mes). Sin esto, 15 (mínimo de ley).
 $aguinaldoDiasAnuales = isset($_GET['aguinaldo_dias']) && (float)$_GET['aguinaldo_dias'] > 0 ? (float)$_GET['aguinaldo_dias'] : 15;
 $sdiReportado = isset($_GET['sdi']) && (float)$_GET['sdi'] > 0 ? (float)$_GET['sdi'] : null;
+
+// (14-dic-2026) Con &calculo_id=N se manda EXACTO el cálculo que ya le dio el bot (el que se guardó en
+// calculos_liquidacion), sin volver a capturar fechas ni salario -- igual que cuando alguien compra el
+// documento de $49. El teléfono se toma del cálculo si no viene en la liga.
+$calculoId = (int)($_GET['calculo_id'] ?? 0);
+if ($calculoId > 0) {
+    $st = db()->prepare('SELECT telefono, calculo_json, salario_diario, creado_en FROM calculos_liquidacion WHERE id = :id');
+    $st->execute([':id' => $calculoId]);
+    $fila = $st->fetch();
+    $calcGuardado = $fila ? json_decode((string)$fila['calculo_json'], true) : null;
+    if (!is_array($calcGuardado)) {
+        echo "No encontré el cálculo $calculoId.\n";
+        exit;
+    }
+    if ($telefono === '') $telefono = (string)$fila['telefono'];
+    echo "=== Cálculo guardado #{$calculoId} del {$fila['creado_en']} (tel {$telefono}) ===\n";
+    foreach ($calcGuardado as $clave => $valor) {
+        if (is_bool($valor)) $valor = $valor ? 'true' : 'false';
+        if (is_scalar($valor)) echo "{$clave}: {$valor}\n";
+    }
+    echo "\n";
+    if (($_GET['enviar'] ?? '') !== '1') {
+        echo "VISTA PREVIA -- todavía NO se mandó nada al cliente.\n"
+            . "Si las cifras están bien, abre la misma liga agregando al final: &enviar=1\n";
+        exit;
+    }
+    $enviado = whatsapp_enviar_pdf_calculo($telefono, $calcGuardado, (float)$fila['salario_diario'], $nombre);
+    echo $enviado
+        ? "PDF enviado correctamente a {$telefono}.\n"
+        : "NO se pudo enviar el PDF -- revisa whatsapp_send_debug.log en el servidor (fuera de 24 h WhatsApp no deja mandarlo).\n";
+    exit;
+}
 
 if ($telefono === '' || $fechaIngreso === '' || $fechaBaja === '' || $salarioDiario <= 0) {
     echo "Faltan datos. Uso: debug_enviar_pdf_calculo.php?telefono=52XXXXXXXXXX"
