@@ -370,7 +370,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   `whatsapp_procesar.php`: cada respuesta lleva todos los archivos NUEVOS + a lo mucho 3 ya contestados (`ia_modos_archivo_historial()`);
   sin asesoría pagada, del archivo 21 en adelante no se lee y la IA recibe `IA_AVISO_TOPE_ARCHIVOS` (ofrecer $499 con horarios; log
   `[tope_archivos]`). Audios y Word no van a la IA (no gastan). Mensajes SIN tope (decisión del Lic.). Candado de "datos del despacho" ya no
-  se activa con escritos pegados con cédulas de otros abogados (`whatsapp_helpers.php`). Pruebas 639/639. Zip de los 2 archivos ENTREGADO 14-dic, ¿SUBIDO?
+  se activa con escritos pegados con cédulas de otros abogados (`whatsapp_helpers.php`). Pruebas 639/639. Zip de los 2 archivos SUBIDO 14-dic. Revisar ~17-dic `[tope_archivos]` en ia_debug.log.
 - **Revisión del bot del 9 al 12-dic (14-dic, OK del Lic. "de la A a la H"):** `ia_candado_conversacion_14dic()`: `[renuncia_firmada_con_indemnizacion]`,
   `[pago_al_ganar]`, `[total_omitido_2]`, `[plazo_60_dias]`, `[horas_extra_tope_a_mano]`, `[horas_extra_negadas]`, `[piensa_en_voz_alta]`; `repite_mensaje`
   ya no borra "ese horario ya se ocupó" (3611); "te lo confirmo en el siguiente mensaje" = anuncio sin hacer; "se suma al total" = suma a mano;
