@@ -367,7 +367,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 ## 9. Pendientes abiertos
 - **Etiqueta de asesoría (14-dic, decisión del Lic.):** "Asesoría $399" confundía (es tipo `asesoria_paga` = INTERÉS, no pago). Ahora
   `prospectoTipoBadge()` (app.js): pagó (`tiene_asesoria_confirmada`) = "✅ Asesoría pagada"; no pagó = sin etiqueta. Pestaña "Asesorías pagadas"
-  solo con pagados (al buscar salen todos). En la base sigue el tipo (seguimientos igual). Zip: app.js v=202, index, sw v127, conversaciones_list.php. ¿SUBIDO?
+  solo con pagados (al buscar salen todos). En la base sigue el tipo (seguimientos igual). Zip: app.js v=202, index, sw v127, conversaciones_list.php. SUBIDO 14-dic. Oscar (5213326013668): el Lic. decidió NO darle asesoría y dejarlo en visto (bot pausado).
 - **Archivos al bot (14-dic, OK del Lic., caso 5213326013668 Oscar Muñoz: 59 archivos/43 PDF, 127 mensajes, nunca pagó):** medido 1-14 dic: 18
   personas con 5+ archivos (229; 44 PDF solo de Oscar), 3 de 18 pagaron (más que el promedio: el que manda fotos compra). Hecho en
   `whatsapp_procesar.php`: cada respuesta lleva todos los archivos NUEVOS + a lo mucho 3 ya contestados (`ia_modos_archivo_historial()`);
