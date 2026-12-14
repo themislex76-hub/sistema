@@ -1266,5 +1266,39 @@ foreach (['IA_SYSTEM_PROMPT_COMPACTO', 'IA_SYSTEM_PROMPT_ANTERIOR'] as $cte) {
     caso("14-dic: $cte trae las reglas del 14-dic", strpos(constant($cte), 'Reglas del 14-dic-2026') !== false);
 }
 
+echo "\n== 14-dic: tope de archivos (caso 5213326013668, 59 archivos sin pagar) ==\n";
+$hA = [];
+for ($k = 1; $k <= 10; $k++) $hA[] = ['direccion' => 'entrante', 'texto' => '(documento adjunto)', 'media_ruta' => "x/$k.pdf", 'media_mime' => 'application/pdf'];
+$hA[] = ['direccion' => 'saliente', 'texto' => 'Ya los vi.', 'media_ruta' => null, 'media_mime' => null];
+$hA[] = ['direccion' => 'entrante', 'texto' => '¿y entonces?', 'media_ruta' => null, 'media_mime' => null];
+$mA = ia_modos_archivo_historial($hA);
+caso('14-dic: archivos ya contestados: solo los 3 más recientes se mandan', count(array_keys($mA, 'leer', true)) === 3 && ($mA[9] ?? '') === 'leer' && ($mA[0] ?? '') === 'anterior');
+$hB = $hA; array_pop($hB);
+for ($k = 11; $k <= 15; $k++) $hB[] = ['direccion' => 'entrante', 'texto' => '(imagen adjunta)', 'media_ruta' => "x/$k.jpg", 'media_mime' => 'image/jpeg'];
+$mB = ia_modos_archivo_historial($hB);
+caso('14-dic: archivos nuevos (sin contestar) se leen todos aunque sean más de 3', count(array_keys($mB, 'leer', true)) === 5 && ($mB[9] ?? '') === 'anterior');
+$mC = ia_modos_archivo_historial($hB, ['x/15.jpg']);
+caso('14-dic: archivo sobre el tope no se lee', ($mC[15] ?? '') === 'tope' && count(array_keys($mC, 'leer', true)) === 4);
+$hW = [['direccion' => 'entrante', 'texto' => '(documento adjunto: poder.docx)', 'media_ruta' => 'x/1.docx', 'media_mime' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']];
+caso('14-dic: Word no cuenta como archivo para la IA', ia_modos_archivo_historial($hW) === []);
+$bT = ia_bloques_desde_fila(['texto' => '(imagen adjunta)', 'media_ruta' => 'x/1.jpg', 'media_mime' => 'image/jpeg'], 'tope');
+caso('14-dic: sobre el tope la IA recibe el aviso de ofrecer la asesoría y ningún archivo', count($bT) === 2 && $bT[1]['type'] === 'text' && strpos($bT[1]['text'], '[Aviso interno del sistema') === 0 && strpos($bT[1]['text'], '$499') !== false);
+$bAn = ia_bloques_desde_fila(['texto' => '(imagen adjunta)', 'media_ruta' => 'x/1.jpg', 'media_mime' => 'image/jpeg'], 'anterior');
+caso('14-dic: archivo anterior va solo como nota de texto', count($bAn) === 2 && $bAn[1]['type'] === 'text');
+$pdoT = new PDO('sqlite::memory:');
+$pdoT->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdoT->exec("CREATE TABLE citas_asesoria (telefono TEXT, estado TEXT)");
+$pdoT->exec("CREATE TABLE whatsapp_conversaciones (id INTEGER PRIMARY KEY, telefono TEXT, direccion TEXT, media_ruta TEXT, media_mime TEXT)");
+$insT = $pdoT->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, media_ruta, media_mime) VALUES ('521', 'entrante', :r, :m)");
+for ($k = 1; $k <= 25; $k++) $insT->execute([':r' => "521/$k.jpg", ':m' => 'image/jpeg']);
+$insT->execute([':r' => '521/26.ogg', ':m' => 'audio/ogg']);
+$logAntes = @file_get_contents($base . '/api/ia_debug.log');
+$rT = whatsapp_rutas_archivos_sobre_tope($pdoT, '521');
+caso('14-dic: sin pago, del archivo 21 en adelante pasan el tope (audio no cuenta)', $rT === ['521/21.jpg', '521/22.jpg', '521/23.jpg', '521/24.jpg', '521/25.jpg'], json_encode($rT));
+$pdoT->exec("INSERT INTO citas_asesoria VALUES ('521', 'confirmada')");
+caso('14-dic: con asesoría pagada no hay tope', whatsapp_rutas_archivos_sobre_tope($pdoT, '521') === []);
+if ($logAntes !== false) file_put_contents($base . '/api/ia_debug.log', $logAntes);
+caso('14-dic: el bot usa el tope en sus 3 llamadas', substr_count(file_get_contents($base . '/api/whatsapp_procesar.php'), 'ia_mensajes_desde_historial($historial, whatsapp_rutas_archivos_sobre_tope($pdo, $telefono))') === 3);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

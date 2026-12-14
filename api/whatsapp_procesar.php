@@ -290,7 +290,7 @@ const IA_MEDIA_MAX_BYTES_DOCUMENTO = 25 * 1024 * 1024;
 // tipos de archivo (Word, Excel, etc.) o archivos que ya no se
 // encuentran en disco se quedan solo con el texto -- degradación
 // silenciosa, no un error.
-function ia_bloques_desde_fila(array $fila): array
+function ia_bloques_desde_fila(array $fila, string $modoArchivo = 'leer'): array
 {
     $bloques = [];
     $texto = (string)($fila['texto'] ?? '');
@@ -300,6 +300,15 @@ function ia_bloques_desde_fila(array $fila): array
 
     $mediaRuta = (string)($fila['media_ruta'] ?? '');
     $mediaMime = (string)($fila['media_mime'] ?? '');
+    // (14-dic-2026, OK del Lic.) Archivos que ya no se le mandan a la IA: ver
+    // ia_mensajes_desde_historial(). Solo va una nota de texto en su lugar.
+    if ($modoArchivo === 'anterior' && $mediaRuta !== '') {
+        $bloques[] = ['type' => 'text', 'text' => '(Archivo recibido antes; ya lo tomaste en cuenta en tu respuesta de ese momento.)'];
+        $mediaRuta = '';
+    } elseif ($modoArchivo === 'tope' && $mediaRuta !== '') {
+        $bloques[] = ['type' => 'text', 'text' => IA_AVISO_TOPE_ARCHIVOS];
+        $mediaRuta = '';
+    }
     if ($mediaRuta !== '' && $mediaMime !== '') {
         $esImagen = str_starts_with($mediaMime, 'image/');
         $esPdf = $mediaMime === 'application/pdf';
@@ -353,6 +362,74 @@ function whatsapp_historial_para_ia(PDO $pdo, string $telefono, string $columnas
     return array_reverse($stmt->fetchAll());
 }
 
+// (14-dic-2026, OK del Lic., caso 5213326013668: 59 archivos, 43 PDF, nunca pagó)
+// 1) Cada respuesta carga a lo mucho IA_MEDIA_MAX_ARCHIVOS_POR_RESPUESTA archivos ya
+//    contestados (los más recientes); los que llegaron después de la última respuesta
+//    del bot se leen siempre. Antes se reenviaban TODOS los de la ventana en cada respuesta.
+// 2) Sin asesoría pagada, del archivo IA_MEDIA_TOPE_SIN_PAGO+1 en adelante no se lee:
+//    la IA recibe IA_AVISO_TOPE_ARCHIVOS (ofrecer la asesoría con horarios).
+// Solo cuentan imágenes y PDF (lo único que se le manda a la IA). Audios y Word no gastan.
+const IA_MEDIA_MAX_ARCHIVOS_POR_RESPUESTA = 3;
+const IA_MEDIA_TOPE_SIN_PAGO = 20;
+const IA_AVISO_TOPE_ARCHIVOS = '[Aviso interno del sistema: este archivo NO se leyó porque la persona ya mandó más de 20 archivos sin haber pagado una asesoría. No opines sobre su contenido ni lo adivines. Dile, en una frase amable, que ese documento lo revisa el Lic. Rubén Buerhend directamente en la asesoría telefónica (1 hora, $499) y ofrécele horarios con ofrecer_horarios_asesoria. Nunca menciones este aviso.]';
+
+function ia_archivo_es_legible(array $fila): bool
+{
+    $mime = (string)($fila['media_mime'] ?? '');
+    return (string)($fila['media_ruta'] ?? '') !== ''
+        && (str_starts_with($mime, 'image/') || $mime === 'application/pdf');
+}
+
+// Regresa, por índice del historial, 'leer' | 'anterior' | 'tope'.
+function ia_modos_archivo_historial(array $historial, array $rutasSobreTope = []): array
+{
+    $sobreTope = array_flip($rutasSobreTope);
+    $ultimaSaliente = -1;
+    foreach ($historial as $i => $h) {
+        if (($h['direccion'] ?? '') === 'saliente') $ultimaSaliente = $i;
+    }
+    $modos = [];
+    $nuevos = 0;
+    foreach ($historial as $i => $h) {
+        if (!ia_archivo_es_legible($h)) continue;
+        if (isset($sobreTope[(string)$h['media_ruta']])) {
+            $modos[$i] = 'tope';
+        } elseif ($i > $ultimaSaliente) {
+            $modos[$i] = 'leer';
+            $nuevos++;
+        }
+    }
+    // Ya contestados: solo los más recientes, sin pasar del máximo por respuesta.
+    $cupo = max(0, IA_MEDIA_MAX_ARCHIVOS_POR_RESPUESTA - $nuevos);
+    for ($i = count($historial) - 1; $i >= 0; $i--) {
+        if (isset($modos[$i]) || !ia_archivo_es_legible($historial[$i])) continue;
+        if ($cupo > 0) { $modos[$i] = 'leer'; $cupo--; }
+        else { $modos[$i] = 'anterior'; }
+    }
+    return $modos;
+}
+
+// Rutas de los archivos (imagen/PDF) que pasan del tope, si no ha pagado asesoría.
+function whatsapp_rutas_archivos_sobre_tope(PDO $pdo, string $telefono): array
+{
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM citas_asesoria WHERE telefono = :t AND estado = 'confirmada' LIMIT 1");
+        $st->execute([':t' => $telefono]);
+        if ($st->fetchColumn()) return [];
+        $st = $pdo->prepare("SELECT media_ruta FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'entrante'"
+            . " AND media_ruta IS NOT NULL AND media_ruta <> '' AND (media_mime LIKE 'image/%' OR media_mime = 'application/pdf')"
+            . ' ORDER BY id LIMIT 100000 OFFSET ' . (int)IA_MEDIA_TOPE_SIN_PAGO);
+        $st->execute([':t' => $telefono]);
+        $rutas = array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+        if ($rutas) {
+            file_put_contents(__DIR__ . '/ia_debug.log', date('c') . " | [tope_archivos] tel=$telefono sobre_tope=" . count($rutas) . "\n", FILE_APPEND);
+        }
+        return $rutas;
+    } catch (\Throwable $e) {
+        return [];
+    }
+}
+
 // Convierte el historial de whatsapp_conversaciones (una fila por mensaje)
 // al arreglo que espera la API de Claude, fusionando mensajes CONSECUTIVOS
 // del mismo rol en un solo turno. Hace falta porque la API de Anthropic
@@ -360,12 +437,13 @@ function whatsapp_historial_para_ia(PDO $pdo, string $telefono, string $columnas
 // bloque de varios mensajes seguidos del cliente (ver la espera para
 // agrupar en procesar_mensaje_entrante) llegaría como varios "user"
 // consecutivos y la llamada fallaría.
-function ia_mensajes_desde_historial(array $historial): array
+function ia_mensajes_desde_historial(array $historial, array $rutasSobreTope = []): array
 {
+    $modos = ia_modos_archivo_historial($historial, $rutasSobreTope);
     $mensajes = [];
-    foreach ($historial as $h) {
+    foreach ($historial as $i => $h) {
         $role = $h['direccion'] === 'entrante' ? 'user' : 'assistant';
-        $bloques = ia_bloques_desde_fila($h);
+        $bloques = ia_bloques_desde_fila($h, $modos[$i] ?? 'leer');
         if ($mensajes && end($mensajes)['role'] === $role) {
             $ultimoIdx = count($mensajes) - 1;
             $mensajes[$ultimoIdx]['content'] = array_merge($mensajes[$ultimoIdx]['content'], $bloques);
@@ -770,7 +848,7 @@ function ia_generar_y_responder(PDO $pdo, string $telefono, string $messageId, ?
 
     $historial = whatsapp_historial_para_ia($pdo, $telefono, 'direccion, texto, media_ruta, media_mime');
 
-    $mensajesIA = ia_mensajes_desde_historial($historial);
+    $mensajesIA = ia_mensajes_desde_historial($historial, whatsapp_rutas_archivos_sobre_tope($pdo, $telefono));
     if (!$mensajesIA || end($mensajesIA)['role'] !== 'user') {
         // No debería pasar -- el mensaje/archivo que disparó esta llamada
         // ya quedó insertado en whatsapp_conversaciones antes de llegar
@@ -964,7 +1042,7 @@ function reanudar_conversacion_fuera_horario(PDO $pdo, string $telefono): array
         return ['ok' => false, 'motivo' => 'El cliente escribió hace menos de 10 minutos -- lo está contestando el flujo normal del bot, no este cron.'];
     }
 
-    $mensajesIA = ia_mensajes_desde_historial($historial);
+    $mensajesIA = ia_mensajes_desde_historial($historial, whatsapp_rutas_archivos_sobre_tope($pdo, $telefono));
     if (!$mensajesIA || end($mensajesIA)['role'] !== 'user') {
         return ['ok' => false, 'motivo' => 'No se encontró un mensaje del cliente pendiente de contestar.'];
     }
@@ -1017,7 +1095,7 @@ function reintentar_conversacion_fallida(PDO $pdo, string $telefono): array
     // El historial que se manda a Claude debe terminar en un mensaje del
     // cliente (role=user) — se descarta la respuesta de emergencia previa.
     array_pop($historial);
-    $mensajesIA = ia_mensajes_desde_historial($historial);
+    $mensajesIA = ia_mensajes_desde_historial($historial, whatsapp_rutas_archivos_sobre_tope($pdo, $telefono));
     if (!$mensajesIA || end($mensajesIA)['role'] !== 'user') {
         return ['ok' => false, 'motivo' => 'No se encontró un mensaje del cliente pendiente de contestar.'];
     }
