@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=201` SUBIDO 13-dic, `style.css?v=17`, `sw.js ela-shell-v126`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=202` (14-dic, etiqueta "Asesoría pagada"), `style.css?v=17`, `sw.js ela-shell-v127`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -365,6 +365,9 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Etiqueta de asesoría (14-dic, decisión del Lic.):** "Asesoría $399" confundía (es tipo `asesoria_paga` = INTERÉS, no pago). Ahora
+  `prospectoTipoBadge()` (app.js): pagó (`tiene_asesoria_confirmada`) = "✅ Asesoría pagada"; no pagó = sin etiqueta. Pestaña "Asesorías pagadas"
+  solo con pagados (al buscar salen todos). En la base sigue el tipo (seguimientos igual). Zip: app.js v=202, index, sw v127, conversaciones_list.php. ¿SUBIDO?
 - **Archivos al bot (14-dic, OK del Lic., caso 5213326013668 Oscar Muñoz: 59 archivos/43 PDF, 127 mensajes, nunca pagó):** medido 1-14 dic: 18
   personas con 5+ archivos (229; 44 PDF solo de Oscar), 3 de 18 pagaron (más que el promedio: el que manda fotos compra). Hecho en
   `whatsapp_procesar.php`: cada respuesta lleva todos los archivos NUEVOS + a lo mucho 3 ya contestados (`ia_modos_archivo_historial()`);

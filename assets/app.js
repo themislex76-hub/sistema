@@ -6657,8 +6657,16 @@ function abrirCalPopover(idx, anchorEl){
 
 const PROSPECTO_ESTATUS_LABEL = {nuevo:'Nuevo', contactado:'Contactado', descartado:'Descartado', convertido:'Convertido'};
 const PROSPECTO_ESTATUS_BADGE = {nuevo:'crit', contactado:'warn', descartado:'closed', convertido:'ok'};
-const PROSPECTO_TIPO_LABEL = {despido:'Despido (litigio)', asesoria_paga:'Asesoría $399', control_expedientes:'Control de Expedientes', reclamo:'Reclamo', atencion_directa:'Quiere hablar con alguien', interes_curso:'Interés en curso'};
+const PROSPECTO_TIPO_LABEL = {despido:'Despido (litigio)', asesoria_paga:'Asesoría', control_expedientes:'Control de Expedientes', reclamo:'Reclamo', atencion_directa:'Quiere hablar con alguien', interes_curso:'Interés en curso'};
 const PROSPECTO_TIPO_BADGE = {despido:'convenio', asesoria_paga:'interrumpida', control_expedientes:'ok', reclamo:'crit', atencion_directa:'warn', interes_curso:'interrumpida'};
+// (14-dic-2026, decisión del Lic.) "Asesoría" solo se muestra si PAGÓ ("✅ Asesoría pagada").
+// Quien solo mostró interés no lleva etiqueta (en la base sigue con tipo asesoria_paga
+// para los seguimientos). $pagada = tiene_asesoria_confirmada.
+function prospectoTipoBadge(tipo, pagada, style){
+  const st = style ? ` style="${style}"` : '';
+  if(tipo === 'asesoria_paga') return pagada ? `<span class="badge ok"${st}>✅ Asesoría pagada</span>` : '';
+  return `<span class="badge ${PROSPECTO_TIPO_BADGE[tipo]||'closed'}"${st}>${PROSPECTO_TIPO_LABEL[tipo]||tipo}</span>`;
+}
 
 function prospectosHTML(){
   if(!PROSPECTOS.length){
@@ -6702,7 +6710,8 @@ function prospectosHTML(){
   // a una persona por nombre/teléfono la quiere encontrar sin importar su
   // estatus.
   const buscando = SEARCH_TERM.trim() !== '';
-  let base = PROSPECTOS.filter(p => p.tipo === PROSPECTOS_TAB);
+  // Pestaña Asesorías = solo las PAGADAS (14-dic, decisión del Lic.); al buscar salen todas.
+  let base = PROSPECTOS.filter(p => p.tipo === PROSPECTOS_TAB && (buscando || PROSPECTOS_TAB !== 'asesoria_paga' || p.tiene_asesoria_confirmada));
   if(buscando){
     const q = SEARCH_TERM.trim().toLowerCase();
     base = base.filter(p => (p.nombre||'').toLowerCase().includes(q) || (p.telefono||'').toLowerCase().includes(q));
@@ -6710,28 +6719,28 @@ function prospectosHTML(){
   const visibles = buscando ? base : base.filter(p => PROSPECTOS_MOSTRAR_ATENDIDOS || esPendiente(p));
   const atendidosOcultos = buscando ? [] : base.filter(p => !esPendiente(p));
 
-  const pendientesAsesoria = PROSPECTOS.filter(p=>p.tipo==='asesoria_paga' && esPendiente(p)).length;
+  const pendientesAsesoria = PROSPECTOS.filter(p=>p.tipo==='asesoria_paga' && p.tiene_asesoria_confirmada && esPendiente(p)).length;
   const pendientesControlExp = PROSPECTOS.filter(p=>p.tipo==='control_expedientes' && esPendiente(p)).length;
   const pendientesReclamos = PROSPECTOS.filter(p=>p.tipo==='reclamo' && esPendiente(p)).length;
   const pendientesAtencionDirecta = PROSPECTOS.filter(p=>p.tipo==='atencion_directa' && esPendiente(p)).length;
   const pendientesCursos = PROSPECTOS.filter(p=>p.tipo==='interes_curso' && esPendiente(p)).length;
   const tabsHTML = `
   <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
-    <button class="btn ${PROSPECTOS_TAB==='asesoria_paga'?'':'secondary'}" data-prospectos-tab="asesoria_paga" style="padding:8px 16px;">Asesorías $399 ${pendientesAsesoria>0?`<span class="nav-badge">${pendientesAsesoria}</span>`:""}</button>
+    <button class="btn ${PROSPECTOS_TAB==='asesoria_paga'?'':'secondary'}" data-prospectos-tab="asesoria_paga" style="padding:8px 16px;">Asesorías pagadas ${pendientesAsesoria>0?`<span class="nav-badge">${pendientesAsesoria}</span>`:""}</button>
     <button class="btn ${PROSPECTOS_TAB==='interes_curso'?'':'secondary'}" data-prospectos-tab="interes_curso" style="padding:8px 16px;">Interés en cursos ${pendientesCursos>0?`<span class="nav-badge">${pendientesCursos}</span>`:""}</button>
     <button class="btn ${PROSPECTOS_TAB==='control_expedientes'?'':'secondary'}" data-prospectos-tab="control_expedientes" style="padding:8px 16px;">Control de Expedientes ${pendientesControlExp>0?`<span class="nav-badge">${pendientesControlExp}</span>`:""}</button>
     <button class="btn ${PROSPECTOS_TAB==='reclamo'?'':'secondary'}" data-prospectos-tab="reclamo" style="padding:8px 16px;">Reclamos ${pendientesReclamos>0?`<span class="nav-badge">${pendientesReclamos}</span>`:""}</button>
     <button class="btn ${PROSPECTOS_TAB==='atencion_directa'?'':'secondary'}" data-prospectos-tab="atencion_directa" style="padding:8px 16px;">Quiere hablar con alguien ${pendientesAtencionDirecta>0?`<span class="nav-badge">${pendientesAtencionDirecta}</span>`:""}</button>
   </div>`;
 
-  const TITULOS_TAB = {despido:'Prospectos de despido', asesoria_paga:'Prospectos de asesoría paga', control_expedientes:'Despachos interesados en Control de Expedientes', reclamo:'Reclamos y conversaciones urgentes', atencion_directa:'Piden que les llamen (sin queja de por medio)', interes_curso:'Interés en cursos en línea'};
+  const TITULOS_TAB = {despido:'Prospectos de despido', asesoria_paga:'Asesorías pagadas', control_expedientes:'Despachos interesados en Control de Expedientes', reclamo:'Reclamos y conversaciones urgentes', atencion_directa:'Piden que les llamen (sin queja de por medio)', interes_curso:'Interés en cursos en línea'};
   const pausadosSinContestarHTML = pausadosSinContestar.length ? `
   <div class="panel" style="margin-bottom:16px; border-left:3px solid var(--red);">
     <div class="panel-head"><h3>⚠️ Pausados con algo sin contestar</h3><span class="count">${pausadosSinContestar.length}</span></div>
     <div class="panel-body" style="padding:0;">
       ${pausadosSinContestar.map(p=>`
       <div class="alert-row" style="align-items:flex-start; cursor:pointer;" data-prospecto-abrir="${p.id}">
-        <span class="badge ${PROSPECTO_TIPO_BADGE[p.tipo]||'warn'}" style="flex-shrink:0; margin-top:1px;">${PROSPECTO_TIPO_LABEL[p.tipo]||p.tipo}</span>
+        ${prospectoTipoBadge(p.tipo, p.tiene_asesoria_confirmada, 'flex-shrink:0; margin-top:1px;')}
         <div class="alert-info">
           <div class="name">${escapeHTML(p.nombre || p.telefono)}</div>
           <div class="detail" style="color:var(--gray);">${escapeHTML(truncate(p.ultimo_mensaje_texto||'', 100))}</div>
@@ -6755,7 +6764,7 @@ function prospectosHTML(){
           ${p.resumen_caso ? `<div style="font-size:12px; color:var(--ink); margin-top:4px; white-space:normal; overflow-wrap:break-word;">${escapeHTML(p.resumen_caso)}</div>` : ''}
           ${p.ultimo_mensaje_texto ? `<div style="font-size:11.5px; color:var(--gray); margin-top:4px; white-space:normal; overflow-wrap:break-word; font-style:italic;">${p.ultimo_mensaje_direccion==='entrante'?'Cliente':'Bot/Tú'}: "${escapeHTML(truncate(p.ultimo_mensaje_texto,220))}" &middot; ${fmtFechaHora(p.ultima_actividad)}</div>` : ''}
         </div>
-        <span class="badge ${PROSPECTO_TIPO_BADGE[p.tipo]||'closed'}" style="flex-shrink:0; margin-top:1px;">${PROSPECTO_TIPO_LABEL[p.tipo]||p.tipo}</span>
+        ${prospectoTipoBadge(p.tipo, p.tiene_asesoria_confirmada, 'flex-shrink:0; margin-top:1px;')}
         <span class="badge ${p.asignado_nombre?'ok':'warn'}" style="flex-shrink:0; margin-top:1px;">${p.asignado_nombre ? escapeHTML(p.asignado_nombre) : 'Sin turnar'}</span>
         <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end; gap:5px; min-width:34px;">
           <div style="font-size:11px; color:var(--gray);">${fmtFechaHora(p.ultima_actividad || p.actualizado_en)}</div>
@@ -6775,7 +6784,7 @@ function prospectoDetalleHTML(p){
   const isAdmin = CURRENT_USER.role === 'Administrador';
   return `
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
-        <span class="badge ${PROSPECTO_TIPO_BADGE[p.tipo]||'closed'}">${PROSPECTO_TIPO_LABEL[p.tipo]||p.tipo}</span>
+        ${prospectoTipoBadge(p.tipo, p.tiene_asesoria_confirmada)}
         <select data-prospecto-estatus="${p.id}" style="padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-size:12px;">
           ${Object.keys(PROSPECTO_ESTATUS_LABEL).map(k=>`<option value="${k}" ${p.estatus===k?'selected':''}>${PROSPECTO_ESTATUS_LABEL[k]}</option>`).join("")}
         </select>
@@ -7381,7 +7390,7 @@ function conversacionesHTML(){
         const calificado = !!c.prospecto_tipo;
         return `
       <div class="alert-row" style="align-items:flex-start; cursor:pointer; ${CONVERSACION_ABIERTA===c.telefono?'background:var(--parchment);':''}" data-conversacion-abrir="${escapeHTML(c.telefono)}">
-        <span class="badge ${calificado ? (PROSPECTO_TIPO_BADGE[c.prospecto_tipo]||'closed') : 'warn'}" style="flex-shrink:0; margin-top:1px;">${calificado ? (PROSPECTO_TIPO_LABEL[c.prospecto_tipo]||c.prospecto_tipo) : 'Sin calificar'}</span>
+        ${calificado ? prospectoTipoBadge(c.prospecto_tipo, c.tiene_asesoria_confirmada, 'flex-shrink:0; margin-top:1px;') : '<span class="badge warn" style="flex-shrink:0; margin-top:1px;">Sin calificar</span>'}
         ${c.fallo ? '<span class="badge crit" style="flex-shrink:0; margin-top:1px;">Falló</span>' : ''}
         <div class="alert-info">
           <div class="name">${escapeHTML(c.prospecto_nombre || c.telefono)}</div>
@@ -7646,7 +7655,7 @@ function conversacionDetalleHTML(c){
   const r = CONVERSACION_RESUMEN;
   return `
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
-        ${c.prospecto_tipo ? `<span class="badge ${PROSPECTO_TIPO_BADGE[c.prospecto_tipo]||'closed'}">${PROSPECTO_TIPO_LABEL[c.prospecto_tipo]||c.prospecto_tipo}</span>` : `<span class="badge warn">Sin calificar como prospecto</span>`}
+        ${c.prospecto_tipo ? prospectoTipoBadge(c.prospecto_tipo, c.tiene_asesoria_confirmada) : `<span class="badge warn">Sin calificar como prospecto</span>`}
         ${c.asignado_nombre ? `<span class="badge ok">Turnado a ${escapeHTML(c.asignado_nombre)}</span>` : ""}
         ${c.expediente_id ? `<span class="badge ok">Convertido en expediente</span>` : ""}
         ${c.fallo ? `<span class="badge crit">La IA no pudo contestar el último mensaje</span> <button class="btn secondary" id="conversacionReintentarBtn" data-telefono="${escapeHTML(c.telefono)}" style="font-size:11px; padding:5px 10px;">Reintentar esta conversación</button>` : ""}
