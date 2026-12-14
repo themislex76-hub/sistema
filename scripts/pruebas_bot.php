@@ -1300,5 +1300,25 @@ caso('14-dic: con asesoría pagada no hay tope', whatsapp_rutas_archivos_sobre_t
 if ($logAntes !== false) file_put_contents($base . '/api/ia_debug.log', $logAntes);
 caso('14-dic: el bot usa el tope en sus 3 llamadas', substr_count(file_get_contents($base . '/api/whatsapp_procesar.php'), 'ia_mensajes_desde_historial($historial, whatsapp_rutas_archivos_sobre_tope($pdo, $telefono))') === 3);
 
+// (14-dic-2026) Plática natural, caso 5213326013668 ("estuve platicando con un sistema")
+$kn = fn($m, $t) => (ia_candado_platica_natural($m, $t)['clave'] ?? null);
+$mQuien = [['role'=>'user','content'=>'gracias por todo, por ahora con quién tengo el gusto? Eres su asistente o algo así?']];
+caso('natural: "¿con quién tengo el gusto?" contestado solo con horarios se detecta', $kn($mQuien, 'Por ahora tengo disponible: 1. Martes 15 de diciembre, 11:00 am') === 'quien_eres_sin_contestar');
+caso('natural: "¿con quién tengo el gusto?" con "equipo del Lic." no se detecta', $kn($mQuien, 'Soy parte del equipo del Lic. Rubén Buerhend. Cuando tenga su día, me avisa.') === null);
+caso('natural: decir "soy el Lic. Rubén" se detecta', $kn([['role'=>'user','content'=>'¿hablo con el licenciado?']], 'Sí, soy el Lic. Rubén, cuéntame.') === 'dice_ser_el_lic');
+caso('natural: "¿eres un robot?" no lo toca este candado', $kn([['role'=>'user','content'=>'¿quién eres, un robot?']], 'Aquí está el equipo del despacho apoyándote.') === null);
+$mLarga = [['role'=>'user','content'=>'me despidieron'],['role'=>'assistant','content'=>'Lo siento.'],['role'=>'user','content'=>'trabajé 5 años'],['role'=>'assistant','content'=>'Entiendo.'],['role'=>'user','content'=>'ganaba 3700 por semana'],['role'=>'assistant','content'=>'Ok.'],['role'=>'user','content'=>'aquí van mis documentos']];
+caso('natural: "¿me escribes como Oscar o eres parte del despacho?" a media plática se detecta', $kn($mLarga, '¿Me escribes como Oscar Muñoz Díaz o eres parte del despacho que lleva este asunto?') === 'pregunta_ya_contestada');
+caso('natural: pedir el nombre cuando ya lo dijo se detecta', $kn([['role'=>'user','content'=>'hola, me llamo Sandra y me despidieron']], 'Claro, ¿cuál es tu nombre?') === 'pregunta_ya_contestada');
+caso('natural: pedir el nombre sin que lo haya dicho no se detecta', $kn([['role'=>'user','content'=>'hola, me despidieron']], 'Claro, ¿cuál es tu nombre?') === null);
+$mUsted = [['role'=>'user','content'=>'buenas tardes licenciado'],['role'=>'assistant','content'=>'Buenas tardes. ¿Le parece bien el martes? Usted puede escoger. ¿Le acomoda a las 11? Su caso lo revisa el Lic.'],['role'=>'user','content'=>'no puedo el martes']];
+caso('natural: de usted a tú se detecta', $kn($mUsted, 'Entiendo, dime qué día puedes y te busco horario para tu caso.') === 'trato_cambiado');
+caso('natural: seguir de usted no se detecta', $kn($mUsted, 'Entiendo. ¿Qué día le acomoda? Con gusto le busco horario.') === null);
+caso('natural: si pidió "háblame de tú" no se detecta', $kn(array_merge($mUsted, [['role'=>'user','content'=>'háblame de tú porfa']]), 'Va, dime qué día puedes y te busco horario para tu caso.') === null);
+caso('natural: palabra en inglés se detecta ("until", Oscar)', $kn([['role'=>'user','content'=>'ok']], 'Hola Oscar, ya until vi el expediente 19/2026.') === 'palabra_ingles');
+caso('natural: palabra en inglés dentro de un link no cuenta', $kn([['role'=>'user','content'=>'ok']], 'Paga aquí: https://mpago.la/until-abc') === null);
+caso('natural: mensaje normal no se detecta', $kn([['role'=>'user','content'=>'me despidieron ayer']], 'Lamento lo que pasó. ¿Desde cuándo trabajabas ahí?') === null);
+caso('natural: regla en las 2 versiones del prompt', substr_count(file_get_contents($base . '/api/ia_helpers.php'), 'Reglas del 14-dic-2026, plática natural') === 2);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

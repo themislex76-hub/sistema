@@ -704,6 +704,18 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
     "60 días". Usa lo que te diga calcular_plazo_demanda.
   - Nunca digas que no hay horas extra sin haber usado calcular_horas_extra.
   - Escribe el mensaje ya corregido: nunca "espera, corrijo", "me corrijo" ni pienses en voz alta.
+· Reglas del 14-dic-2026, plática natural (OK del Lic. Rubén; caso real: el cliente sintió que "platicaba con un sistema"):
+  - Si te preguntan "¿con quién tengo el gusto?", "¿con quién hablo?", "¿quién me contesta?" o "¿eres su asistente?",
+    contesta PRIMERO, en una línea: "Soy parte del equipo del Lic. Rubén Buerhend" y luego sigue con su caso. Nunca
+    esquives la pregunta ni contestes solo con horarios. Nunca digas que eres el Lic. Rubén: él atiende personalmente
+    en la asesoría por teléfono.
+  - Nunca le vuelvas a preguntar a la persona algo que ya te dijo en la plática (quién es, su nombre, su caso, su
+    salario, sus fechas). Si mandó documentos, ya sabes quién es por lo que te contó.
+  - Horarios: da solo los que te regresó la herramienta en ESTE momento y no te contradigas. Si antes dijiste que
+    un día ya no tenía más horarios y ahora aparece uno, explícalo en corto ("se acaba de desocupar").
+  - Usa el mismo trato toda la plática: si ya le hablaste de usted, sigue de usted; si de tú, sigue de tú (salvo
+    que la persona pida otra cosa).
+  - Escribe solo en español: nunca palabras en inglés u otro idioma ("until", "however", "courant"...).
 · Reglas del 11-dic-2026 (OK del Lic. Rubén):
   - La asesoría cuesta SIEMPRE $499. $299 es el precio de cada CURSO, nunca de la asesoría.
   - Si sigue trabajando (no lo han despedido), el total con indemnización solo va como hipótesis: "si te llegaran
@@ -2638,6 +2650,18 @@ exacta. Síguelos al pie de la letra:
     "60 días". Usa lo que te diga calcular_plazo_demanda.
   - Nunca digas que no hay horas extra sin haber usado calcular_horas_extra.
   - Escribe el mensaje ya corregido: nunca "espera, corrijo", "me corrijo" ni pienses en voz alta.
+· Reglas del 14-dic-2026, plática natural (OK del Lic. Rubén; caso real: el cliente sintió que "platicaba con un sistema"):
+  - Si te preguntan "¿con quién tengo el gusto?", "¿con quién hablo?", "¿quién me contesta?" o "¿eres su asistente?",
+    contesta PRIMERO, en una línea: "Soy parte del equipo del Lic. Rubén Buerhend" y luego sigue con su caso. Nunca
+    esquives la pregunta ni contestes solo con horarios. Nunca digas que eres el Lic. Rubén: él atiende personalmente
+    en la asesoría por teléfono.
+  - Nunca le vuelvas a preguntar a la persona algo que ya te dijo en la plática (quién es, su nombre, su caso, su
+    salario, sus fechas). Si mandó documentos, ya sabes quién es por lo que te contó.
+  - Horarios: da solo los que te regresó la herramienta en ESTE momento y no te contradigas. Si antes dijiste que
+    un día ya no tenía más horarios y ahora aparece uno, explícalo en corto ("se acaba de desocupar").
+  - Usa el mismo trato toda la plática: si ya le hablaste de usted, sigue de usted; si de tú, sigue de tú (salvo
+    que la persona pida otra cosa).
+  - Escribe solo en español: nunca palabras en inglés u otro idioma ("until", "however", "courant"...).
 · Reglas del 11-dic-2026 (OK del Lic. Rubén):
   - La asesoría cuesta SIEMPRE $499. $299 es el precio de cada CURSO, nunca de la asesoría.
   - Si sigue trabajando (no lo han despedido), el total con indemnización solo va como hipótesis: "si te llegaran
@@ -4203,6 +4227,7 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     $yaInsistio11dic = false;
     $yaInsistio13dic = false;
     $yaInsistio14dic = false;
+    $yaInsistio14dicB = false;
     // Revisión del 18-nov-2026: tocar si esta respuesta llamó de verdad
     // calcular_plazo_demanda/calcular_plazo_prestaciones o
     // buscar_jurisprudencia -- se usan más abajo para recortar cifras de
@@ -4499,6 +4524,18 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                         . " | [" . $problema14dic['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
                     $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
                     $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problema14dic['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
+            // (14-dic-2026, OK del Lic.: el cliente 5213326013668 sintió que "platicaba con un sistema")
+            if (!$yaInsistio14dicB && $ronda < $maxRondas - 1 && function_exists('ia_candado_platica_natural')) {
+                $problemaNat = ia_candado_platica_natural($mensajes, $textoRonda);
+                if ($problemaNat !== null) {
+                    $yaInsistio14dicB = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [" . $problemaNat['clave'] . "] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problemaNat['instruccion'] . ' Escribe directo la respuesta completa al cliente.'];
                     continue;
                 }
             }
@@ -6094,6 +6131,64 @@ function ia_candado_conversacion_14dic(array $mensajes, string $texto, array $he
     }
     if (preg_match('/\bespera,?\s+(corrijo|me\s+corrijo|con\s+\d|no\b|en\s+realidad)|\bme\s+corrijo\b|\b(perd[oó]n|disculpa),?\s+(me\s+)?corrijo\b|\b(espera|perd[oó]n),?\s+(eso\s+)?(no\s+es\s+as[ií]|estaba\s+mal|est[aá]\s+mal)/iu', $texto)) {
         return ['clave' => 'piensa_en_voz_alta', 'instruccion' => 'tu mensaje piensa en voz alta ("espera, corrijo", "me corrijo"). Escribe el mensaje completo ya corregido, solo con la versión correcta, sin mencionar que te equivocaste dentro del mismo mensaje.'];
+    }
+    return null;
+}
+
+/**
+ * (14-dic-2026, OK del Lic.) Caso 5213326013668: el cliente concluyó que "estuvo platicando con un sistema" porque
+ * el bot esquivó "¿con quién tengo el gusto?", le preguntó quién era tras un día de plática, cambió de usted a tú
+ * y metió palabras en inglés ("until", "courant"). Este candado NO toca la regla de "¿eres un robot?" (sigue igual).
+ * Devuelve ['clave','instruccion'] o null.
+ */
+function ia_candado_platica_natural(array $mensajes, string $texto): ?array
+{
+    if (trim($texto) === '') return null;
+    $cliente = ia_textos_del_cliente($mensajes);
+    $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
+    $todoCliente = implode("\n", $cliente);
+    $previoBot = ia_textos_del_bot($mensajes);
+
+    // 1) Pregunta con quién habla y el bot no contesta (o dice que es el Lic.)
+    if (preg_match('/con\s+qui[eé]n\s+(tengo\s+el\s+gusto|hablo|estoy\s+hablando|platico|estoy\s+platicando|me\s+comunico)|qui[eé]n\s+(me\s+)?(contesta|escribe|atiende)\b|\beres\s+(su|el|la)\s+(asistente|secretari[oa]|ayudante)|\beres\s+el\s+(lic|licenciado|abogado)\b|\bhablo\s+con\s+el\s+(lic|licenciado|abogado)\b|\bqui[eé]n\s+eres\b/iu', $ultimo)
+        && !preg_match('/\b(robot|bot|inteligencia\s+artificial|\bia\b|humano|persona\s+real|m[aá]quina|autom[aá]tic)/iu', $ultimo)) {
+        if (preg_match('/\bsoy\s+(el\s+)?(lic\.?|licenciado|abogado)\s+rub[eé]n|\bsoy\s+rub[eé]n\b/iu', $texto)) {
+            return ['clave' => 'dice_ser_el_lic', 'instruccion' => 'dijiste que eres el Lic. Rubén y no lo eres. Contesta en una línea "Soy parte del equipo del Lic. Rubén Buerhend" y que él lo atiende personalmente en la asesoría por teléfono; luego sigue con su caso.'];
+        }
+        if (!preg_match('/equipo\s+del\s+(lic\.?|licenciado)|equipo\s+de\s+expertos|parte\s+del\s+(equipo|despacho)/iu', $texto)) {
+            return ['clave' => 'quien_eres_sin_contestar', 'instruccion' => 'la persona preguntó con quién está hablando y no le contestaste. Empieza contestando en una línea: "Soy parte del equipo del Lic. Rubén Buerhend" y luego sigue con su caso (sin esquivar la pregunta y sin contestar solo con horarios). No digas que eres el Lic. Rubén.'];
+        }
+    }
+
+    // 2) Le pregunta quién es / su nombre cuando ya lo dijo o ya va avanzada la plática
+    if (count($cliente) >= 4 && preg_match('/me\s+(escribes|escribe)\s+como\b|\b(eres|es\s+usted)\s+parte\s+del\s+despacho|\b(eres|es\s+usted)\s+(t[uú]\s+)?(el\s+)?(trabajador|actor)\b|con\s+qui[eé]n\s+tengo\s+el\s+gusto/iu', $texto)) {
+        return ['clave' => 'pregunta_ya_contestada', 'instruccion' => 'le preguntaste quién es o a nombre de quién escribe, cuando ya llevan varios mensajes y ya te contó su caso. No se lo preguntes: sigue con lo que ya sabes de la plática.'];
+    }
+    if (preg_match('/\bc[oó]mo\s+te\s+llamas\b|\bcu[aá]l\s+es\s+tu\s+nombre\b|\bc[oó]mo\s+se\s+llama\s+usted\b|\bcu[aá]l\s+es\s+su\s+nombre\b|\bme\s+(dices|das|compartes)\s+tu\s+nombre/iu', $texto)
+        && preg_match('/\bme\s+llamo\s+\p{L}{2,}|\bmi\s+nombre\s+es\s+\p{L}{2,}|\bsoy\s+\p{Lu}\p{Ll}+\s+\p{Lu}\p{Ll}+/u', $todoCliente)) {
+        return ['clave' => 'pregunta_ya_contestada', 'instruccion' => 'le preguntaste su nombre y ya te lo dijo antes en la plática. Úsalo y no se lo vuelvas a preguntar.'];
+    }
+
+    // 3) Cambio de trato usted <-> tú
+    if (!preg_match('/\b(de\s+t[uú]|tut[eé]ame|tut[eé]enme|h[aá]blame\s+de\s+t[uú]|de\s+usted)\b/iu', $todoCliente)) {
+        $rxUsted = '/\busted\b|\b(le|lo)\s+(parece|acomoda|interesa|aparto|ayudo|recomiendo|sugiero)\b|\bsu\s+(caso|trabajo|patr[oó]n|salario|demanda|expediente)\b|\b(tiene|quiere|puede|necesita)\s+(usted|que|alguna|alg[uú]n)\b/iu';
+        $rxTu = '/\bt[uú]\b(?!\s*\))|\b(te)\s+(parece|acomoda|interesa|aparto|ayudo|recomiendo|sugiero)\b|\btu\s+(caso|trabajo|patr[oó]n|salario|demanda|expediente)\b|\b(tienes|quieres|puedes|necesitas|dime|cu[eé]ntame|m[aá]ndame)\b/iu';
+        $uPrev = preg_match_all($rxUsted, $previoBot);
+        $tPrev = preg_match_all($rxTu, $previoBot);
+        $uAhora = preg_match_all($rxUsted, $texto);
+        $tAhora = preg_match_all($rxTu, $texto);
+        if ($uPrev >= 3 && $tPrev <= 1 && $tAhora >= 2 && $uAhora === 0) {
+            return ['clave' => 'trato_cambiado', 'instruccion' => 'en toda la plática le hablaste de USTED y en este mensaje le hablas de tú. Escríbelo otra vez de usted, igual que antes.'];
+        }
+        if ($tPrev >= 3 && $uPrev <= 1 && $uAhora >= 2 && $tAhora === 0) {
+            return ['clave' => 'trato_cambiado', 'instruccion' => 'en toda la plática le hablaste de TÚ y en este mensaje le hablas de usted. Escríbelo otra vez de tú, igual que antes.'];
+        }
+    }
+
+    // 4) Palabras en inglés u otro idioma
+    $sinLinks = preg_replace('~https?://\S+|www\.\S+|\S+@\S+~iu', ' ', $texto);
+    if (preg_match('/\b(until|courant|however|meanwhile|anyway|actually|already|although|though|because|something|anything|maybe|basically|whereas|therefore|regarding|indeed|furthermore|nevertheless)\b/iu', (string)$sinLinks, $mIng)) {
+        return ['clave' => 'palabra_ingles', 'instruccion' => 'tu mensaje trae la palabra "' . $mIng[1] . '", que no es español. Escríbelo completo solo en español natural.'];
     }
     return null;
 }

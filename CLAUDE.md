@@ -35,7 +35,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
   `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. 087 (`dias_inhabiles.ambito` + 'asesorias') CORRIDA 11-dic. Siguiente libre: 088.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (627 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (653 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -365,6 +365,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Plática natural (14-dic, OK del Lic. "si"; caso Oscar 5213326013668: "estuve platicando con un sistema"):** `ia_candado_platica_natural()` (ia_helpers.php): `[quien_eres_sin_contestar]` ("¿con quién tengo el gusto?" -> "Soy parte del equipo del Lic. Rubén Buerhend", frase del Lic.), `[dice_ser_el_lic]`, `[pregunta_ya_contestada]` ("¿me escribes como X o eres del despacho?" a media plática / nombre ya dado), `[trato_cambiado]` (usted<->tú), `[palabra_ingles]`; horarios sin contradecirse solo en prompt. Prompt 2 versiones "Reglas del 14-dic-2026, plática natural". **"¿Eres un robot?" se queda COMO ESTÁ (decisión del Lic.: no le gustaron "asistente", "sistema de atención" ni "tecnología"); no se agrega nada que diga que es persona.** Pruebas 653/653. Zip: ia_helpers + los 4 de la revisión del 9 al 12-dic (por si no estaban). ¿SUBIDO? Revisar ~17-dic esas etiquetas.
 - **Etiqueta de asesoría (14-dic, decisión del Lic.):** "Asesoría $399" confundía (es tipo `asesoria_paga` = INTERÉS, no pago). Ahora
   `prospectoTipoBadge()` (app.js): pagó (`tiene_asesoria_confirmada`) = "✅ Asesoría pagada"; no pagó = sin etiqueta. Pestaña "Asesorías pagadas"
   solo con pagados (al buscar salen todos). En la base sigue el tipo (seguimientos igual). Zip: app.js v=202, index, sw v127, conversaciones_list.php. SUBIDO 14-dic. Oscar (5213326013668): el Lic. decidió NO darle asesoría y dejarlo en visto (bot pausado).
