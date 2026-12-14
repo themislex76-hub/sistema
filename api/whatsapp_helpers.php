@@ -92,6 +92,14 @@ function whatsapp_texto_es_de_agendar(string $texto): bool
  */
 function whatsapp_texto_pide_datos_despacho(string $texto): bool
 {
+    // (14-dic-2026, caso 5213326013668) Un escrito o documento pegado (demanda, promoción, poder) trae
+    // "Cédula Profesional PEJ252431" de OTROS abogados y "domicilio procesal": no es que nos pida datos.
+    // Se reconoce por marcas de escrito judicial o por ser muy largo.
+    $marcas = preg_match_all('/\bC\.\s*JUEZ|P\s?R\s?E\s?S\s?E\s?N\s?T\s?E\s*:|\bEXP(EDIENTE)?\.?\s*:?\s*\d+\s*\/\s*\d{4}|\bACTOR\s*:|\bDEMANDAD[OA]S?\s*:|\bP\s?I\s?D\s?O\b|\bPROTESTO\b|\bA\s?T\s?E\s?N\s?T\s?A\s?M\s?E\s?N\s?T\s?E\b|\bpor\s+mi\s+propio\s+derecho\b/u', $texto);
+    if ($marcas >= 2 || mb_strlen($texto) > 1200) return false;
+    // "Cédula Profesional PEJ252431" / "cédula profesional 1234567" = cita un número ya dado, no lo pide.
+    $sinCitas = preg_replace('/c[eé]dula\s+profesional\s*(n[uú]m(ero)?\.?|no\.?)?\s*:?\s*[A-Z]{0,4}\d{5,}/iu', '', $texto);
+    $texto = $sinCitas ?? $texto;
     if (preg_match('/c[eé]dula\s+(profesional|del\s+(lic\w*|abogad\w*))|n[uú]mero\s+de\s+(su\s+|tu\s+)?c[eé]dula(?!\s+de\s+notific)|\b(su|tu)\s+c[eé]dula(?!\s+de\s+notific)/iu', $texto)) return true;
     if (preg_match('/\b(domicilio|direcci[oó]n|ubicaci[oó]n)\s+(del\s+despacho|de\s+(su|sus|tu|tus)\s+(oficinas?|despacho)|de\s+ustedes|del\s+bufete|de\s+expertos)/iu', $texto)) return true;
     if (preg_match('/\bd[oó]nde\s+(est[aá]n|se\s+ubican|quedan?|tienen|est[aá])\s+(ubicad\w+|sus?\s+(oficinas?|despacho)|el\s+despacho|las?\s+oficinas?|ustedes)/iu', $texto)) return true;

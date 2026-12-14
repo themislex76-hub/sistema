@@ -724,6 +724,10 @@ caso('pide dirección del despacho -> pausa', whatsapp_texto_pide_datos_despacho
 caso('"¿dónde están ubicados?" -> pausa', whatsapp_texto_pide_datos_despacho('Dónde están ubicados?'));
 caso('cédula de notificación NO pausa', !whatsapp_texto_pide_datos_despacho('me llegó su cédula de notificación del tribunal'));
 caso('domicilio del cliente o del trabajo NO pausa', !whatsapp_texto_pide_datos_despacho('mi domicilio es en Ecatepec y la dirección de la empresa es en Tlalnepantla'));
+$escritoPegado = "EXP. 19/2026 ACTOR: OSCAR MUÑOZ DÍAZ C. JUEZ DÉCIMO OCTAVO ESPECIALIZADO EN MATERIA LABORAL P R E S E N T E: compareciendo por mi propio derecho... designo a los Licenciados MÓNICA MARTÍNEZ LÓPEZ, Cédula Profesional PEJ252431, ÁNGEL MENDOZA VILLALPANDO, Cédula Profesional PEJ233538. P I D O";
+caso('14-dic: escrito pegado con cédulas de otros abogados NO pausa', !whatsapp_texto_pide_datos_despacho($escritoPegado));
+caso('14-dic: cita "Cédula Profesional 1234567" de otro abogado NO pausa', !whatsapp_texto_pide_datos_despacho('mi abogado anterior tenía cédula profesional 1234567 y nunca se presentó'));
+caso('14-dic: "¿me pasa la cédula profesional del Lic. Rubén?" sigue pausando', whatsapp_texto_pide_datos_despacho('¿me pasa la cédula profesional del Lic. Rubén?'));
 caso('datos del despacho: mensaje fijo y pausa', strpos($srcProc, 'Por seguridad, esos datos los revisas directamente con el Lic. Rubén Buerhend') !== false && strpos($srcProc, 'whatsapp_texto_pide_datos_despacho($texto)') !== false);
 $txtCalc = "Para la compañera:\nVacaciones: \$14,801.15\nPrima vacacional: \$3,700.29\nPara el cálculo exacto necesitas la asesoría.";
 $recortado = ia_texto_quitar_frases_por_linea($txtCalc, IA_RX_NIEGA_CALCULO_GRATIS);
