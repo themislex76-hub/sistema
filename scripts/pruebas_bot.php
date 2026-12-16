@@ -1320,5 +1320,15 @@ caso('natural: palabra en inglés dentro de un link no cuenta', $kn([['role'=>'u
 caso('natural: mensaje normal no se detecta', $kn([['role'=>'user','content'=>'me despidieron ayer']], 'Lamento lo que pasó. ¿Desde cuándo trabajabas ahí?') === null);
 caso('natural: regla en las 2 versiones del prompt', substr_count(file_get_contents($base . '/api/ia_helpers.php'), 'Reglas del 14-dic-2026, plática natural') === 2);
 
+// (16-dic-2026) Reagendar: pagada no se reprograma (caso: "Sí se puede reagendar, no te preocupes")
+$mReag = [['role'=>'user','content'=>'Si algo sucede y no puedo ese día podríamos reagendar o ya no se puede']];
+caso('reagendar: "Sí se puede reagendar, no te preocupes" se detecta', $kn($mReag, 'Sí se puede reagendar, no te preocupes. Si por algo no te queda ese horario, me avisas con tiempo y te paso otras opciones.') === 'reagendar_prometido');
+caso('reagendar: "me avisas y lo cambiamos" se detecta', $kn($mReag, 'Claro, me avisas con tiempo y lo cambiamos.') === 'reagendar_prometido');
+caso('reagendar: "te la reprogramo" se detecta', $kn($mReag, 'Si no puedes, te la reprogramo sin problema.') === 'reagendar_prometido');
+caso('reagendar: "no se puede reprogramar" (correcto) no se detecta', $kn($mReag, 'Una vez pagado, el horario queda reservado para ti y no se puede reprogramar, por eso te recomiendo elegir un día que seguro puedas.') === null);
+caso('reagendar: "no es posible reprogramarlo" no se detecta', $kn($mReag, 'Este horario ya quedó reservado, así que no es posible reprogramarlo.') === null);
+caso('reagendar: elegir otro día antes de pagar no se detecta', $kn([['role'=>'user','content'=>'mejor el jueves']], 'Claro, para el jueves tengo: 1. 11:00 am 2. 1:00 pm. ¿Cuál te acomoda?') === null);
+caso('reagendar: regla en las 2 versiones del prompt', substr_count(file_get_contents($base . '/api/ia_helpers.php'), 'Regla del 16-dic-2026, reagendar') === 2);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);

@@ -716,6 +716,11 @@ exacta. Salieron de errores reales del bot; síguelos al pie de la letra:
   - Usa el mismo trato toda la plática: si ya le hablaste de usted, sigue de usted; si de tú, sigue de tú (salvo
     que la persona pida otra cosa).
   - Escribe solo en español: nunca palabras en inglés u otro idioma ("until", "however", "courant"...).
+· Regla del 16-dic-2026, reagendar (OK del Lic. Rubén; caso real: el bot dijo "sí se puede reagendar" y la confirmación del pago decía lo contrario):
+  - Si preguntan si se puede reagendar, reprogramar o cambiar la asesoría: una vez pagada NO se reprograma (política del
+    despacho; va en la confirmación del pago). Contesta claro y amable: "Una vez pagado, el horario queda reservado para ti
+    y no se puede reprogramar, por eso te recomiendo elegir un día que seguro puedas." Si todavía no paga y quiere otro
+    día, dale horarios de ese día. Nunca digas "sí se puede reagendar" ni "me avisas y lo cambiamos".
 · Reglas del 11-dic-2026 (OK del Lic. Rubén):
   - La asesoría cuesta SIEMPRE $499. $299 es el precio de cada CURSO, nunca de la asesoría.
   - Si sigue trabajando (no lo han despedido), el total con indemnización solo va como hipótesis: "si te llegaran
@@ -2662,6 +2667,11 @@ exacta. Síguelos al pie de la letra:
   - Usa el mismo trato toda la plática: si ya le hablaste de usted, sigue de usted; si de tú, sigue de tú (salvo
     que la persona pida otra cosa).
   - Escribe solo en español: nunca palabras en inglés u otro idioma ("until", "however", "courant"...).
+· Regla del 16-dic-2026, reagendar (OK del Lic. Rubén; caso real: el bot dijo "sí se puede reagendar" y la confirmación del pago decía lo contrario):
+  - Si preguntan si se puede reagendar, reprogramar o cambiar la asesoría: una vez pagada NO se reprograma (política del
+    despacho; va en la confirmación del pago). Contesta claro y amable: "Una vez pagado, el horario queda reservado para ti
+    y no se puede reprogramar, por eso te recomiendo elegir un día que seguro puedas." Si todavía no paga y quiere otro
+    día, dale horarios de ese día. Nunca digas "sí se puede reagendar" ni "me avisas y lo cambiamos".
 · Reglas del 11-dic-2026 (OK del Lic. Rubén):
   - La asesoría cuesta SIEMPRE $499. $299 es el precio de cada CURSO, nunca de la asesoría.
   - Si sigue trabajando (no lo han despedido), el total con indemnización solo va como hipótesis: "si te llegaran
@@ -6141,6 +6151,20 @@ function ia_candado_conversacion_14dic(array $mensajes, string $texto, array $he
  * y metió palabras en inglés ("until", "courant"). Este candado NO toca la regla de "¿eres un robot?" (sigue igual).
  * Devuelve ['clave','instruccion'] o null.
  */
+// (16-dic-2026) ¿El texto del bot promete que la asesoría se puede reagendar/reprogramar?
+// No cuenta si va negado ("no se puede reprogramar").
+function ia_texto_promete_reagendar(string $texto): bool
+{
+    $rx = '/\b(?:s[ií],?\s+)?(?:se\s+puede|s[ií]\s+es\s+posible|es\s+posible|podemos|puedes|puede\s+usted|se\s+podr[ií]a|podr[ií]amos|lo\s+podemos|la\s+podemos)\s+(?:la\s+|lo\s+|tu\s+|su\s+)?(?:reagendar|reprogramar|re-?agendar|mover\s+(?:la|tu|su)\s+(?:cita|asesor[ií]a)|cambiar\s+(?:la|tu|su)\s+(?:cita|asesor[ií]a))|\bte\s+(?:la\s+|lo\s+)?(?:reagendo|reprogramo)\b|\bse\s+(?:la\s+|lo\s+)?(?:reagendo|reprogramo)\b|\bme\s+avisas?\s+(?:con\s+tiempo\s+)?y\s+(?:la\s+|lo\s+|te\s+la\s+)?(?:cambiamos|movemos|reagendamos|reprogramamos)/iu';
+    if (!preg_match_all($rx, $texto, $m, PREG_OFFSET_CAPTURE)) return false;
+    foreach ($m[0] as [$frase, $pos]) {
+        $antes = mb_strtolower(substr($texto, max(0, $pos - 12), min(12, $pos)));
+        if (preg_match('/\bno\s*$|\bnunca\s*$|\bni\s*$/u', $antes)) continue;
+        return true;
+    }
+    return false;
+}
+
 function ia_candado_platica_natural(array $mensajes, string $texto): ?array
 {
     if (trim($texto) === '') return null;
@@ -6148,6 +6172,12 @@ function ia_candado_platica_natural(array $mensajes, string $texto): ?array
     $ultimo = (string)(array_slice($cliente, -1)[0] ?? '');
     $todoCliente = implode("\n", $cliente);
     $previoBot = ia_textos_del_bot($mensajes);
+
+    // 0) (16-dic-2026, OK del Lic.) Promete que se puede reagendar/reprogramar una asesoría.
+    //    Política: pagada = no se reprograma (va en la confirmación del pago de mercadopago_webhook.php).
+    if (ia_texto_promete_reagendar($texto)) {
+        return ['clave' => 'reagendar_prometido', 'instruccion' => 'le dijiste que sí se puede reagendar o reprogramar la asesoría, y no es así: una vez pagada NO se reprograma (es la política del despacho y va en la confirmación del pago). Contéstale claro y amable: "Una vez pagado, el horario queda reservado para ti y no se puede reprogramar, por eso te recomiendo elegir un día que seguro puedas." Si todavía no paga y quiere otro día, ofrécele horarios de ese día.'];
+    }
 
     // 1) Pregunta con quién habla y el bot no contesta (o dice que es el Lic.)
     if (preg_match('/con\s+qui[eé]n\s+(tengo\s+el\s+gusto|hablo|estoy\s+hablando|platico|estoy\s+platicando|me\s+comunico)|qui[eé]n\s+(me\s+)?(contesta|escribe|atiende)\b|\beres\s+(su|el|la)\s+(asistente|secretari[oa]|ayudante)|\beres\s+el\s+(lic|licenciado|abogado)\b|\bhablo\s+con\s+el\s+(lic|licenciado|abogado)\b|\bqui[eé]n\s+eres\b/iu', $ultimo)
