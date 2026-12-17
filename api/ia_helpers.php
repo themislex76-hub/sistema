@@ -2068,6 +2068,15 @@ mejor que mencionarla en cada respuesta.
   ningún pago, ni del documento ni de la asesoría" habiendo consultado
   solo la asesoría, cuando el documento sí estaba pagado y entregado desde
   el día anterior.
+  Los CURSOS son otro registro más (regla del 17-dic-2026, curso ya
+  pagado): si habla de un curso que pagó o quiere pagar (comprobante, "ya
+  pagué", "no me llegó el acceso"), usa consultar_compra_curso. Si el curso
+  SÍ está pagado, dile con claridad que su pago quedó confirmado y que sus
+  accesos le llegaron en el mensaje "Tu pago del curso... quedó
+  confirmado" -- nunca le digas que sigue "en progreso", "en proceso" o
+  "sin registrar" aunque su captura o su banco lo digan. NUNCA adivines de
+  qué producto es un comprobante o una imagen ("eso es del documento de
+  $49"): si no es claro, pregúntale o usa escalar_a_humano.
 - REGLA DURA sobre el PRECIO de una asesoría ya apartada: si alguien ya
   tiene un horario apartado (pendiente de pago) y pregunta CUALQUIER COSA
   relacionada al precio -- cuánto cuesta, si subió/cambió/bajó el precio,
@@ -3396,7 +3405,14 @@ conversación, con seguridad y natural, nunca repetida (insistir se siente pesad
   por el documento membretado ($49, "¿ya pagué el documento?", "me lo puedes reenviar"), usa
   consultar_compra_documento_calculo: son registros distintos. Nunca apliques al documento lo que
   consultar_cita_pago dijo de la asesoría, ni al revés (ej.: "no veo ningún pago, ni del documento ni de la
-  asesoría" consultando solo la asesoría, con el documento ya pagado).
+  asesoría" consultando solo la asesoría, con el documento ya pagado). Los CURSOS son otro registro más (regla
+  del 17-dic-2026, curso ya pagado): si
+  habla de un curso que pagó o quiere pagar (comprobante, "ya pagué", "no me llegó el acceso"), usa
+  consultar_compra_curso. Si el curso SÍ está pagado, dile con claridad que su pago quedó confirmado y que sus
+  accesos le llegaron en el mensaje "Tu pago del curso... quedó confirmado" -- nunca le digas que sigue "en
+  progreso", "en proceso" o "sin registrar" aunque su captura o su banco lo digan (eso es del banco; aquí ya
+  está confirmado). NUNCA adivines de qué producto es un comprobante o una imagen ("eso es del documento de
+  $49"): si no es claro, pregúntale o usa escalar_a_humano.
 - REGLA DURA sobre el PRECIO de una asesoría ya apartada: si tiene un horario apartado (pendiente de pago) y
   pregunta CUALQUIER COSA del precio -- cuánto cuesta, si subió/cambió/bajó, si no coincide con lo que
   mencionaste ("ahí dice otra cantidad", "es $399", "¿subió el precio?", o cualquier variante) -- llama
@@ -3611,6 +3627,22 @@ const IA_TOOLS = [
         'description' => 'Consulta en el sistema, en tiempo real, si este número de teléfono tiene una cita de asesoría con el pago de verdad confirmado (o, si no, si tiene un horario apartado pendiente de pago, con su monto REAL). Es la ÚNICA forma real de saberlo -- tu propia memoria de la conversación NO es confiable para esto (ver REGLA DURA sobre pagos y REGLA DURA sobre el PRECIO). Llama esta herramienta SIEMPRE antes de decirle a alguien que su pago "no aparece confirmado", antes de confirmarle a alguien la hora de su cita, siempre que alguien pregunte por el estado de su cita/pago (aunque tú "recuerdes" que ya se había confirmado antes en la conversación), y siempre que alguien con un horario ya apartado pregunte CUALQUIER COSA sobre el precio -- cuánto cuesta, si subió/cambió/bajó, si no coincide, cualquier duda sobre el monto (el link real puede ser por un monto distinto al precio de lista si se le cotizó antes de un cambio de precio, O puede ser el precio de lista normal y tu "recuerdo" de otro monto estar mal) -- nunca respondas sobre esto de memoria, ni inventes ni confirmes ningún monto sin haber llamado esta herramienta en ese mismo turno.',
         'input_schema' => [
             'type' => 'object',
+        ],
+    ],
+    [
+        // (17-dic-2026, OK del Lic.) Caso real: el sistema confirmó el pago del curso y mandó los accesos a las
+        // 12:07; a las 12:13 el cliente mandó su comprobante y el bot le dijo que el pago seguía "en progreso",
+        // inventó que una imagen era "del documento de $49" y le pidió esperar. No tenía cómo ver los cursos.
+        'name' => 'consultar_compra_curso',
+        'description' => 'Consulta en el sistema, en tiempo real, si este número de teléfono ya PAGÓ un curso (el pago lo confirma Mercado Pago solo y en ese momento se le mandan los accesos automáticamente). Es la ÚNICA forma real de saberlo. Llámala SIEMPRE que la persona hable de un curso que compró o quiere pagar: manda un comprobante o captura de pago, dice "ya pagué", pregunta si ya quedó, dice que no le llegó el acceso o no lo encuentra. Si dice que no le llegó o no encuentra sus accesos, mándala con reenviar_accesos=true y el sistema le reenvía el mismo mensaje de accesos (con los regalos).',
+        'input_schema' => [
+            'type' => 'object',
+            'properties' => [
+                'reenviar_accesos' => [
+                    'type' => 'boolean',
+                    'description' => 'true solo si la persona dice que no le llegó el acceso, no lo encuentra o pide que se lo reenvíes.',
+                ],
+            ],
         ],
     ],
     [
@@ -4000,13 +4032,13 @@ function ia_payload_mensajes(array $mensajes, ?array $turno): array
 {
     $sistema = ['type' => 'text', 'text' => IA_SYSTEM_PROMPT, 'cache_control' => ['type' => 'ephemeral', 'ttl' => '1h']];
     if ($turno === null) {
-        return [[$sistema, ['type' => 'text', 'text' => ia_texto_fecha_para_ia()]], ia_con_cache_en_ultimo_mensaje($mensajes)];
+        return [[$sistema, ['type' => 'text', 'text' => ia_texto_fecha_para_ia() . (string)($GLOBALS['ia_aviso_turno_extra'] ?? '')]], ia_con_cache_en_ultimo_mensaje($mensajes)];
     }
     $idx = $turno['idx'];
     $contenido = $mensajes[$idx]['content'];
     $bloques = is_string($contenido) ? [['type' => 'text', 'text' => $contenido]] : $contenido;
     $bloques[array_key_last($bloques)]['cache_control'] = ['type' => 'ephemeral'];
-    $bloques[] = ['type' => 'text', 'text' => '[Aviso interno del sistema, no es del cliente y no lo menciones] ' . $turno['fecha']];
+    $bloques[] = ['type' => 'text', 'text' => '[Aviso interno del sistema, no es del cliente y no lo menciones] ' . $turno['fecha'] . (string)($GLOBALS['ia_aviso_turno_extra'] ?? '')];
     $mensajes[$idx]['content'] = $bloques;
     if (array_key_last($mensajes) !== $idx) {
         $mensajes = ia_con_cache_en_ultimo_mensaje($mensajes);
@@ -4210,8 +4242,15 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
     // y, una vez elegido el horario, confirmar_horario_asesoria) sin
     // escribir texto todavía — por eso esto es un ciclo y no una sola
     // "segunda llamada", con un tope de rondas por seguridad.
-    $herramientasConSeguimiento = ['calcular_sdi_con_variable', 'calcular_estimado_liquidacion', 'calcular_plazo_demanda', 'calcular_plazo_prestaciones', 'calcular_salarios_caidos', 'calcular_horas_extra', 'programar_recordatorio_pago', 'ofrecer_horarios_asesoria', 'confirmar_horario_asesoria', 'confirmar_compra_curso', 'consultar_cita_pago', 'confirmar_compra_documento_calculo', 'consultar_compra_documento_calculo'];
+    $herramientasConSeguimiento = ['calcular_sdi_con_variable', 'calcular_estimado_liquidacion', 'calcular_plazo_demanda', 'calcular_plazo_prestaciones', 'calcular_salarios_caidos', 'calcular_horas_extra', 'programar_recordatorio_pago', 'ofrecer_horarios_asesoria', 'confirmar_horario_asesoria', 'confirmar_compra_curso', 'consultar_cita_pago', 'confirmar_compra_documento_calculo', 'consultar_compra_documento_calculo', 'consultar_compra_curso'];
     $mensajesActuales = $mensajes;
+    // (17-dic-2026) Si este número ya pagó un curso, el bot lo sabe en cada turno (ver ia_aviso_curso_pagado).
+    $GLOBALS['ia_aviso_turno_extra'] = '';
+    try {
+        $GLOBALS['ia_aviso_turno_extra'] = ia_aviso_curso_pagado($pdo, $telefono);
+    } catch (Throwable $e) {
+    }
+    $yaInsistioCursoPagado = false;
     ia_turno_cache_iniciar($mensajes);
     $lead = null;
     $texto = '';
@@ -4537,6 +4576,22 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                     continue;
                 }
             }
+            // (17-dic-2026, OK del Lic.) Curso YA pagado y el bot dice que el pago sigue en proceso.
+            if (!$yaInsistioCursoPagado && $ronda < $maxRondas - 1) {
+                $problemaCurso = null;
+                try {
+                    $problemaCurso = ia_candado_curso_pagado($pdo, $telefono, $textoRonda);
+                } catch (Throwable $e) {
+                }
+                if ($problemaCurso !== null) {
+                    $yaInsistioCursoPagado = true;
+                    file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+                        . " | [curso_ya_pagado] tel=$telefono | texto=\"" . $textoRonda . "\"\n", FILE_APPEND);
+                    $mensajesActuales[] = ['role' => 'assistant', 'content' => $bloques];
+                    $mensajesActuales[] = ['role' => 'user', 'content' => '[Aviso interno del sistema, no es del cliente y no lo menciones] Tu mensaje anterior NO se envió: ' . $problemaCurso . ' Escribe directo la respuesta completa al cliente.'];
+                    continue;
+                }
+            }
             // (14-dic-2026, OK del Lic.: el cliente 5213326013668 sintió que "platicaba con un sistema")
             if (!$yaInsistio14dicB && $ronda < $maxRondas - 1 && function_exists('ia_candado_platica_natural')) {
                 $problemaNat = ia_candado_platica_natural($mensajes, $textoRonda);
@@ -4806,6 +4861,8 @@ function ia_responder_whatsapp(PDO $pdo, array $mensajes, string $telefono): arr
                 $contenido = ia_resultado_consultar_cita_pago($pdo, $telefono);
             } elseif ($bloque['name'] === 'consultar_compra_documento_calculo') {
                 $contenido = ia_resultado_consultar_compra_documento_calculo($pdo, $telefono);
+            } elseif ($bloque['name'] === 'consultar_compra_curso') {
+                $contenido = ia_resultado_consultar_compra_curso($pdo, $telefono, !empty($in['reenviar_accesos']));
             } elseif ($bloque['name'] === 'consultar_salario_minimo_vigente') {
                 $contenido = json_encode([
                     'salario_minimo_diario_vigente' => salario_minimo_diario_actual($pdo),
@@ -10032,4 +10089,165 @@ function ia_parsear_revision_bot(string $texto): ?array
         'resumen' => mb_substr(trim((string)($j['resumen'] ?? '')), 0, 500),
         'hallazgos' => $veredicto === 'revisar' ? $hallazgos : [],
     ];
+}
+
+// ---------------------------------------------------------------------
+// (17-dic-2026, OK del Lic.) Cursos ya pagados. Caso real: el webhook confirmó el pago del curso Procesal y
+// mandó los 3 accesos a las 12:07; a las 12:13 el cliente mandó su comprobante y el bot le dijo que el pago
+// seguía "En progreso", inventó que otra captura era "del documento de $49" y le pidió esperar a que "el
+// sistema lo registrara". El bot no tenía forma de ver la tabla compras_curso.
+// ---------------------------------------------------------------------
+
+/** Compras de curso confirmadas de este teléfono, la más reciente primero. */
+function ia_cursos_confirmados(PDO $pdo, string $telefono): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT id, curso_slug, pagado_en FROM compras_curso
+         WHERE telefono = :t AND estado = 'confirmada' ORDER BY pagado_en DESC"
+    );
+    $stmt->execute([':t' => $telefono]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+}
+
+function ia_curso_titulo(string $slug): string
+{
+    return defined('CURSOS_CATALOGO') && isset(CURSOS_CATALOGO[$slug]) ? CURSOS_CATALOGO[$slug]['titulo'] : $slug;
+}
+
+/** Texto que se agrega al aviso interno de cada turno ('' si no ha pagado ningún curso). */
+function ia_aviso_curso_pagado(PDO $pdo, string $telefono): string
+{
+    $cursos = ia_cursos_confirmados($pdo, $telefono);
+    if (!$cursos) return '';
+    $lista = implode('; ', array_map(fn($c) => '"' . ia_curso_titulo((string)$c['curso_slug']) . '" (pago confirmado el '
+        . date('d-m-Y H:i', strtotime((string)$c['pagado_en'])) . ')', $cursos));
+    return ' DATO DEL SISTEMA: este número YA PAGÓ el curso ' . $lista . '. Ese pago está CONFIRMADO por Mercado Pago y el'
+        . ' sistema ya le mandó sus accesos (con los 2 cursos de regalo) en el mensaje "Tu pago del curso... quedó confirmado".'
+        . ' Si manda un comprobante, una captura o pregunta por ese pago o por su acceso: dile con claridad que su pago SÍ'
+        . ' quedó confirmado y que sus accesos están en ese mensaje; nunca digas que sigue en progreso, en proceso o sin'
+        . ' registrar (aunque su banco o su captura lo digan). Si no encuentra el mensaje o no le llegó, usa'
+        . ' consultar_compra_curso con reenviar_accesos=true. Nunca adivines de qué producto es una imagen.';
+}
+
+/** Resultado (JSON) de la herramienta consultar_compra_curso. */
+function ia_resultado_consultar_compra_curso(PDO $pdo, string $telefono, bool $reenviar): string
+{
+    $cursos = ia_cursos_confirmados($pdo, $telefono);
+    if ($cursos) {
+        $ultimo = $cursos[0];
+        $base = [
+            'curso_pagado' => true,
+            'cursos_pagados' => array_map(fn($c) => [
+                'curso' => ia_curso_titulo((string)$c['curso_slug']),
+                'pagado_en' => $c['pagado_en'],
+            ], $cursos),
+        ];
+        $instruccionPagado = 'El curso SÍ está pagado y CONFIRMADO, y el sistema ya le mandó sus accesos (con los 2 cursos de regalo)'
+            . ' en el mensaje "Tu pago del curso... quedó confirmado". Díselo con claridad y calidez; nunca digas que su pago'
+            . ' sigue en progreso o sin registrar, aunque su banco o su captura lo digan.';
+        if (!$reenviar) {
+            return json_encode($base + ['reenviado_automaticamente' => false,
+                'instruccion' => $instruccionPagado . ' Si no encuentra ese mensaje, vuelve a llamar esta herramienta con reenviar_accesos=true.'],
+                JSON_UNESCAPED_UNICODE);
+        }
+        $minutosDesdePago = (time() - strtotime((string)$ultimo['pagado_en'])) / 60;
+        $stmt = $pdo->prepare(
+            "SELECT texto FROM whatsapp_conversaciones
+             WHERE telefono = :t AND direccion = 'saliente' AND texto LIKE '%quedó confirmado%'
+               AND texto LIKE '%curso%' AND texto LIKE '%https://%'
+             ORDER BY id DESC LIMIT 1"
+        );
+        $stmt->execute([':t' => $telefono]);
+        $mensajeAccesos = $stmt->fetchColumn();
+        if ($mensajeAccesos === false) {
+            return json_encode($base + ['reenviado_automaticamente' => false,
+                'instruccion' => 'El curso SÍ está pagado y confirmado, pero no se encontró el mensaje de accesos para reenviarlo.'
+                    . ' Dile que su pago sí está confirmado (no tiene que pagar de nuevo) y que el despacho le manda sus accesos'
+                    . ' en breve; usa escalar_a_humano para avisar.'], JSON_UNESCAPED_UNICODE);
+        }
+        // No reenviar si se acaba de mandar (pago de hace menos de 5 min o ya se reenvió hace menos de 10).
+        $stmt = $pdo->prepare(
+            "SELECT 1 FROM whatsapp_conversaciones WHERE telefono = :t AND direccion = 'saliente' AND texto = :x
+               AND creado_en >= NOW() - INTERVAL 10 MINUTE LIMIT 1"
+        );
+        $stmt->execute([':t' => $telefono, ':x' => $mensajeAccesos]);
+        if ($minutosDesdePago < 5 || $stmt->fetchColumn()) {
+            return json_encode($base + ['reenviado_automaticamente' => false,
+                'instruccion' => $instruccionPagado . ' Ese mensaje se le mandó hace unos minutos: pídele que lo busque arriba en este'
+                    . ' mismo chat. No lo reenvíes otra vez.'], JSON_UNESCAPED_UNICODE);
+        }
+        require_once __DIR__ . '/whatsapp_helpers.php';
+        $ok = whatsapp_enviar($telefono, (string)$mensajeAccesos);
+        if ($ok) {
+            $pdo->prepare("INSERT INTO whatsapp_conversaciones (telefono, direccion, texto, respondido_por) VALUES (:t, 'saliente', :x, 'ia')")
+                ->execute([':t' => $telefono, ':x' => $mensajeAccesos]);
+        }
+        file_put_contents(__DIR__ . '/ia_debug.log', date('c')
+            . " | [curso_accesos_reenviados] tel=$telefono | ok=" . ($ok ? '1' : '0') . "\n", FILE_APPEND);
+        return json_encode($base + ['reenviado_automaticamente' => $ok,
+            'instruccion' => $ok
+                ? 'El curso SÍ está pagado y confirmado, y el sistema le acaba de reenviar sus accesos en un mensaje aparte. Díselo en'
+                    . ' una frase (que ahí están sus accesos, también los de regalo). No copies los links tú.'
+                : 'El curso SÍ está pagado y confirmado, pero el reenvío falló. Dile que su pago sí está confirmado y que el despacho'
+                    . ' le manda sus accesos en breve; usa escalar_a_humano para avisar.'], JSON_UNESCAPED_UNICODE);
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT curso_slug, link_pago FROM compras_curso
+         WHERE telefono = :t AND estado = 'pendiente_pago' AND link_pago IS NOT NULL AND link_pago <> '' ORDER BY id DESC LIMIT 1"
+    );
+    $stmt->execute([':t' => $telefono]);
+    $pend = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($pend) {
+        return json_encode([
+            'curso_pagado' => false,
+            'pendiente' => true,
+            'curso' => ia_curso_titulo((string)$pend['curso_slug']),
+            'link_pago' => $pend['link_pago'],
+            'instruccion' => 'Hay un link de pago de este curso, pero Mercado Pago todavía NO confirma el pago. Nunca le digas que ya'
+                . ' quedó ni adivines de qué es su comprobante. Dile con calidez que por aquí todavía no se refleja; en cuanto Mercado'
+                . ' Pago lo confirme le llegan sus accesos solos por este chat (con tarjeta suele ser en minutos). Si insiste en que ya'
+                . ' pagó o su comprobante dice aprobado, usa escalar_a_humano para que el despacho lo revise.',
+        ], JSON_UNESCAPED_UNICODE);
+    }
+    return json_encode([
+        'curso_pagado' => false,
+        'instruccion' => 'No hay ninguna compra de curso registrada para este número. No confirmes nada por lo que diga el cliente'
+            . ' y no adivines de qué es su comprobante; si dice que ya pagó, usa escalar_a_humano.',
+    ], JSON_UNESCAPED_UNICODE);
+}
+
+/**
+ * Candado: el número ya pagó un curso y el bot está diciendo que el pago sigue en proceso o sin registrar.
+ * Regresa la instrucción de corrección, o null si no aplica.
+ */
+function ia_candado_curso_pagado(PDO $pdo, string $telefono, string $texto): ?string
+{
+    if (trim($texto) === '') return null;
+    $dicePendiente = preg_match(
+        '/en\s+progreso|en\s+proceso|sincroniz|no\s+termina\s+de\s+(registrar|reflejar|procesar)'
+        . '|(todav[ií]a|a[uú]n)\s+no\s+(me\s+|se\s+|lo\s+|le\s+)*(aparece|refleja|registr|termina|est[aá]\s+confirmad|queda|confirma|llega)'
+        . '|(no|sin)\s+(est[aá]|queda|aparece)\s+(todav[ií]a\s+|a[uú]n\s+)?confirmad'
+        . '|pendiente\s+de\s+confirm|para\s+que\s+(el\s+sistema\s+)?(de\s+aqu[ií]\s+)?lo\s+registre/iu',
+        $texto
+    ) === 1;
+    if (!$dicePendiente) return null;
+    // Si habla de la asesoría o del documento y no del curso, no es este caso.
+    $hablaDeCurso = preg_match('/curso/iu', $texto) === 1;
+    $hablaDeOtro = preg_match('/asesor[ií]a|\bcita\b|llamada|documento|\$\s?49\b|\$\s?499\b/iu', $texto) === 1;
+    if (!$hablaDeCurso && $hablaDeOtro) return null;
+
+    $cursos = ia_cursos_confirmados($pdo, $telefono);
+    if (!$cursos) return null;
+    // Si después del último pago generó un link de OTRO curso que no ha pagado, puede estar hablando de ese.
+    $stmt = $pdo->prepare("SELECT 1 FROM compras_curso WHERE telefono = :t AND estado = 'pendiente_pago' AND creado_en > :p LIMIT 1");
+    $stmt->execute([':t' => $telefono, ':p' => $cursos[0]['pagado_en']]);
+    if ($stmt->fetchColumn()) return null;
+
+    return 'este número YA PAGÓ el curso "' . ia_curso_titulo((string)$cursos[0]['curso_slug']) . '" (pago CONFIRMADO por Mercado'
+        . ' Pago el ' . date('d-m-Y H:i', strtotime((string)$cursos[0]['pagado_en'])) . ') y el sistema ya le mandó sus accesos'
+        . ' (con los 2 de regalo) en el mensaje "Tu pago del curso... quedó confirmado". Decías que el pago seguía en proceso o sin'
+        . ' registrar: eso es falso. Dile con claridad que su pago SÍ quedó confirmado y que sus accesos están en ese mensaje de'
+        . ' arriba; si no lo encuentra, llama consultar_compra_curso con reenviar_accesos=true. No adivines de qué producto es'
+        . ' ninguna imagen o captura.';
 }

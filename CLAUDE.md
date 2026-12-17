@@ -35,7 +35,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   081 (`recordatorios_pago_cliente`) corrida 1-dic (2o intento, en c1361311_exp). 082 (`hora` en expediente_pagos y
   expediente_pendientes) corrida 3-dic. 083 (`citas_asesoria.atendida_en/constancia_enviada_en`) corrida 5-dic. 084 (`no_contesto_en`, `constancia_respuesta*`) corrida 5-dic. **085 (`datos_iniciales_ia`: campos del cliente, categoría `datos_cliente`, `ia_datos_*`, tabla
   `expediente_datos_diferencias`) CORRIDA 6-dic (zip de alta con IA SUBIDO 6-dic). 086 (`expedientes.amparo_instancias`) CORRIDA 6-dic. 087 (`dias_inhabiles.ambito` + 'asesorias') CORRIDA 11-dic. Siguiente libre: 088.**
-- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (660 casos hoy).
+- Pruebas: `php scripts/pruebas_bot.php` antes de mandar CUALQUIER cambio del bot (672 casos hoy).
   `node scripts/verificar_tags.js` si tocas `mergeTags()`, `calcularJornada()`, Rescisión Art. 51
   o tags de demanda.
 - Crons: viven en Ferozo → Tareas programadas. "Lo probé a mano" NO es "está dado de alta"; si un
@@ -365,6 +365,12 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Curso ya pagado (17-dic, OK del Lic.):** el webhook confirmó el curso y mandó accesos a las 12:07; a las 12:13 el cliente mandó
+  comprobante y el bot dijo "En progreso", inventó que una captura era "del documento de $49" y le pidió esperar. Arreglo en
+  `ia_helpers.php`: herramienta `consultar_compra_curso` (con `reenviar_accesos` reenvía el mismo mensaje de accesos), aviso en cada
+  turno si el número ya pagó curso (`ia_aviso_curso_pagado`, vía `$GLOBALS['ia_aviso_turno_extra']`), candado `[curso_ya_pagado]`
+  y regla en los 2 prompts. Zip ENTREGADO 17-dic (falta que lo suba). Revisar `[curso_ya_pagado]` y `[curso_accesos_reenviados]`
+  en ia_debug.log. Al cliente del caso se le sugirió mensaje a mano (sus accesos están en el mensaje de las 12:07).
 - **Red de seguridad de pagos MP (14-dic, OK del Lic. "Sí hazla"; caso Adiv 5214421814100: pagó $499 aprobado [op. 195279348398] y el aviso de MP
   nunca llegó; cita 1548 quedó expirada, otra persona tomó las 11:00 y se le confirmó a mano a la 1 pm):** `api/cron_verificar_pagos_mp.php` cada 10 min
   busca en MP los pagos aprobados de los últimos 3 días (`mercadopago_buscar_pagos_aprobados`, ahora trae `external_reference`); si la cita/curso/documento

@@ -5138,3 +5138,14 @@ salario registrado, fecha de alta y patrón. Cada documento se lee en su propia 
 - Caso Hilda 5219931043975 (RH, cursos; 9 y 13-dic): solo puede entrar "de noche", "en celular y computadora no carga nada"; a los demás les funciona.
   Hipótesis: red de su oficina bloquea netlify.app (de día en el trabajo) o versión vieja guardada en el navegador. Se le dio al Lic. mensaje con prueba
   (incógnito y luego datos móviles). El bot le prometió 2 veces "el equipo técnico te contactará"; conversación pausada. Sin respuesta de ella aún.
+
+## 17-dic-2026 — Curso ya pagado y el bot dijo "En progreso"
+- Conversación: cliente pidió link del curso Procesal el 8-dic (quería pagar en efectivo; se le explicó tarjeta/saldo MP), recordatorio 9-dic,
+  pagó 17-dic. Webhook confirmó a las 12:07 y mandó los 3 accesos. 12:13 mandó comprobante: el bot dijo que el pago aparecía "En progreso";
+  12:23 otra captura: el bot dijo que era "del documento de $49" (inventado) y "dame unos minutos para que el sistema lo registre"; 12:27 repitió.
+- Causa: el bot no tenía herramienta para ver `compras_curso` (solo asesoría y documento). Los comprobantes solo se desvían a humano si hay
+  asesoría `pendiente_pago` (whatsapp_procesar.php), así que la imagen sí llegó al bot.
+- Arreglo (OK del Lic. "si"): `consultar_compra_curso`, `ia_aviso_curso_pagado()` (se pega al aviso de fecha del turno, en los dos caminos de
+  `ia_payload_mensajes`), candado `ia_candado_curso_pagado()` (`[curso_ya_pagado]`; no aplica si el texto habla de asesoría/documento y no
+  de curso, ni si hay un link de curso pendiente posterior al último pago), regla en los 2 prompts. Estado de curso sin pagar = `pendiente_pago`.
+  12 pruebas nuevas (672).

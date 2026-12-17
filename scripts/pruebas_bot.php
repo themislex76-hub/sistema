@@ -1330,5 +1330,29 @@ caso('reagendar: "no es posible reprogramarlo" no se detecta', $kn($mReag, 'Este
 caso('reagendar: elegir otro día antes de pagar no se detecta', $kn([['role'=>'user','content'=>'mejor el jueves']], 'Claro, para el jueves tengo: 1. 11:00 am 2. 1:00 pm. ¿Cuál te acomoda?') === null);
 caso('reagendar: regla en las 2 versiones del prompt', substr_count(file_get_contents($base . '/api/ia_helpers.php'), 'Regla del 16-dic-2026, reagendar') === 2);
 
+// (17-dic-2026) Curso YA pagado y el bot le dijo que su pago seguía "En progreso" (accesos mandados a las 12:07)
+$pdo = pdo_nuevo();
+$pdo->exec("CREATE TABLE compras_curso (id INTEGER PRIMARY KEY, telefono TEXT, curso_slug TEXT, nombre_cliente TEXT, monto REAL, estado TEXT DEFAULT 'pendiente_pago', link_pago TEXT, mp_preference_id TEXT, pagado_en TEXT, creado_en TEXT)");
+$pdo->exec("INSERT INTO compras_curso (telefono, curso_slug, monto, estado, pagado_en, creado_en, link_pago) VALUES ('CP', 'procesal', 299, 'confirmada', '2026-12-17 12:07:00', '2026-12-08 22:47:00', 'https://mp/x')");
+$pdo->exec("INSERT INTO compras_curso (telefono, curso_slug, monto, creado_en, link_pago) VALUES ('PEND', 'amparo', 299, '2026-12-16 10:00:00', 'https://mp/pend')");
+$r1 = 'Veo tu comprobante, pero el estado del pago aparece como "En progreso", todavía no como confirmado. En cuanto Mercado Pago lo termine de procesar, el acceso a los 3 cursos te llega aquí mismo automáticamente.';
+$r2 = 'Esa consulta es de otro producto (el documento de $49), no del curso. Para tu caso, lo que importa es tu pago del curso, que tu banco ya marca como aprobado. Dame unos minutos para que el sistema de aquí lo registre también.';
+$r3 = 'Por el momento el sistema aquí todavía no termina de registrar la confirmación del pago del curso, aunque tu banco ya lo aprobó.';
+caso('curso pagado: "En progreso, todavía no como confirmado" se detecta', ia_candado_curso_pagado($pdo, 'CP', $r1) !== null);
+caso('curso pagado: "Dame unos minutos para que el sistema lo registre" se detecta', ia_candado_curso_pagado($pdo, 'CP', $r2) !== null);
+caso('curso pagado: "todavía no termina de registrar" se detecta', ia_candado_curso_pagado($pdo, 'CP', $r3) !== null);
+caso('curso pagado: decirle que sí está confirmado no se detecta', ia_candado_curso_pagado($pdo, 'CP', 'Tu pago del curso sí quedó confirmado; tus accesos están en el mensaje de arriba.') === null);
+caso('curso pagado: sin curso pagado no se detecta', ia_candado_curso_pagado($pdo, 'PEND', $r1) === null);
+caso('curso pagado: hablar de la asesoría pendiente no se detecta', ia_candado_curso_pagado($pdo, 'CP', 'Por aquí todavía no me aparece el pago de tu asesoría confirmado.') === null);
+caso('curso pagado: aviso del turno dice que YA pagó', strpos(ia_aviso_curso_pagado($pdo, 'CP'), 'YA PAGÓ el curso "Nuevo Procedimiento Laboral Mexicano"') !== false && ia_aviso_curso_pagado($pdo, 'PEND') === '');
+$jc = json_decode(ia_resultado_consultar_compra_curso($pdo, 'CP', false), true);
+caso('curso pagado: la herramienta dice curso_pagado=true', ($jc['curso_pagado'] ?? null) === true);
+$jp = json_decode(ia_resultado_consultar_compra_curso($pdo, 'PEND', false), true);
+caso('curso pendiente: la herramienta dice no pagado con su link', ($jp['curso_pagado'] ?? null) === false && ($jp['link_pago'] ?? '') === 'https://mp/pend');
+$jn = json_decode(ia_resultado_consultar_compra_curso($pdo, 'NADA', false), true);
+caso('sin compra de curso: no pagado', ($jn['curso_pagado'] ?? null) === false && empty($jn['pendiente']));
+caso('curso pagado: herramienta consultar_compra_curso existe', strpos(json_encode(IA_TOOLS, JSON_UNESCAPED_UNICODE), 'consultar_compra_curso') !== false);
+caso('curso pagado: regla en las 2 versiones del prompt', substr_count(preg_replace('/\s+/', ' ', file_get_contents($base . '/api/ia_helpers.php')), 'regla del 17-dic-2026, curso ya pagado') === 2);
+
 echo "\n" . ($fallas ? "❌ $fallas de $total casos FALLARON -- no mandes el cambio así." : "✅ Los $total casos pasan.") . "\n";
 exit($fallas ? 1 : 0);
