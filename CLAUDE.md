@@ -369,7 +369,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
   comprobante y el bot dijo "En progreso", inventó que una captura era "del documento de $49" y le pidió esperar. Arreglo en
   `ia_helpers.php`: herramienta `consultar_compra_curso` (con `reenviar_accesos` reenvía el mismo mensaje de accesos), aviso en cada
   turno si el número ya pagó curso (`ia_aviso_curso_pagado`, vía `$GLOBALS['ia_aviso_turno_extra']`), candado `[curso_ya_pagado]`
-  y regla en los 2 prompts. Zip ENTREGADO 17-dic (falta que lo suba). Revisar `[curso_ya_pagado]` y `[curso_accesos_reenviados]`
+  y regla en los 2 prompts. Zip SUBIDO 18-dic. Revisar `[curso_ya_pagado]` y `[curso_accesos_reenviados]`
   en ia_debug.log. Al cliente del caso se le sugirió mensaje a mano (sus accesos están en el mensaje de las 12:07).
 - **Red de seguridad de pagos MP (14-dic, OK del Lic. "Sí hazla"; caso Adiv 5214421814100: pagó $499 aprobado [op. 195279348398] y el aviso de MP
   nunca llegó; cita 1548 quedó expirada, otra persona tomó las 11:00 y se le confirmó a mano a la 1 pm):** `api/cron_verificar_pagos_mp.php` cada 10 min
