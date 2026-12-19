@@ -7322,18 +7322,18 @@ function whatsappEmbudoHTML(){
     whatsappEmbudoLiveTimer();
     const t = WA_EMBUDO.totales || {};
     const hora = s => (s || '').slice(11, 16);
-    const tarjeta = (num, label) => `<div class="stat-card"><div class="bar"></div><div class="num">${num}</div><div class="label">${label}</div></div>`;
+    const tarjeta = (num, label, chico) => `<div class="stat-card" style="padding:16px 14px;"><div class="bar"></div><div class="num"${chico?' style="font-size:24px; white-space:nowrap;"':''}>${num}</div><div class="label">${label}</div></div>`;
     return `
   <div class="panel" style="margin-bottom:18px;">
     <div class="panel-head"><h3>Embudo de WhatsApp por fecha</h3><span class="count">${fmtDate(WA_EMBUDO.desde.slice(0,10))} 8:00 pm – ${hora(WA_EMBUDO.hasta)} · se actualiza cada minuto</span></div>
     <div class="panel-body" style="padding:16px 18px;">${chipsHTML}
-      <div class="stat-grid" style="grid-template-columns:repeat(6,1fr); margin:0;">
+      <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); margin:0;">
         ${tarjeta(t.numeros ?? 0, 'WhatsApps atendidos')}
         ${tarjeta(t.enviados ?? 0, 'Mensajes enviados')}
         ${tarjeta(t.asesorias ?? 0, 'Asesorías pagadas')}
         ${tarjeta(t.cursos ?? 0, 'Cursos pagados')}
         ${tarjeta(t.documentos ?? 0, 'Documentos $49')}
-        ${tarjeta(pesos(t.vendido), 'Vendido')}
+        ${tarjeta(vpdPesos(t.vendido), 'Vendido', true)}
       </div>
     </div>
   </div>`;
