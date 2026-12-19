@@ -26,7 +26,7 @@ La historia detallada va al final de `docs/CLAUDE_historial.md`.**
   él los sube por el Administrador de archivos de cPanel. Borra el zip/carpeta de entrega y no lo
   commitees. Los `.js` (app.js, sw.js, robots) SIEMPRE en zip.
 - Si tocas `assets/app.js`: sube `app.js?v=N` en `index.html` y `CACHE_NAME`/`app.js?v=N` en `sw.js`
-  (hoy `app.js?v=202` (14-dic, etiqueta "Asesoría pagada"), `style.css?v=17`, `sw.js ela-shell-v127`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
+  (hoy `app.js?v=203` (19-dic, embudo con ventas y live), `style.css?v=17`, `sw.js ela-shell-v128`; 6-dic: "Cargando" en AZUL CLARO con letras y 3 puntitos brincando en ola, decisión del Lic., clase `.cargando-ola`; SUBIDO 6-dic). Manda los 3 archivos.
 - Base de datos: dar el SQL; él lo corre en phpMyAdmin. **Última migración corrida: 076; antes 075
   (`calculos_liquidacion.tercer_seguimiento_en`, 25 nov 2026). 076 (`expedientes.representamos`) corrida 28-nov.
   077 (`expediente_pendientes.ia_revisado_en`) corrida 28-nov. 078 (`ia_terminos_revisado_en` en avisos_boletin y
@@ -365,6 +365,10 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - Bitácora de gasto de IA: https://claude.ai/code/artifact/fdbe25d4-5fba-41f8-a0d3-f389dfb8cb61
 
 ## 9. Pendientes abiertos
+- **Embudo de WhatsApp con ventas y live (19-dic, pedido del Lic.):** en Conversaciones, "Embudo de WhatsApp por fecha" ya no muestra
+  Propuestas/Contactados/Convertidos; ahora: WhatsApps atendidos, Mensajes enviados (todo lo saliente), Asesorías, Cursos, Documentos $49 y
+  Vendido (mismo conteo que Ventas por día). Botón "🎥 Live de hoy (desde 8 pm)" (`whatsapp_embudo.php?live=1`; antes de las 8 pm = live de
+  anoche) con tarjetas que se recargan cada minuto. Zip: whatsapp_embudo.php, app.js v=203, index.html, sw.js v128. ENTREGADO 19-dic.
 - **Curso ya pagado (17-dic, OK del Lic.):** el webhook confirmó el curso y mandó accesos a las 12:07; a las 12:13 el cliente mandó
   comprobante y el bot dijo "En progreso", inventó que una captura era "del documento de $49" y le pidió esperar. Arreglo en
   `ia_helpers.php`: herramienta `consultar_compra_curso` (con `reenviar_accesos` reenvía el mismo mensaje de accesos), aviso en cada

@@ -7271,9 +7271,12 @@ let WA_EMBUDO_CARGANDO = false;
 async function loadWhatsappEmbudo(){
   WA_EMBUDO_CARGANDO = true;
   try{
-    const rango = rangoPeriodo(WA_EMBUDO_PERIODO, WA_EMBUDO_DESDE, WA_EMBUDO_HASTA);
-    const d = await api('GET', 'whatsapp_embudo.php?desde=' + encodeURIComponent(rango.desde) + '&hasta=' + encodeURIComponent(rango.hasta));
-    WA_EMBUDO = d;
+    if(WA_EMBUDO_PERIODO === 'live'){
+      WA_EMBUDO = await api('GET', 'whatsapp_embudo.php?live=1');
+    } else {
+      const rango = rangoPeriodo(WA_EMBUDO_PERIODO, WA_EMBUDO_DESDE, WA_EMBUDO_HASTA);
+      WA_EMBUDO = await api('GET', 'whatsapp_embudo.php?desde=' + encodeURIComponent(rango.desde) + '&hasta=' + encodeURIComponent(rango.hasta));
+    }
   }catch(e){ WA_EMBUDO = null; }
   WA_EMBUDO_CARGANDO = false;
 }
@@ -7287,6 +7290,7 @@ async function loadWhatsappEmbudo(){
 // rango pedido (no depende de los 30 días fijos de la gráfica de arriba).
 function whatsappEmbudoHTML(){
   const chips = [
+    ['live','🎥 Live de hoy (desde 8 pm)'],
     ['mes_actual','Este mes'], ['mes_anterior','Mes anterior'], ['anio_actual','Este año'],
     ['todo','Todo el histórico'], ['personalizado','Personalizado']
   ];
@@ -7312,41 +7316,81 @@ function whatsappEmbudoHTML(){
     </div>`;
   }
 
+  // (19-dic-2026, pedido del Lic.) Atendidos, mensajes enviados y ventas; sin Propuestas/Contactados/Convertidos.
+  const pesos = n => fmtMoney(n || 0);
+  if(WA_EMBUDO.live){
+    whatsappEmbudoLiveTimer();
+    const t = WA_EMBUDO.totales || {};
+    const hora = s => (s || '').slice(11, 16);
+    const tarjeta = (num, label) => `<div class="stat-card"><div class="bar"></div><div class="num">${num}</div><div class="label">${label}</div></div>`;
+    return `
+  <div class="panel" style="margin-bottom:18px;">
+    <div class="panel-head"><h3>Embudo de WhatsApp por fecha</h3><span class="count">${fmtDate(WA_EMBUDO.desde.slice(0,10))} 8:00 pm – ${hora(WA_EMBUDO.hasta)} · se actualiza cada minuto</span></div>
+    <div class="panel-body" style="padding:16px 18px;">${chipsHTML}
+      <div class="stat-grid" style="grid-template-columns:repeat(6,1fr); margin:0;">
+        ${tarjeta(t.numeros ?? 0, 'WhatsApps atendidos')}
+        ${tarjeta(t.enviados ?? 0, 'Mensajes enviados')}
+        ${tarjeta(t.asesorias ?? 0, 'Asesorías pagadas')}
+        ${tarjeta(t.cursos ?? 0, 'Cursos pagados')}
+        ${tarjeta(t.documentos ?? 0, 'Documentos $49')}
+        ${tarjeta(pesos(t.vendido), 'Vendido')}
+      </div>
+    </div>
+  </div>`;
+  }
   const porDia = WA_EMBUDO.por_dia || [];
-  const filas = porDia.filter(d => d.numeros > 0 || d.prospectos_nuevos > 0).slice().reverse();
+  const filas = porDia.filter(d => d.numeros > 0 || d.enviados > 0 || d.vendido > 0).slice().reverse();
   const totales = porDia.reduce((acc,d)=>({
     numeros: acc.numeros + d.numeros,
-    nuevos: acc.nuevos + d.prospectos_nuevos,
-    contactados: acc.contactados + d.prospectos_contactados,
-    convertidos: acc.convertidos + d.prospectos_convertidos,
-  }), {numeros:0, nuevos:0, contactados:0, convertidos:0});
-  const pct = (num, den) => den > 0 ? Math.round(num/den*100) + '%' : '—';
+    enviados: acc.enviados + d.enviados,
+    asesorias: acc.asesorias + d.asesorias,
+    cursos: acc.cursos + d.cursos,
+    documentos: acc.documentos + d.documentos,
+    vendido: acc.vendido + d.vendido,
+  }), {numeros:0, enviados:0, asesorias:0, cursos:0, documentos:0, vendido:0});
 
   return `
   <div class="panel" style="margin-bottom:18px;">
     <div class="panel-head"><h3>Embudo de WhatsApp por fecha</h3><span class="count">${fmtDate(WA_EMBUDO.desde)} – ${fmtDate(WA_EMBUDO.hasta)}</span></div>
     <div class="panel-body" style="padding:16px 18px 0;">${chipsHTML}</div>
     <div class="panel-body" style="padding:0;">
-      <table><thead><tr><th>Fecha</th><th>WhatsApps atendidos</th><th>Propuestas</th><th>Contactados</th><th>Convertidos a clientes</th></tr></thead>
-      <tbody>${!filas.length ? `<tr><td colspan="5" class="empty">Sin actividad en este periodo.</td></tr>` : filas.map(d=>`
+      <table><thead><tr><th>Fecha</th><th>WhatsApps atendidos</th><th>Mensajes enviados</th><th>Asesorías pagadas</th><th>Cursos pagados</th><th>Documentos $49</th><th>Vendido</th></tr></thead>
+      <tbody>${!filas.length ? `<tr><td colspan="7" class="empty">Sin actividad en este periodo.</td></tr>` : filas.map(d=>`
         <tr>
           <td>${fmtDate(d.dia)}</td>
           <td>${d.numeros}</td>
-          <td>${d.prospectos_nuevos}</td>
-          <td>${d.prospectos_contactados}</td>
-          <td>${d.prospectos_convertidos}</td>
+          <td>${d.enviados}</td>
+          <td>${d.asesorias}</td>
+          <td>${d.cursos}</td>
+          <td>${d.documentos}</td>
+          <td>${pesos(d.vendido)}</td>
         </tr>`).join("")}
       </tbody>
       ${filas.length ? `<tfoot><tr style="font-weight:700;">
         <td>Total del periodo</td>
         <td>${totales.numeros}</td>
-        <td>${totales.nuevos} <span style="font-weight:400; color:var(--gray); font-size:11px;">(${pct(totales.nuevos, totales.numeros)} de atendidos)</span></td>
-        <td>${totales.contactados} <span style="font-weight:400; color:var(--gray); font-size:11px;">(${pct(totales.contactados, totales.nuevos)} de propuestas)</span></td>
-        <td>${totales.convertidos} <span style="font-weight:400; color:var(--gray); font-size:11px;">(${pct(totales.convertidos, totales.nuevos)} de propuestas)</span></td>
+        <td>${totales.enviados}</td>
+        <td>${totales.asesorias}</td>
+        <td>${totales.cursos}</td>
+        <td>${totales.documentos}</td>
+        <td>${pesos(totales.vendido)}</td>
       </tr></tfoot>` : ''}
       </table>
     </div>
   </div>`;
+}
+
+// (19-dic-2026) En "Live de hoy" la tabla se recarga sola cada minuto mientras sigue abierta esa pantalla.
+let WA_EMBUDO_LIVE_TIMER = null;
+function whatsappEmbudoLiveTimer(){
+  if(WA_EMBUDO_LIVE_TIMER) return;
+  WA_EMBUDO_LIVE_TIMER = setInterval(()=>{
+    if(WA_EMBUDO_PERIODO !== 'live' || VIEW !== 'conversaciones'){
+      clearInterval(WA_EMBUDO_LIVE_TIMER); WA_EMBUDO_LIVE_TIMER = null; return;
+    }
+    if(document.hidden || WA_EMBUDO_CARGANDO) return;
+    loadWhatsappEmbudo().then(()=>{ if(VIEW === 'conversaciones' && WA_EMBUDO_PERIODO === 'live') renderViewBody(); });
+  }, 60000);
 }
 
 function conversacionesHTML(){
@@ -8914,6 +8958,7 @@ function bindViewBody(){
   document.querySelectorAll('.chip[data-embudo-periodo]').forEach(el=>{
     el.addEventListener('click', ()=>{
       WA_EMBUDO_PERIODO = el.dataset.embudoPeriodo;
+      if(WA_EMBUDO_PERIODO === 'live') whatsappEmbudoLiveTimer();
       if(WA_EMBUDO_PERIODO !== 'personalizado') loadWhatsappEmbudo().then(renderViewBody);
       else renderViewBody();
     });
