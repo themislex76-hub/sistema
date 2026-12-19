@@ -368,7 +368,7 @@ Google Calendar: una cuenta compartida (themislex76) con un sub-calendario por a
 - **Embudo de WhatsApp con ventas y live (19-dic, pedido del Lic.):** en Conversaciones, "Embudo de WhatsApp por fecha" ya no muestra
   Propuestas/Contactados/Convertidos; ahora: WhatsApps atendidos, Mensajes enviados (todo lo saliente), Asesorías, Cursos, Documentos $49 y
   Vendido (mismo conteo que Ventas por día). Botón "🎥 Live de hoy (desde 8 pm)" (`whatsapp_embudo.php?live=1`; antes de las 8 pm = live de
-  anoche) con tarjetas que se recargan cada minuto. Zip: whatsapp_embudo.php, app.js v=203, index.html, sw.js v128. ENTREGADO 19-dic.
+  anoche) con tarjetas que se recargan cada minuto. Zip: whatsapp_embudo.php, app.js v=203, index.html, sw.js v128. SUBIDO 19-dic; falta que el Lic. confirme que se ve bien.
 - **Curso ya pagado (17-dic, OK del Lic.):** el webhook confirmó el curso y mandó accesos a las 12:07; a las 12:13 el cliente mandó
   comprobante y el bot dijo "En progreso", inventó que una captura era "del documento de $49" y le pidió esperar. Arreglo en
   `ia_helpers.php`: herramienta `consultar_compra_curso` (con `reenviar_accesos` reenvía el mismo mensaje de accesos), aviso en cada
